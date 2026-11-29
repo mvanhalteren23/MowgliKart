@@ -19,3 +19,6 @@ body.vr #phud { display: none; }
 #phud .veil { position: absolute; inset: 0; background: radial-gradient(circle, #b8bcc4ee, #8a8f99f8); opacity: 0; transition: opacity .15s; }
 #ptouch [data-b=fire] { bottom: 36vmin; width: 18vmin; height: 18vmin; background: #ff9a3ccc; }
 #ptouch [data-b=rear] { bottom: 58vmin; width: 13vmin; height: 13vmin; background: #2f8de0cc; font-size: 6vmin; }
+#ptouch [data-b=rollL], #ptouch [data-b=rollR] { bottom: 58vmin; width: 11vmin; height: 11vmin; background: #8a5cf6cc; font-size: 6vmin; }
+#ptouch [data-b=rollL] { right: 33vmin; } #ptouch [data-b=rollR] { right: 19vmin; }
+#phud .lock { position: absolute; inset: 0; box-shadow: inset 0 0 14vmin 3vmin #ff2a2a; opacity: 0; }

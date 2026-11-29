@@ -131,8 +131,9 @@ export class VRPanel {
   _drawGeneric() {
     const g = this.g, root = this.root;
     let y = 104;
-    const line = (s, col = '#cfd6ea', fs = 28) => { if (!s) return; g.fillStyle = col; g.font = `600 ${fs}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText(s, W / 2, y + fs / 2, W - 80); y += fs + 14; };
-    for (const p of root.querySelectorAll('.loading p, p.tag, p.vrline, .roomcode')) line(txt(p), p.classList.contains('roomcode') ? '#44ff88' : '#cfd6ea', p.classList.contains('roomcode') ? 64 : 28);
+    const line = (s, col = '#cfd6ea', fs = 28) => { if (!s || y > H - 130) return; g.fillStyle = col; g.font = `600 ${fs}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText(s, W / 2, y + fs / 2, W - 80); y += fs + Math.round(fs * 0.4); };
+    const texts = [...root.querySelectorAll('.loading p, p.tag, p.vrline, .roomcode')], fs = texts.length > 14 ? 19 : texts.length > 9 ? 23 : 28; // long result tables shrink to fit
+    for (const p of texts) line(txt(p), p.classList.contains('roomcode') ? '#44ff88' : p.classList.contains('me') ? '#8dffb5' : '#cfd6ea', p.classList.contains('roomcode') ? 64 : fs);
     const groups = new Map();
     for (const el of root.querySelectorAll('button, select, input[type=checkbox]')) {
       if (el.closest('details, [data-vr-hide]') || el.disabled) continue;

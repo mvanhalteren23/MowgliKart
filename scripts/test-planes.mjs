@@ -40,7 +40,7 @@ test('course: locate() inverts point() everywhere', () => {
 for (const id of RACE_COURSES) test(`${id}: 8 AI pilots finish at 150cc inside the corridor without getting stuck`, () => {
   const race = new Race(courses[id], entries(8), { seed: 3, cls: 150 });
   let worstLat = 0, minH = 99, crashes = 0;
-  run(race, 400, () => { for (const p of race.planes) { worstLat = Math.max(worstLat, Math.abs(p.lat) - p.halfW); minH = Math.min(minH, p.h); } for (const e of race.events) if (e.type === 'crash') crashes++; race.events.length = 0; });
+  run(race, 400, () => { for (const p of race.planes) { worstLat = Math.max(worstLat, Math.abs(p.lat) - p.halfW - (race._mouth(p) ? 7 : 0)); minH = Math.min(minH, p.h); } for (const e of race.events) if (e.type === 'crash') crashes++; race.events.length = 0; });
   assert.ok(race.done && race.planes.every((p) => p.finished), 'all finished');
   assert.ok(worstLat < 0.5 && minH > 0.5, `stayed inside: lat over by ${worstLat.toFixed(2)}, min h ${minH.toFixed(2)}`);
   assert.ok(crashes < 40, 'rarely flies into rock faces: ' + crashes);
@@ -241,4 +241,92 @@ test('physics stays cheap: 8 planes with weapons step in well under 0.3 ms', () 
   const race = new Race(courses.jungle, entries(8), { seed: 4 }); run(race, 6);
   const t0 = performance.now(); for (let i = 0; i < 3000; i++) race.step(1 / 60);
   const ms = (performance.now() - t0) / 3000; assert.ok(ms < 0.3, ms.toFixed(4) + ' ms per step');
+});
+
+/* ---------------------------------------------------------------- shortcuts, barrel roll, lock-on warning, daredevil, Grand Prix */
+import { GrandPrix } from '../src/planes/grandprix.js';
+import { CUPS, GP_POINTS } from '../src/planes/course.js';
+test('shortcuts: every tunnel is shorter than the canyon it skips, stays inside the rock, and can be flown end to end', () => {
+  for (const id of ['red_rock', 'glacier', 'jungle', 'red_rock_mirror']) {
+    const c = id === 'red_rock_mirror' ? new Course(COURSES.red_rock_mirror) : courses[id];
+    assert.ok(c.shortcuts.length >= 1, id + ' has a shortcut');
+    for (const sc of c.shortcuts) {
+      assert.ok(sc.length < sc.span * 0.9, `${id}: tunnel ${sc.length.toFixed(0)} m vs canyon ${sc.span.toFixed(0)} m`);
+      for (let i = Math.floor(sc.n * 0.2); i < sc.n * 0.8; i++) { const q = sc.P[i]; for (let j = 0; j < c.n; j += 2) assert.ok(Math.hypot(q.x - c.P[j].x, q.z - c.P[j].z) > c.halfW[j] + sc.w, id + ': tunnel middle is inside the rock'); }
+      // a hands-off pilot pointed into the mouth gets guided through and out the far end
+      const r = started(c, 1), p = r.planes[0];
+      r.place(p, sc.d0 - 25, sc.side * (c.frame(sc.d0).halfW - 3), 6); p.yaw = p.prevYaw = sc.frame(0).T && Math.atan2(-sc.T[0].x, -sc.T[0].z);
+      let inside = false, out = false, scrapes = 0;
+      for (let i = 0; i < 60 * 15 && !out; i++) { const prev = p.route; r.step(1 / 60); for (const e of r.events) { if (e.type === 'scrape' && p.route) scrapes++; if (e.type === 'shortcutOut') out = true; } r.events.length = 0; inside = inside || !!p.route; if (prev && !p.route) out = true; }
+      assert.ok(inside && out, `${id}: flew through (inside ${inside}, out ${out})`); assert.ok(scrapes <= 3, `${id}: tunnel scrapes ${scrapes}`);
+      assert.ok(Math.abs(c.gap(sc.d1, p.d)) < 30, 'came out at the far end: ' + c.gap(sc.d1, p.d).toFixed(0));
+    }
+  }
+});
+test('shortcuts: AI pilots take them and save time', () => {
+  const c = courses.glacier, sc = c.shortcuts[0];
+  const time = (take) => { const r = started(c, 1), p = r.planes[0]; r.ai.set(0, r._aiState(p)); p.human = false; const a = r.ai.get(0); a.fork.set(sc.id + ':0', take); r.place(p, sc.d0 - 120, 0, 8); let t = 0; for (; t < 60 * 30 && c.gap(sc.d1 + 30, p.d) < 0; t++) r.step(1 / 60); return { t: t / 60, used: take }; };
+  const via = time(true), around = time(false);
+  assert.ok(via.t < around.t * 0.92, `tunnel ${via.t.toFixed(1)} s vs canyon ${around.t.toFixed(1)} s`);
+  let entries = 0; const r = new Race(c, entries8(), { seed: 3 }); run(r, 300, () => { for (const e of r.events) if (e.type === 'shortcut') entries++; r.events.length = 0; });
+  assert.ok(entries >= 3, 'AI used shortcuts ' + entries + ' times');
+});
+function entries8() { return entries(8); }
+test('barrel roll: dodges a rocket, sidesteps, has a cooldown; AI rolls away from some rockets', () => {
+  const plain = new Course({ ...COURSES.red_rock, movers: [], blocks: [], balloons: [], thermals: [], winds: [], pillars: [], rings: [], shortcuts: [] });
+  const r = started(plain, 2, { weapon: () => 'rocket' }), [a, b] = r.planes; r.place(a, 300, 0, 12); r.place(b, 330, 0, 12); a.wcd = 0; run(r, 0.05);
+  a.input.fire = true; let rolled = false, dodged = false, lat0 = null;
+  run(r, 3, () => { if (!rolled && b.threat < 20) { b.input.roll = 1; rolled = true; lat0 = b.lat; } for (const e of r.events) if (e.type === 'dodged' && e.id === b.id) dodged = true; r.events.length = 0; });
+  assert.ok(rolled && dodged, 'rolled through the rocket'); assert.equal(b.stun, 0, 'no stun');
+  run(r, TUNE.rollCd + 0.1); b.input.roll = 1; r.step(1 / 60); assert.ok(b.rollT > 0 && b.rollDir === 1, 'rolls again once recharged');
+  b.input.roll = -1; r.step(1 / 60); assert.equal(b.rollDir, 1, 'cooldown blocks an instant second roll'); assert.ok(b.rollCd > TUNE.rollCd - 0.1);
+  // AI dodges roughly half the time
+  let tries = 0, saves = 0;
+  for (let k = 0; k < 24; k++) { const q = started(plain, 2, { weapon: () => 'rocket', seed: 10 + k }), [x, y] = q.planes; y.human = false; q._aiState(y); q.place(x, 300, 0, 12); q.place(y, 335, 0, 12); x.wcd = 0; x.input.fire = true; let hit = false; run(q, 3, () => { y.input.turn = 0; for (const e of q.events) { if (e.type === 'hit' && e.id === y.id && e.kind === 'rocket') hit = true; if (e.type === 'dodged' && e.id === y.id) saves++; } q.events.length = 0; }); tries++; }
+  assert.ok(saves > tries * 0.2 && saves < tries * 0.85, `AI dodged ${saves}/${tries}`);
+});
+test('incoming-rocket warning: lock-on event and a closing distance on the target', () => {
+  const plain = new Course({ ...COURSES.red_rock, movers: [], blocks: [], balloons: [], thermals: [], winds: [], pillars: [], rings: [], shortcuts: [] });
+  const r = started(plain, 2, { weapon: () => 'rocket' }), [a, b] = r.planes; r.place(a, 300, 0, 12); r.place(b, 420, 0, 12); a.wcd = 0; run(r, 0.05);
+  a.input.fire = true; let lock = false; const seen = [];
+  run(r, 2, () => { for (const e of r.events) if (e.type === 'lockon' && e.id === b.id) lock = true; r.events.length = 0; if (b.threat < Infinity) seen.push(b.threat); });
+  assert.ok(lock, 'lock-on announced'); assert.ok(seen.length > 5 && seen.at(-1) < seen[0], 'distance closes ' + seen[0]?.toFixed(0) + ' -> ' + seen.at(-1)?.toFixed(0));
+  assert.equal(a.threat, Infinity, 'the shooter gets no warning');
+});
+test('daredevil meter: wall skimming fills it, a full meter boosts and recharges, scrapes drain it', () => {
+  const plain = new Course({ ...COURSES.red_rock, movers: [], blocks: [], balloons: [], thermals: [], winds: [], pillars: [], rings: [], shortcuts: [] });
+  const r = started(plain, 1), p = r.planes[0]; r.place(p, 400, 0, 12);
+  for (let i = 0; i < 60; i++) { r.step(1 / 60); } const cruise = p.dare;
+  let fired = false; p.wcd = 9;
+  for (let i = 0; i < 60 * 12 && !fired; i++) { const f = plain.frame(p.d); const want = f.halfW - TUNE.planeR - 1.2; p.pos.x += f.R.x * (want - p.lat) * 0.5; p.pos.z += f.R.z * (want - p.lat) * 0.5; r.step(1 / 60); if (r.events.some((e) => e.type === 'daredevil')) fired = true; r.events.length = 0; }
+  assert.ok(cruise < 0.05, 'cruising mid-canyon earns almost nothing: ' + cruise.toFixed(3));
+  assert.ok(fired && p.boosts.some((b) => b[2] === 'dare') && p.wcd === 0, 'full meter = boost + recharge');
+  p.dare = 0.8; p.wallT = 0; r._scrape(p, 0.8); assert.ok(Math.abs(p.dare - 0.8 * TUNE.dare.scrapeKeep) < 1e-6, 'scrape drains the meter');
+});
+test('grand prix: 4 races, points 15-12-10-8-6-4-2-1, leader starts last, totals and champion', () => {
+  const es = Array.from({ length: 8 }, (_, i) => ({ id: i, name: 'P' + i, human: i === 0 }));
+  const gp = new GrandPrix('canyon', es);
+  assert.deepEqual(gp.races, CUPS.canyon.races); assert.equal(gp.races.length, 4); assert.deepEqual(GP_POINTS, [15, 12, 10, 8, 6, 4, 2, 1]);
+  assert.deepEqual(gp.grid().map((e) => e.id), [0, 1, 2, 3, 4, 5, 6, 7], 'first race: grid as given');
+  gp.record([3, 1, 0, 2, 4, 5, 6, 7]); gp.advance();
+  assert.equal(gp.grid().at(-1).id, 3, 'the leader starts at the back'); assert.equal(gp.grid()[0].id, 7);
+  gp.record([1, 3, 0, 2, 4, 5, 6, 7]); gp.advance(); gp.record([1, 0, 3, 2, 4, 5, 6, 7]); gp.advance();
+  assert.ok(gp.final); gp.record([0, 1, 3, 2, 4, 5, 6, 7]);
+  const st = gp.standings(); assert.equal(st[0].id, 1); assert.equal(st[0].points, 12 + 15 + 15 + 12);
+  assert.equal(st.find((r) => r.id === 0).points, 10 + 10 + 12 + 15); assert.equal(gp.advance(), false, 'cup over after 4');
+  for (const k of CUPS.canyon.races) assert.ok(COURSES[k], k);
+  const m = new Course(COURSES.red_rock_mirror), o = courses.red_rock; assert.ok(Math.abs(m.length - o.length) < 2, 'mirror has the same length');
+  let flips = 0; for (let i = 0; i < m.n; i += 20) if (Math.sign(m.kappa[i]) === -Math.sign(o.kappa[i]) || Math.abs(o.kappa[i]) < 1e-3) flips++; assert.ok(flips > m.n / 20 * 0.8, 'every bend turns the other way');
+});
+test('barrel-roll flick on the remote: a fast twist rolls, normal banking does not', async () => {
+  globalThis.addEventListener ??= () => {}; globalThis.window ??= globalThis;
+  const { PlaneInput } = await import('../src/planes/input.js');
+  const q = new THREE.Quaternion(), vr = { mode: 'xr', active: true, in: { trigger: false, click: false }, ctrl: { visible: true, quaternion: q }, camera: { quaternion: new THREE.Quaternion() }, takeEdges() {} };
+  const inp = new PlaneInput(vr), out = { turn: 0, pitch: 0, sharp: false, fire: false, roll: 0 }, at = (deg) => q.setFromAxisAngle(new THREE.Vector3(0, 0, -1), (deg * Math.PI) / 180);
+  for (let i = 0; i <= 60; i++) { at(-40 * i / 60); inp.read(out, 1 / 60); } assert.equal(out.roll, 0, 'a 1-second bank to 40 degrees is steering, not a roll');
+  out.roll = 0; at(0); for (let i = 0; i < 30; i++) inp.read(out, 1 / 60);
+  const r0 = inp.remote().roll; for (let i = 0; i <= 10; i++) { at(-80 * i / 10); inp.read(out, 1 / 60); }
+  const dir = Math.sign(inp.remote().roll - r0);
+  assert.ok(dir !== 0 && out.roll === dir, `a quick 80-degree twist rolls the same way it twists (${out.roll} vs ${dir})`);
+  assert.equal(Math.sign(out.turn), dir, 'and the plane banks that way too');
 });

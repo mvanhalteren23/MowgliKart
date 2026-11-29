@@ -183,12 +183,16 @@ export const canyonSkin = {
       return [-1, 1].map((s) => prof.map(([o, h]) => ({ v: new THREE.Vector3(P.x + R.x * s * (W + o), P.y + h, P.z + R.z * s * (W + o)), h, C, s })));
     };
     const rings = []; for (let i = 0; i < n; i++) rings.push(section(i));
+    // shortcut mouths: rows of the inside wall where the lower wall is left open so you can fly into the tunnel
+    const open = new Set();
+    for (const sc of course.shortcuts) for (const [a, b] of [[sc.d0 - 4, sc.d0 + 46], [sc.d1 - 46, sc.d1 + 4]]) for (let d = a; d <= b; d += course.ds) open.add(course.idx(d) * 2 + (sc.side > 0 ? 1 : 0));
     const meshes = [];
     for (let c0 = 0; c0 < n; c0 += PER) {
       const S = soup(), F = soup(), last = Math.min(c0 + PER, n);
       for (let r = c0; r < last; r++) {
         const A = rings[r], B = rings[(r + 1) % n];
         for (const side of [0, 1]) for (let k = 0; k < A[side].length - 1; k++) {
+          if (k < 3 && open.has(r * 2 + side)) continue; // tunnel mouth
           const a = A[side][k].v, b = A[side][k + 1].v, c = B[side][k + 1].v, d = B[side][k].v;
           if (side === 0) S.quad(a, d, c, b); else S.quad(a, b, c, d);
         }
@@ -225,6 +229,29 @@ export const canyonSkin = {
         for (const s of [-1, 1]) if (hash(d, s) < 0.75) crystals.push({ p: course.point(d, s * (f.halfW + 0.3), 2 + hash(d, s + 3) * (f.ceil - 6)), rz: s * (0.6 + hash(d, 9) * 0.6), ry: hash(d, 4) * 6, s: 0.8 + hash(d, 5) * 1.2, col: glow.clone().offsetHSL(hash(d, s + 7) * 0.2 - 0.1, 0, 0) });
         if (hash(d, 11) < 0.8) stalactites.push({ p: course.point(d, (hash(d, 12) * 2 - 1) * (f.halfW - 2), f.ceil + 0.6), s: 0.7 + hash(d, 13) * 0.9, ry: hash(d, 14) * 6 });
       }
+    }
+    // shortcut tunnels: dark rock tube, glowing floor strips, crystals, a lit frame at both mouths
+    for (const sc of course.shortcuts) {
+      const S = soup(), G = soup(), dark = c3(th.rock[0]).multiplyScalar(0.5), glow = c3(th.glow), w = sc.w, top = sc.top;
+      const P = (t, lat, h) => sc.point(t, lat, h, new THREE.Vector3());
+      for (let i = 0; i < sc.n; i++) {
+        const a = i * sc.ds, b = (i + 1) * sc.ds;
+        S.quad(P(a, -w, 0), P(a, w, 0), P(b, w, 0), P(b, -w, 0));            // floor
+        S.quad(P(a, w, top), P(a, -w, top), P(b, -w, top), P(b, w, top));    // roof
+        S.quad(P(a, -w, top), P(a, -w, 0), P(b, -w, 0), P(b, -w, top));      // left wall
+        S.quad(P(a, w, 0), P(a, w, top), P(b, w, top), P(b, w, 0));          // right wall
+        for (const s2 of [-1, 1]) G.quad(P(a, s2 * (w - 0.9), 0.05), P(a, s2 * (w - 0.5), 0.05), P(b, s2 * (w - 0.5), 0.05), P(b, s2 * (w - 0.9), 0.05));
+        if (i % 3 === 0) for (const s2 of [-1, 1]) if (hash(i, s2 + sc.id) < 0.7) crystals.push({ p: P(a, s2 * (w - 0.2), 2 + hash(i, 5) * (top - 4)), rz: s2 * 0.8, ry: hash(i, 6) * 6, s: 0.6 + hash(i, 7) * 0.7, col: glow.clone() });
+      }
+      const sg = S.geo(), sb = bake(sg, (mid, nrm) => dark.clone().multiplyScalar(nrm.y < -0.5 ? 0.6 : nrm.y > 0.5 ? 1.25 : 0.9)); sg.dispose();
+      const gg = G.geo(), gb = bake(gg, glow, { ambient: 1.3, sun: 0 }); gg.dispose();
+      const frames = [];
+      for (const t of [0.5, sc.length - 0.5]) { // glowing doorway so you can spot the mouth from a distance
+        const f = sc.frame(t), yaw = Math.atan2(-f.T.x, -f.T.z), base = sc.point(t, 0, 0);
+        const M = (x, y) => T(base.x, base.y, base.z, 0, yaw, 0).multiply(T(x, y, 0));
+        frames.push(part(new THREE.BoxGeometry(0.8, top + 1, 0.8), glow, M(-w - 0.4, (top + 1) / 2), { ambient: 1.3, sun: 0 }), part(new THREE.BoxGeometry(0.8, top + 1, 0.8), glow, M(w + 0.4, (top + 1) / 2), { ambient: 1.3, sun: 0 }), part(new THREE.BoxGeometry(2 * w + 1.6, 0.8, 0.8), glow, M(0, top + 0.6), { ambient: 1.3, sun: 0 }));
+      }
+      root.add(mesh([sb, gb, ...frames], UNLIT2));
     }
     scatter(root, 'crystal', crystals); scatter(root, 'stalactite', stalactites);
     // forks (dividers) and rock bridges (shelves)
@@ -320,10 +347,12 @@ export const canyonSkin = {
   },
 
   rings(course) {
-    const g = new THREE.TorusGeometry(5.5, 0.55, 6, 24), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffc928 }), course.rings.length);
-    const inner = new THREE.InstancedMesh(new THREE.CircleGeometry(5.0, 24), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }), course.rings.length);
+    const extra = course.shortcuts.flatMap((sc) => sc.rings.map((r) => ({ sc, r }))), N = course.rings.length + extra.length;
+    const g = new THREE.TorusGeometry(5.5, 0.55, 6, 24), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffc928 }), N);
+    const inner = new THREE.InstancedMesh(new THREE.CircleGeometry(5.0, 24), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }), N);
     const o = new THREE.Object3D();
-    course.rings.forEach((r, i) => { const f = course.frame(r.d); course.point(r.d, r.lat, r.h, o.position); o.rotation.set(0, Math.atan2(-f.T.x, -f.T.z), 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); inner.setMatrixAt(i, o.matrix); });
+    course.rings.forEach((r, i) => { const f = course.frame(r.d); course.point(r.d, r.lat, r.h, o.position); o.rotation.set(0, Math.atan2(-f.T.x, -f.T.z), 0); o.scale.setScalar(1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); inner.setMatrixAt(i, o.matrix); });
+    extra.forEach(({ sc, r }, k) => { const f = sc.frame(r.t), i = course.rings.length + k; sc.point(r.t, r.lat, r.h, o.position); o.rotation.set(0, Math.atan2(-f.T.x, -f.T.z), 0); o.scale.setScalar(r.r / 5.5); o.updateMatrix(); m.setMatrixAt(i, o.matrix); inner.setMatrixAt(i, o.matrix); });
     m.instanceMatrix.needsUpdate = true; inner.instanceMatrix.needsUpdate = true; m.frustumCulled = inner.frustumCulled = false;
     const g2 = new THREE.Group(); g2.add(m, inner);
     return { object: g2, update(race, time) { m.material.color.setHSL(0.13, 1, 0.55 + 0.1 * Math.sin(time * 6)); } };

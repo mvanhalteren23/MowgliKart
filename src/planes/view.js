@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Trail } from '../core/Trail.js';
+import { TUNE } from './sim.js';
 
 const V = THREE.Vector3;
 const lerpAng = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
@@ -72,7 +73,8 @@ export class View {
       const p = v.plane, o = v.object;
       o.position.lerpVectors(p.prev, p.pos, alpha);
       if (p.spin > 0) { v.spin += dt * 14; if (p.stun <= 0) { p.spin = 0; v.spin = 0; } } // hit: barrel roll (the camera rig never rolls)
-      o.rotation.set(p.prevPitch + (p.pitch - p.prevPitch) * alpha, lerpAng(p.prevYaw, p.yaw, alpha), -(p.prevBank + (p.bank - p.prevBank) * alpha) + v.spin);
+      const rollSpin = p.rollT > 0 ? p.rollDir * -Math.PI * 2 * (1 - p.rollT / TUNE.roll) : 0; // barrel roll (the camera never rolls)
+      o.rotation.set(p.prevPitch + (p.pitch - p.prevPitch) * alpha, lerpAng(p.prevYaw, p.yaw, alpha), -(p.prevBank + (p.bank - p.prevBank) * alpha) + v.spin + rollSpin);
       v.prop.rotation.z += dt * (18 + p.speed * 0.5);
       const isMe = p.id === this.myId;
       o.visible = !p.dead && !isMe && !(p.inv > 0 && Math.floor(time * 10) % 2);

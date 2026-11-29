@@ -26,6 +26,11 @@ export const TUNE = {
   // dogfight
   gunRange: 120, gunCone: Math.cos((9 * Math.PI) / 180), gunCore: Math.cos((4 * Math.PI) / 180), gunDps: 34, gunDpsEdge: 12, gunHeat: 3.2, gunCool: 1.6,
   respawn: 3, invuln: 2.5, repair: 35, hitStunDogfight: 0.55,
+  // barrel roll: dodge projectiles for `roll` seconds, sidestep, short cooldown
+  roll: 0.6, rollCd: 2.6, rollSide: 11, rollGunFactor: 0.35,
+  // daredevil meter (0..1): earned by skimming walls / floor / ceiling, threading tunnels and near misses; full = big boost + recharge
+  dare: { wall: 0.16, floor: 0.13, ceil: 0.13, underBridge: 0.3, tunnel: 0.22, nearMiss: 0.07, scrapeKeep: 0.6, boost: [1.6, 2.5] },
+  lockRange: 150,          // incoming-rocket warning distance (m)
 };
 
 /**
@@ -35,17 +40,17 @@ export const TUNE = {
  *   stun    race-mode stun seconds  (shields block every weapon once)
  */
 export const WEAPONS = {
-  rocket: { name: 'Homing Rocket', icon: '🎯', desc: 'Locks on to the nearest plane in front and chases it.', cd: 8.5, stun: 1.3, dmg: 30, speed: 80, range: 240 },
-  flak: { name: 'Flak Cannon', icon: '💥', desc: 'Short-range shell that bursts near a target and catches everyone close by.', cd: 6.5, stun: 0.9, dmg: 30, speed: 95, range: 48, blast: 8 },
+  rocket: { name: 'Homing Rocket', icon: '🎯', desc: 'Locks on to the nearest plane in front and chases it.', cd: 7.5, stun: 1.3, dmg: 40, speed: 80, range: 240 },
+  flak: { name: 'Flak Cannon', icon: '💥', desc: 'Short-range shell that bursts near a target and catches everyone close by.', cd: 6, stun: 0.9, dmg: 34, speed: 95, range: 48, blast: 8 },
   mine: { name: 'Storm Mine', icon: '🌩', desc: 'Drops a cloud mine behind you. Lasts 18 s.', cd: 6, stun: 1.6, dmg: 44, life: 18, r: 5.5 },
-  emp: { name: 'EMP Pulse', icon: '⚡', desc: 'Jams every plane within 25 m: sluggish controls, lower speed, boosts cancelled.', cd: 12, jam: 1.5, dmg: 27, r: 25 },
-  grapple: { name: 'Grapple Hook', icon: '🪝', desc: 'Hooks the plane ahead: you are towed toward them, they are slowed.', cd: 12, dur: 1.8, pull: 1.2, slow: 0.75, dmg: 30, range: 85 },
+  emp: { name: 'EMP Pulse', icon: '⚡', desc: 'Jams every plane within 25 m: sluggish controls, lower speed, boosts cancelled.', cd: 12, jam: 1.5, dmg: 22, r: 25 },
+  grapple: { name: 'Grapple Hook', icon: '🪝', desc: 'Hooks the plane ahead: you are towed toward them, they are slowed.', cd: 13, dur: 1.8, pull: 1.2, slow: 0.75, dmg: 33, range: 85 },
   smoke: { name: 'Smoke Bomb', icon: '💨', desc: 'Trails a thick smoke cloud: anyone behind is blinded and slowed; guns cannot lock through it.', cd: 7, puffs: 8, life: 7, r: 6.5, blind: 1.6, slowF: 0.8, slowT: 1.0, dmg: 18 },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 export const BALLOONS = ['boost', 'shield', 'charge'];  // balloons now take effect instantly (no second button): boost / shield / instant recharge (+repair in dogfight)
 export const BALLOON_ICON = { boost: '🚀', shield: '🛡', charge: '🔋', repair: '🔧' };
-export const blankInput = () => ({ turn: 0, pitch: 0, sharp: false, fire: false });
+export const blankInput = () => ({ turn: 0, pitch: 0, sharp: false, fire: false, roll: 0 });
 
 /** One aeroplane. Position/heading are world-space; (d, lat, h) are its track coordinates, refreshed every step. */
 export class Plane {
@@ -61,6 +66,7 @@ export class Plane {
     this.stun = 0; this.stall = 0; this.shield = 0; this.draftT = 0; this.wallT = 0; this.spin = 0; this.jam = 0; this.blind = 0; this.towed = 0; this.slowT = 0;
     this.finished = false; this.finishTime = 0; this.rank = 1; this.hold = true; this.trigSince = null;
     // dogfight
+    this.route = null; this.rhint = -1; this.rt = 0; this.dare = 0; this.rollT = 0; this.rollDir = 0; this.rollCd = 0; this.threat = Infinity; this.threatKind = null;
     this.hp = 100; this.maxHp = 100; this.dead = false; this.respawnT = 0; this.inv = 0; this.kills = 0; this.deaths = 0; this.heat = 0; this.overheat = 0; this.firing = false; this.gunTarget = null; this.lastBy = -1; this.underFire = 0;
   }
   get boosting() { return this.boosts.length > 0; }
@@ -108,9 +114,27 @@ export class Race {
   emit(type, p, data) { this.events.push({ type, id: p?.id ?? -1, ...data }); }
   _aiState(p) { const a = { lane: p.lat, laneT: 0, hT: 12, startAt: TUNE.countdown - 0.05 - this.rand() * 0.5, useT: 1 + this.rand() * 3, skill: p.skill, fork: new Map(), tgt: null }; this.ai.set(p.id, a); return a; }
   _locate(p) {
+    const before = p.d;
+    if (p.route) { // inside a shortcut tunnel: tunnel coordinates, main-course distance mapped for laps and ranking
+      const o = p.route.locate(p.pos, p.rhint, (this._loc2 ??= {}));
+      p.rhint = o.i; p.rt = o.d; p.d = p.route.mainD(o.d); p.lat = o.lat; p.h = o.h; p.halfW = o.halfW; p.ceil = o.ceil; p.trackYaw = o.trackYaw;
+      return before;
+    }
     const o = this.course.locate(p.pos, p.hint, (this._loc ??= {}));
-    const before = p.d; p.hint = o.i; p.d = o.d; p.lat = o.lat; p.h = o.h; p.halfW = o.halfW; p.ceil = o.ceil; p.trackYaw = o.trackYaw;
+    p.hint = o.i; p.d = o.d; p.lat = o.lat; p.h = o.h; p.halfW = o.halfW; p.ceil = o.ceil; p.trackYaw = o.trackYaw;
     return before;
+  }
+  /** Frame vectors (right / tangent) at the plane, from the tunnel it is in or the canyon. */
+  _R(p) { return p.route ? p.route.R[p.rhint] : this.course.R[p.hint]; }
+  _T(p) { return p.route ? p.route.T[p.rhint] : this.course.T[p.hint >= 0 ? p.hint : 0]; }
+  /** Is the plane in a shortcut mouth (the canyon wall has an opening here)? */
+  _mouth(p) {
+    if (p.route) return null;
+    for (const sc of this.course.shortcuts) {
+      const g0 = this.course.gap(sc.d0, p.d);
+      if (g0 > -12 && g0 < 50 && Math.sign(p.lat) === sc.side && (Math.abs(p.lat) > p.halfW - 2 || (p.h > sc.openH[0] - 1 && p.h < sc.openH[1] + 1))) return sc;
+    }
+    return null;
   }
   rank() {
     const L = this.course.length;
@@ -175,7 +199,8 @@ export class Race {
     p.prev.copy(p.pos); p.prevYaw = p.yaw; p.prevPitch = p.pitch; p.prevBank = p.bank;
     for (const b of p.boosts) b[1] -= dt;
     p.boosts = p.boosts.filter((b) => b[1] > 0);
-    for (const k of ['stun', 'stall', 'shield', 'wallT', 'jam', 'blind', 'towed', 'slowT', 'inv', 'wcd', 'underFire']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
+    for (const k of ['stun', 'stall', 'shield', 'wallT', 'jam', 'blind', 'towed', 'slowT', 'inv', 'wcd', 'underFire', 'rollT', 'rollCd']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
+    if (inp.roll) { if (p.rollCd <= 0 && p.stun <= 0) { p.rollT = T.roll; p.rollDir = Math.sign(inp.roll); p.rollCd = T.rollCd; this.emit('roll', p, { dir: p.rollDir }); } inp.roll = 0; }
     const ctl = p.stun > 0 ? 0.25 : p.jam > 0 ? 0.45 : 1;
     const turn = clamp(inp.turn, -1, 1) * ctl, pit = clamp(inp.pitch, -1, 1) * ctl, sharp = inp.sharp && p.stun <= 0;
 
@@ -186,10 +211,11 @@ export class Race {
     // canyon assist (race): with the stick near centre the nose eases toward the canyon direction
     const off = angDiff(p.trackYaw, p.yaw);
     if (!dog) yawRate += off * T.assist * (1 - Math.min(1, Math.abs(turn) * 1.6));
+    if (p.route && (p.rt < 30 || p.rt > p.route.length - 30)) yawRate += off * 2.4; // tunnel mouths: guided in and out
     // wall cushion: close to a wall the air pushes the plane back toward the middle (forgiving for imprecise remotes)
-    const edge = p.halfW - T.planeR - Math.abs(p.lat);
+    const mouth = this._mouth(p), edge = p.halfW - T.planeR - Math.abs(p.lat);
     let push = 0;
-    if (edge < T.wallSoft) { push = -Math.sign(p.lat) * (1 - Math.max(0, edge) / T.wallSoft); yawRate += -push * 0.9 * Math.cos(off); }
+    if (edge < T.wallSoft && !mouth) { push = -Math.sign(p.lat) * (1 - Math.max(0, edge) / T.wallSoft); yawRate += -push * 0.9 * Math.cos(off); }
     p.yaw += yawRate * dt;
 
     // pitch -> climb/dive, limited near floor and ceiling so you skim instead of crash
@@ -198,7 +224,7 @@ export class Race {
     if (floorGap < 6) pitchT = Math.max(pitchT, (1 - Math.max(0, floorGap) / 6) * 0.42 - 0.06);
     if (ceilGap < 6) pitchT = Math.min(pitchT, -(1 - Math.max(0, ceilGap) / 6) * 0.42 + 0.06);
     // follow the canyon's own slope (in the direction of travel) so "level stick" means "level with the canyon"
-    const slope = Math.asin(clamp(c.T[p.hint >= 0 ? p.hint : 0].y, -1, 1)) * (dog ? p.dir : 1);
+    const slope = Math.asin(clamp(this._T(p).y, -1, 1)) * (dog ? p.dir : 1);
     p.pitch += (pitchT + slope - p.pitch) * Math.min(1, T.pitchRate * dt);
 
     // speed: cruise x class x boosts, dive faster / climb slower, penalties
@@ -226,19 +252,29 @@ export class Race {
     // integrate
     const cp = Math.cos(p.pitch), v = p.speed * dt;
     p.pos.x += -Math.sin(p.yaw) * cp * v; p.pos.y += Math.sin(p.pitch) * v; p.pos.z += -Math.cos(p.yaw) * cp * v;
-    const r0 = c.R[p.hint];
+    const r0 = this._R(p);
     if (push) { p.pos.x += r0.x * push * 9 * dt; p.pos.z += r0.z * push * 9 * dt; }
+    if (p.rollT > 0) { const k = T.rollSide * p.rollDir * (p.rollT / T.roll) * dt, fx = Math.cos(p.yaw), fz = -Math.sin(p.yaw); p.pos.x += fx * k; p.pos.z += fz * k; p.speed *= 1 - 0.15 * dt; } // barrel roll sidestep
     // crosswinds (gusting) and thermals (rising air)
-    for (const w of c.winds) if (p.d >= w.d0 && p.d <= w.d1) { const g = w.push * (0.65 + 0.35 * Math.sin(this.time * 2.3 + w.d0 * 0.01)); p.pos.x += r0.x * g * dt; p.pos.z += r0.z * g * dt; if (!p._windT || this.time - p._windT > 4) { p._windT = this.time; this.emit('wind', p); } }
-    for (const th of c.thermals) {
+    if (!p.route) for (const w of c.winds) if (p.d >= w.d0 && p.d <= w.d1) { const g = w.push * (0.65 + 0.35 * Math.sin(this.time * 2.3 + w.d0 * 0.01)); p.pos.x += r0.x * g * dt; p.pos.z += r0.z * g * dt; if (!p._windT || this.time - p._windT > 4) { p._windT = this.time; this.emit('wind', p); } }
+    if (!p.route) for (const th of c.thermals) {
       if (Math.abs(c.gap(th.d, p.d)) < th.r && Math.abs(p.lat - th.lat) < th.r) { p.pos.y += T.thermalLift * dt; p.addBoost(T.thermalBoost, 'thermal'); if (!p._thT || this.time - p._thT > 2) { p._thT = this.time; this.emit('thermal', p); } }
     }
 
     const lastD = this._locate(p), L = c.length;
+    // shortcut tunnels: enter through the mouth in the canyon wall, leave at the far end
+    if (!p.route && mouth) {
+      const o = mouth.locate(p.pos, -1, (this._ml ??= {}));
+      const lined = o.d < 55 && Math.abs(o.lat) < mouth.w - 0.6 && o.h > 0.6 && o.h < mouth.top - 0.6 && Math.cos(p.yaw - o.trackYaw) > 0.3 && Math.abs(p.lat) > p.halfW - 5;
+      const pastWall = Math.abs(p.lat) > p.halfW + 0.5 && o.d < 80 && Math.abs(o.lat) < mouth.w + 3; // already beyond the canyon wall: you are in the tunnel
+      if (Math.sign(p.lat) === mouth.side && (lined || pastWall)) {
+        p.route = mouth; p.rhint = o.i; this._locate(p); this.emit('shortcut', p);
+      }
+    } else if (p.route && p.rt >= p.route.length - 2.5) { p.route = null; p.hint = -1; this._locate(p); this.emit('shortcutOut', p); }
     if (!dog) { if (lastD > L * 0.75 && p.d < L * 0.25) { p.lap++; if (!p.finished) { if (p.lap >= c.laps) { p.finished = true; p.finishTime = this.raceTime; this.emit('finish', p); } else this.emit('lap', p, { lap: p.lap + 1 }); } } else if (lastD < L * 0.25 && p.d > L * 0.75) p.lap--; }
 
     // hard limits: walls, floor, ceiling (scrape: bounce back in, lose speed)
-    const r = c.R[p.hint], lim = p.halfW - T.planeR;
+    const r = this._R(p), lim = (this._mouth(p) ? p.halfW + 7 : p.halfW) - T.planeR;
     if (Math.abs(p.lat) > lim) {
       const over = Math.abs(p.lat) - lim, s = Math.sign(p.lat);
       p.pos.x -= r.x * s * (over + 0.4); p.pos.z -= r.z * s * (over + 0.4);
@@ -248,8 +284,11 @@ export class Race {
     }
     if (p.h < 1.2) { p.pos.y += 1.2 - p.h + 0.3; p.pitch = Math.max(p.pitch, slope + 0.22); this._scrape(p, 0.8); }
     if (p.h > p.ceil - 0.8) { p.pos.y -= p.h - (p.ceil - 0.8) + 0.3; p.pitch = Math.min(p.pitch, slope - 0.2); this._scrape(p, 0.85); }
+    { const m = this._mouth(p); if (m && Math.abs(p.lat) > p.halfW - T.planeR) { const top = m.openH[1] - 0.6; if (p.h > top) { p.pos.y -= p.h - top + 0.2; p.pitch = Math.min(p.pitch, slope - 0.1); this._scrape(p, 0.9); } } } // inside a tunnel mouth: its roof is the ceiling
+    // daredevil meter: skim walls / floor / ceiling without touching, thread tunnels, near misses
+    this._dare(p, dt);
     // rock pillars: circles in the (d, lat) plane, full height
-    for (const pl of c.pillars) {
+    if (!p.route) for (const pl of c.pillars) {
       const dd = c.gap(pl.d, p.d); if (Math.abs(dd) > 12) continue;
       const dl = p.lat - pl.lat, q = Math.hypot(dd, dl), min = pl.r + T.planeR;
       if (q < min) {
@@ -258,10 +297,10 @@ export class Race {
         const t = c.T[p.hint]; p.pos.x += t.x * (dd / (q || 1)) * k; p.pos.z += t.z * (dd / (q || 1)) * k;
         p.yaw += (nx >= 0 ? -1 : 1) * 0.25;
         this._scrape(p, 0.6);
-      }
+      } else if (q < min + 2.4 && Math.abs(dd) < 2 && !(p._nearPillar === pl)) { p._nearPillar = pl; this._dareAdd(p, T.dare.nearMiss, 'pillar'); }
     }
     // rock dividers (forks) and shelves (bridges / tunnels): boxes in track coordinates, pushed out along the shallowest side
-    for (const b of c.blocks) {
+    if (!p.route) for (const b of c.blocks) {
       const dd = c.gap(b.mid, p.d), R = T.planeR;
       if (Math.abs(dd) > b.half + R) continue;
       if (p.lat < b.lat0 - R || p.lat > b.lat1 + R || p.h < b.h0 - R || p.h > b.h1 + R) continue;
@@ -283,7 +322,7 @@ export class Race {
       this._scrape(p, 0.78);
     }
     // timed obstacles: swinging boulders, windmills, geysers
-    for (const m of c.movers) {
+    if (!p.route) for (const m of c.movers) {
       const dd = c.gap(m.d, p.d); if (Math.abs(dd) > 6) continue;
       const s = c.moverAt(m, this.time); let hitIt = false;
       if (m.kind === 'swing') hitIt = Math.hypot(dd, p.lat - s.lat, p.h - m.h) < m.r + T.planeR;
@@ -294,19 +333,24 @@ export class Race {
           if (Math.hypot(px - ex * u, py - ey * u) < m.r + T.planeR) hitIt = true;
         }
       } else hitIt = s.active && Math.hypot(dd, p.lat - m.lat) < m.r + T.planeR && p.h < p.ceil;
+      if (!hitIt && Math.abs(dd) < 2.5 && m.kind !== 'geyser' && !(p._nearMover === m && this.time - p._nearMoverT < 2)) { // near miss: within a few metres of the boulder / blade
+        const near = m.kind === 'swing' ? Math.hypot(p.lat - s.lat, p.h - m.h) < m.r + T.planeR + 3 : Math.abs(Math.hypot(p.lat - m.lat, p.h - m.h) - m.len * 0.5) < m.len * 0.5 + 2.5;
+        if (near) { p._nearMover = m; p._nearMoverT = this.time; this._dareAdd(p, T.dare.nearMiss * 1.6, 'mover'); }
+      }
       if (hitIt && !(p._moverT && this.time - p._moverT < 1.2)) {
         p._moverT = this.time;
         if (m.kind === 'geyser') p.pos.y += 3;
         this.hit(p, m.kind, -1, dog ? 14 : 0, TUNE.moverStun);
       }
     }
-    // boost rings
-    for (const g of c.rings) {
+    // boost rings (and the two inside every shortcut tunnel)
+    if (p.route) for (const g of p.route.rings) { if (Math.abs(p.rt - g.t) < Math.max(1.5, p.speed * dt) && Math.hypot(p.lat - g.lat, p.h - g.h) < g.r && !(p._ring === g && this.raceTime - p._ringT < 1)) { p._ring = g; p._ringT = this.raceTime; p.addBoost(T.ringBoost, 'ring'); this.emit('ring', p); } }
+    if (!p.route) for (const g of c.rings) {
       const dd = c.gap(g.d, p.d);
       if (Math.abs(dd) < Math.max(1.5, p.speed * dt) && Math.hypot(p.lat - g.lat, p.h - g.h) < g.r) { if (!(p._ring === g && this.raceTime - p._ringT < 1)) { p._ring = g; p._ringT = this.raceTime; p.addBoost(T.ringBoost, 'ring'); this.emit('ring', p); } }
     }
     // balloons: take effect instantly
-    for (const b of this.balloons) {
+    if (!p.route) for (const b of this.balloons) {
       if (b.t > 0) continue;
       const dd = c.gap(b.d, p.d);
       if (Math.abs(dd) < Math.max(2.5, p.speed * dt) && Math.hypot(p.lat - b.lat, p.h - b.h) < b.r + T.planeR) { b.t = T.balloonRespawn; this._pickup(p); break; }
@@ -325,7 +369,26 @@ export class Race {
 
     if (inp.fire) { inp.fire = false; this.fire(p); }
   }
-  _scrape(p, f) { if (p.wallT <= 0) { p.speed *= f; this.emit('scrape', p); } p.wallT = 0.5; p.charge = 0; p.tier = 0; }
+  _scrape(p, f) { if (p.wallT <= 0) { p.speed *= f; p.dare *= TUNE.dare.scrapeKeep; this.emit('scrape', p); } p.wallT = 0.5; p.charge = 0; p.tier = 0; }
+
+  /** Daredevil meter: continuous skimming plus one-off bonuses. */
+  _dare(p, dt) {
+    const D = TUNE.dare, k = dt * clamp(p.speed / (TUNE.speed * this.speedK), 0.5, 1.5);
+    if (p.wallT > 0 || p.stun > 0 || p.finished) return;
+    const edge = p.halfW - TUNE.planeR - Math.abs(p.lat);
+    let gain = 0, why = null;
+    if (edge > 0 && edge < 2.5 && !this._mouth(p)) { gain += D.wall; why = 'wall'; }
+    if (p.h > 1.3 && p.h < 3.4) { gain += D.floor; why ??= 'floor'; }
+    if (p.ceil - p.h > 0.9 && p.ceil - p.h < 2.6) { gain += D.ceil; why ??= 'ceiling'; }
+    if (p.route) { gain += D.tunnel; why ??= 'tunnel'; }
+    else for (const b of this.course.blocks) if (b.kind === 'shelf' && Math.abs(this.course.gap(b.mid, p.d)) < b.half && p.h < b.h0) { gain += D.underBridge; why ??= 'bridge'; break; }
+    if (gain) this._dareAdd(p, gain * k, why);
+  }
+  _dareAdd(p, x, why) {
+    if (p.puppet || p.finished) return;
+    p.dare = Math.min(1, p.dare + x); p.dareWhy = why; p.dareT = this.time;
+    if (p.dare >= 1) { p.dare = 0; p.addBoost(TUNE.dare.boost, 'dare'); p.wcd = 0; this.emit('daredevil', p); }
+  }
 
   _collide() { // planes bump each other apart (only planes this device owns are moved)
     const ps = this.planes, min = TUNE.planeR * 2.1;
@@ -396,6 +459,7 @@ export class Race {
   hit(p, kind, by = -1, dmg = 0, stun = 0, jam = 0, towed = 0) {
     if (p.puppet || p.dead) return false;
     if (this.mode === 'dogfight' && p.inv > 0) return false;
+    if (p.rollT > 0 && ['rocket', 'flak', 'mine', 'grapple'].includes(kind)) { this.emit('dodged', p, { kind }); return false; } // barrel roll: projectiles miss
     if (p.shield > 0) { p.shield = 0; this.emit('blocked', p, { kind }); return false; }
     const W = WEAPONS[kind];
     if (jam) { p.jam = Math.max(p.jam, jam); p.boosts.length = 0; p.charge = 0; p.tier = 0; } // EMP also kills any boost / charge
@@ -455,7 +519,7 @@ export class Race {
     if (!best) { p.heat = Math.max(0, p.heat - dt * 0.8); return; }
     p.firing = true; p.gunTarget = best.id; p.heat += dt;
     if (p.heat >= T.gunHeat) { p.overheat = T.gunCool; this.emit('overheat', p); }
-    const dps = (bc > T.gunCore ? T.gunDps : T.gunDpsEdge) * (1 - 0.35 * bd / T.gunRange);
+    const dps = (bc > T.gunCore ? T.gunDps : T.gunDpsEdge) * (1 - 0.35 * bd / T.gunRange) * (best.rollT > 0 ? T.rollGunFactor : 1);
     best.underFire = 0.5;
     this.damage(best, dps * dt, p.id, 'gun');
     if (!p._hitT || this.time - p._hitT > 0.25) { p._hitT = this.time; this.emit('gunHit', p, { target: best.id }); }
@@ -463,6 +527,14 @@ export class Race {
 
   _weapons(dt) {
     const c = this.course, dog = this.mode === 'dogfight';
+    // incoming-rocket warning: distance from every plane to the nearest rocket / flak shell homing on it
+    for (const p of this.planes) { p.threat = Infinity; p.threatKind = null; }
+    for (const [list, kind] of [[this.rockets, 'rocket'], [this.shells, 'flak']]) for (const r of list) {
+      const tg = this.byId.get(r.target); if (!tg) continue;
+      const q = c.point(r.d, r.lat, r.h, this._tp ??= new V()).distanceTo(tg.pos);
+      if (q < tg.threat) { tg.threat = q; tg.threatKind = kind; }
+      if (!r.warned && q < TUNE.lockRange) { r.warned = true; this.emit('lockon', tg, { kind, by: r.owner }); }
+    }
     for (const b of this.balloons) if (b.t > 0) b.t -= dt;
     const live = (o) => !o.dead;
     for (const m of this.mines) {
@@ -519,11 +591,24 @@ export class Race {
       for (const b of this.balloons) { const gp = c.gap(p.d, b.d); if (b.t <= 0 && gp > 25 && gp < bestG && this.rand() < 0.5) { bestG = gp; goal = b; } }
       if (goal && this.rand() < 0.75) { a.lane = goal.lat; a.hT = goal.h; a.laneT = Math.min(3.5, bestG / p.speed + 0.2); }
     }
+    this._aiDodge(p, a);
+    // shortcut tunnels: decide once per lap whether to try the narrow way; inside, fly the tunnel's centre line
+    if (p.route) return this._aiSteer(p, p.route.point(Math.min(p.route.length, p.rt + 16 + p.speed * 0.3), 0, 5.5, this._v2 ??= new V()), a, dt);
+    for (const sc of c.shortcuts) {
+      const g = c.gap(p.d, sc.d0); if (g < -8 || g > 400) continue;
+      const key = sc.id + ':' + p.lap; if (!a.fork.has(key)) a.fork.set(key, this.rand() < 0.35 + 0.3 * (a.skill - 0.9) / 0.15);
+      if (!a.fork.get(key) || g > 150) continue;
+      if (g < 45) return this._aiSteer(p, sc.point(Math.min(40, 18 + Math.max(0, -g)), 0, 5.5, this._v2 ??= new V()), a, dt); // line up with the mouth
+      a.lane = sc.side * (f.halfW - 3); a.hT = 6; a.laneT = 0.5;
+    }
     let lane = a.lane, hT = Math.min(a.hT, f.ceil - 6);
     // forks and bridges: commit to a side / to over-or-under well before the rock
     for (const b of c.blocks) {
       const g = c.gap(p.d, b.mid); if (g < -b.half - 4 || g > 170) continue;
-      if (!a.fork.has(b)) a.fork.set(b, this.rand() < 0.5 ? -1 : 1);
+      if (!a.fork.has(b)) { // heading for a shortcut just past this fork? take the channel on the tunnel's side
+        const sc = b.kind === 'divider' && c.shortcuts.find((q) => { const gg = c.gap(b.mid, q.d0); return gg > 0 && gg < b.half + 90 && a.fork.get(q.id + ':' + p.lap) !== false; });
+        a.fork.set(b, sc ? sc.side : this.rand() < 0.5 ? -1 : 1);
+      }
       const side = a.fork.get(b);
       if (b.kind === 'divider') { const fr = c.frame(b.mid, this._bf ??= {}); const inner = side < 0 ? b.lat0 : b.lat1; lane = (inner + side * fr.halfW) / 2; }
       else hT = side < 0 ? b.h0 * 0.5 : Math.min(b.h1 + 5, c.frame(b.mid, this._bf ??= {}).ceil - 4);
@@ -540,18 +625,28 @@ export class Race {
       else if (s.active || s.rising * m.on > m.period - 1.4) { if (Math.abs(lane - m.lat) < m.r + 4) lane = m.lat + (lane >= m.lat ? 1 : -1) * (m.r + 5); }
     }
     lane = clamp(lane, -f.halfW + 5.5, f.halfW - 5.5);
-    const tx = f.P.x + f.R.x * lane, ty = f.P.y + hT, tz = f.P.z + f.R.z * lane;
-    const dx = tx - p.pos.x, dy = ty - p.pos.y, dz = tz - p.pos.z, hd = Math.hypot(dx, dz);
+    this._aiSteer(p, (this._v2 ??= new V()).set(f.P.x + f.R.x * lane, f.P.y + hT, f.P.z + f.R.z * lane), a, dt);
+  }
+  /** Fly toward a world point (shared by canyon, tunnel and mouth steering). */
+  _aiSteer(p, tgt, a, dt) {
+    const c = this.course, inp = p.input;
+    const dx = tgt.x - p.pos.x, dy = tgt.y - p.pos.y, dz = tgt.z - p.pos.z, hd = Math.hypot(dx, dz);
     const err = angDiff(Math.atan2(-dx, -dz), p.yaw);
     inp.turn = clamp(-err * 2.4, -1, 1);
-    const slope = Math.asin(clamp(c.T[p.hint].y, -1, 1));
+    const slope = Math.asin(clamp(this._T(p).y, -1, 1));
     inp.pitch = clamp((Math.atan2(dy, hd) - slope) * 2.6, -1, 1);
-    const tight = Math.abs(c.kappa[c.idx(p.d + 25)]) > 0.007;
+    const tight = !p.route && Math.abs(c.kappa[c.idx(p.d + 25)]) > 0.007;
     inp.sharp = Math.abs(err) > 0.42 || (tight && Math.abs(err) > 0.16) ? true : (p.tier >= 1 && Math.abs(err) > 0.1 && inp.sharp);
     // rubber band: ease off when far ahead of the best human, push when far behind
     const humans = this.planes.filter((o) => o.human && !o.finished);
     if (humans.length) { const lead = Math.max(...humans.map((o) => o.progress)), gap = p.progress - lead; p.skill = a.skill * clamp(1 - gap / 1400, 0.9, 1.07); }
     this._aiWeapon(p, dt, a);
+  }
+  /** AI barrel-roll dodge: a decent pilot spots ~half of the rockets in time. */
+  _aiDodge(p, a) {
+    if (p.threat > 24 || p.rollCd > 0) { if (p.threat > 60) a.dodgeTry = null; return; }
+    if (a.dodgeTry == null) a.dodgeTry = this.rand() < 0.5 * clamp(a.skill, 0.85, 1.1);
+    if (a.dodgeTry) { p.input.roll = this.rand() < 0.5 ? -1 : 1; a.dodgeTry = false; }
   }
 
   /** When should an AI pilot fire its weapon? Each rule is "use it when it can actually land". */
@@ -605,6 +700,7 @@ export class Race {
     inp.sharp = Math.abs(err) > 0.5;
     // jink when someone is on my tail
     if (p.underFire > 0 && this.rand() < 0.5) inp.turn = clamp(inp.turn + Math.sin(this.time * 3 + p.id) * 0.9, -1, 1);
+    this._aiDodge(p, a);
     p.skill = a.skill;
     this._aiWeapon(p, dt, a);
   }
@@ -617,11 +713,13 @@ export class Race {
       n.age += dt; const e = Math.min(0.25, n.age), k = Math.min(1, 12 * dt);
       const tx = n.x + n.vx * e, ty = n.y + n.vy * e, tz = n.z + n.vz * e, far = (tx - p.pos.x) ** 2 + (ty - p.pos.y) ** 2 + (tz - p.pos.z) ** 2 > 900;
       const q = far ? 1 : k;
+      if (!far) { p.pos.x += n.vx * dt; p.pos.y += n.vy * dt; p.pos.z += n.vz * dt; } // dead-reckon with the owner's velocity, then ease out the remaining error (no steady lag)
       p.pos.x += (tx - p.pos.x) * q; p.pos.y += (ty - p.pos.y) * q; p.pos.z += (tz - p.pos.z) * q;
       p.yaw += angDiff(n.yaw, p.yaw) * q; p.pitch += (n.pitch - p.pitch) * q; p.bank += (n.bank - p.bank) * q; p.speed = n.speed;
     }
-    for (const k of ['stun', 'shield', 'jam', 'blind', 'towed', 'inv']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
+    for (const k of ['stun', 'shield', 'jam', 'blind', 'towed', 'inv', 'rollT']) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
     this._locate(p);
+    if (n?.d != null && p.inTunnel) p.d = wrap(n.d + n.speed * Math.min(0.25, n.age), this.course.length); // in a shortcut tunnel: use the owner's lap distance
   }
 
   _checkEnd(dt) {

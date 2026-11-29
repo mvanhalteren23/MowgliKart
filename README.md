@@ -30,18 +30,28 @@ Mario-Kart-style plane racing built for the Pico G2 4K first: 8 planes, up to 4 
 
 **Speed classes:** 50cc (×0.8), 100cc, 150cc (×1.22 speed). Turning is not scaled, so bends get genuinely harder at 150cc.
 
+**🏆 Grand Prix (lobby → Event):** the Canyon Cup — Red Rock, Glacier Gorge, Jungle Cavern, Red Rock Mirror (the same canyon flipped, every bend the other way). Points 15-12-10-8-6-4-2-1, the cup leader starts each race at the back of the grid, standings after every race and a podium at the end. Works in rooms too (the host drives the cup).
+
+**Shortcuts:** a glowing doorway in the right-hand canyon wall leads into a narrow tunnel through the rock on the inside of a bend: 14–37% shorter than the canyon it skips, two boost rings inside, but only 12 m wide and dark. One each on Red Rock and Glacier, two on Jungle. On Glacier the fork's right channel leads to the tunnel. AI pilots take them about half the time.
+
+**Barrel roll:** flick the remote sharply left or right (keyboard Z / X, gamepad d-pad). For 0.6 s rockets, flak, mines and grapples miss you (guns do a third of their damage), you sidestep a few metres; 2.6 s cooldown. AI pilots roll out of about half the rockets aimed at them.
+
+**Incoming-rocket warning:** when a rocket or flak shell homes on you: "🎯 ROCKET LOCKED ON · 47 m · ROLL!" on the HUD, a red pulse at the edge of the view and beeps that speed up as it closes (and the remote buzzes).
+
+**🔥 Daredevil meter:** fills while you skim the walls, floor or ceiling without touching, fly under a rock bridge or through a shortcut tunnel, and on near misses past pillars, boulders and windmill blades. Full = a big boost plus an instant weapon recharge. A scrape costs 40% of it.
+
 **Weapons** — each pilot picks one in the lobby; it recharges. Shields block any hit once. Balanced with `node scripts/balance-planes.mjs` (hundreds of 8-AI races with the weapons rotated through every grid slot; mean finishing place 4.5 = average):
 
-| Weapon | Race effect | Recharge | Mean place 50 / 100 / 150cc |
-| --- | --- | --- | --- |
-| 🎯 Homing Rocket | locks on ahead, 1.3 s stun | 8.5 s | 4.47 / 4.61 / 4.59 |
-| 💥 Flak Cannon | short-range airburst, hits everyone nearby | 6.5 s | 4.56 / 4.26 / 4.18 |
-| 🌩 Storm Mine | dropped behind, 1.6 s stun | 6 s | 4.65 / 4.55 / 4.80 |
-| ⚡ EMP Pulse | jams everyone within 25 m, cancels boosts | 12 s | 4.86 / 4.63 / 4.52 |
-| 🪝 Grapple Hook | tows you toward the plane ahead, slows them | 12 s | 4.23 / 4.33 / 4.47 |
-| 💨 Smoke Bomb | smoke trail: blinds + slows chasers; guns can't lock through it | 7 s | 4.23 / 4.61 / 4.44 |
+| Weapon | Race effect | Recharge | Mean place 50 / 100 / 150cc | Dogfight KOs/match |
+| --- | --- | --- | --- | --- |
+| 🎯 Homing Rocket | locks on ahead, 1.3 s stun (can be rolled out of) | 7.5 s | 4.40 / 4.47 / 4.71 | 3.45 |
+| 💥 Flak Cannon | short-range airburst, hits everyone nearby | 6 s | 4.91 / 4.56 / 4.34 | 3.00 |
+| 🌩 Storm Mine | dropped behind, 1.6 s stun | 6 s | 4.38 / 4.53 / 4.68 | 3.02 |
+| ⚡ EMP Pulse | jams everyone within 25 m, cancels boosts | 12 s | 4.94 / 4.72 / 4.23 | 3.38 |
+| 🪝 Grapple Hook | tows you toward the plane ahead, slows them | 13 s | 4.33 / 4.46 / 4.38 | 3.62 |
+| 💨 Smoke Bomb | smoke trail: blinds + slows chasers; guns can't lock through it | 7 s | 4.03 / 4.25 / 4.66 | 3.17 |
 
-Best-minus-worst spread 0.37–0.64 places (noise at this sample size is ~0.45), and the best weapon changes from class to class. Dogfight knock-outs per match per weapon were within ~0.9 of each other after tuning (Rocket's dogfight damage was raised from 28 to 30 after that run, and the dogfight balance has not been re-run since). Every number lives in `WEAPONS` at the top of `src/planes/sim.js`.
+Measured after the barrel roll was added (AI pilots roll out of about half the rockets and flak aimed at them). Best-minus-worst spread: 0.47 places at 100cc, 0.48 at 150cc, 0.91 at 50cc (smaller sample); random noise at this sample size is about 0.45. The best weapon changes with the class (Smoke at 50/100cc, EMP at 150cc). Dogfight spread 0.62 knock-outs per match over 64 matches (noise about 0.5). Every number lives in `WEAPONS` at the top of `src/planes/sim.js`.
 
 **Balloons** take effect instantly: boost, shield, instant weapon recharge (and repair in dogfights).
 
@@ -54,15 +64,17 @@ Best-minus-worst spread 0.37–0.64 places (noise at this sample size is ~0.45),
 | Trigger (hold) | Sharp turn: tighter, slightly slower, charges a 3-tier mini-boost released when you let go. Squeeze just before GO = rocket start |
 | Touchpad **tap** | Fire your weapon |
 | Touchpad **press and hold** | Rear-view camera while held (look back at rivals) |
+| **Flick** the remote sharply left / right | Barrel roll (dodge) |
 
-Keyboard: arrows/WASD, Space = sharp turn, Shift/E = fire, hold R = rear view. Gamepad: stick, RT/A, X/LB, hold B. Touch: stick, SHARP, FIRE, 👀 (hold).
+Keyboard: arrows/WASD, Space = sharp turn, Shift/E = fire, hold R = rear view, Z/X = roll. Gamepad: stick, RT/A, X/LB, hold B, d-pad = roll. Touch: stick, SHARP, FIRE, 👀 (hold), ⟲ ⟳.
 Dogfight guns fire by themselves while a rival is in the green gunsight (9° cone, 120 m, overheat after 3.2 s); a radar on the dash shows everyone around you.
 
 **Graphics:** the distant world (sky with sun glow, cloud banks, three mountain / mesa ranges fading into haze, distant plain) is rendered once into a 360° cube map at race start and used as the background (the skybox trick), so it costs nothing per frame. Near the plane: canyon walls with ledges and overhangs and rock strata, rivers, themed scenery (cacti / snow pines and ice spikes / palms, ferns and vines), crystal-lit caves with stalactites, birds, contrails, animated boulders, windmills and geysers. About 85–140k triangles and 65–100 draw calls per view (the kart game's headset tier is ~150k / ~115). "Light scenery" in the lobby roughly halves the scenery and the skybox resolution.
 
 **How it is built**
 - `src/planes/sim.js` — all rules and flight physics, pure logic, no rendering; `TUNE` + `WEAPONS` tables at the top. The canyon is described in track coordinates (distance, sideways, height), so collisions are a few comparisons (8 planes with weapons step in < 0.3 ms).
-- `src/planes/course.js` — the courses (centre line, width/ceiling, forks, bridges, caves, thermals, winds, moving obstacles, rings, balloons) and speed classes. Add a course by adding an entry.
+- `src/planes/course.js` — the courses (centre line, width/ceiling, forks, bridges, caves, thermals, winds, moving obstacles, shortcut tunnels, rings, balloons), mirrored courses, cups and speed classes. Add a course by adding an entry.
+- `src/planes/grandprix.js` — cup points, standings and grid order (pure data).
 - `src/planes/skin/canyon.js` — **every visual**, incl. the skybox bake. To upgrade the graphics, copy it, change what the functions return (or load models), and set `SKIN` in `main.js`.
 - `src/planes/view.js` (scene sync, rear camera), `hud.js`, `input.js`, `netrace.js` (multiplayer: shots replayed, hits decided by the victim's device, gun damage forwarded to the victim's owner), `main.js` (menus + loop).
 - Tests: `scripts/test-planes.mjs` (courses, forks/bridges/caves/winds/obstacles, every weapon, speed classes, dogfight, rear-view control, two-device sync, skin budget). Balance: `node scripts/balance-planes.mjs [races] [cc]`. Test URLs: `/planes/?auto=1&course=arena&cls=150&weapon=flak` (autopilot), `&vr=sim` (stereo view).

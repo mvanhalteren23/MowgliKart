@@ -6,6 +6,7 @@ const TIER = ['#ffe9a0', '#00d4ff', '#ff7700', '#ff00ea'];
 const MSG = {
   go: ['GO!', '#44ff88'], startBoost: ['ROCKET START!', '#ffd700'], stall: ['ENGINE SPUTTER!', '#b0b6c0'], miniBoost: ['MINI-BOOST!', '#ff8a2a'], ring: ['BOOST RING!', '#ffd23a'],
   draft: ['SLIPSTREAM!', '#9be7ff'], blocked: ['BLOCKED!', '#7fe8ff'], scrape: ['SCRAPE!', '#ffc04a'], crash: ['CRASHED INTO THE ROCK!', '#ff8a3a'],
+  shortcut: ['SHORTCUT!', '#9effb0'], daredevil: ['🔥 DAREDEVIL BOOST! Weapon recharged', '#ff9a3c'], dodged: ['DODGED!', '#9be7ff'],
   thermal: ['UPDRAFT!', '#fff3c8'], wind: ['CROSSWIND!', '#cfe3ff'], smoked: ['SMOKE! Can\'t see!', '#c0c4cc'], overheat: ['GUNS OVERHEATED', '#ff8a5a'], respawn: ['BACK IN THE AIR', '#9be7ff'],
 };
 const HIT = { rocket: 'ROCKET HIT!', flak: 'FLAK!', mine: 'MINE!', emp: 'EMP - JAMMED!', grapple: 'HOOKED!', swing: 'BOULDER!', spinner: 'WINDMILL!', geyser: 'GEYSER!' };
@@ -26,7 +27,7 @@ export class PlaneHud {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), mat(this.bt)); b.position.set(0, 0.5, -3.4); b.renderOrder = 998;
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshBasicMaterial({ color: 0xa8acb4, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })); this.veil.position.z = -0.5; this.veil.renderOrder = 996;
     this.group.add(d, b, this.veil); d.frustumCulled = b.frustumCulled = this.veil.frustumCulled = false;
-    this.dom = document.createElement('div'); this.dom.id = 'phud'; this.domVeil = document.createElement('div'); this.domVeil.className = 'veil'; this.dom.append(this.domVeil, this.banner, this.dash);
+    this.dom = document.createElement('div'); this.dom.id = 'phud'; this.domVeil = document.createElement('div'); this.domVeil.className = 'veil'; this.domLock = document.createElement('div'); this.domLock.className = 'lock'; this.dom.append(this.domVeil, this.domLock, this.banner, this.dash);
     this.toasts = []; this.t = 0; this.key = ''; this.hitMark = 0;
   }
   /** VR: parent the panels to the rig. Flat: show the canvases as an overlay. */
@@ -47,12 +48,14 @@ export class PlaneHud {
     else if (e.type === 'finish') this.say(`FINISHED ${ord(me.rank)}!`, '#ffd700', true);
   }
 
-  update(race, me, dt, { hint = '', rear = false } = {}) {
+  update(race, me, dt, { hint = '', rear = false, cup = '' } = {}) {
     for (const t of this.toasts) t.t -= dt;
     this.toasts = this.toasts.filter((t) => t.t > 0);
     this.hitMark = Math.max(0, this.hitMark - dt);
     const blind = me ? Math.min(1, me.blind / 1.2) * 0.82 : 0;
     this.veil.material.opacity = blind; this.domVeil.style.opacity = blind;
+    const lock = me && me.threat < TUNE.lockRange ? 1 - me.threat / TUNE.lockRange : 0; // incoming rocket: red pulse at the screen edge, faster as it closes
+    this.lockK = lock; this.domLock.style.opacity = lock ? (0.35 + 0.65 * lock) * (0.6 + 0.4 * Math.sin(performance.now() / (60 + 200 * (1 - lock)))) : 0;
     this.t -= dt;
     if (this.t > 0 || !me) return;
     this.t = 0.1;
@@ -69,7 +72,7 @@ export class PlaneHud {
     g.fillStyle = '#cfd6ea'; g.font = '700 26px system-ui, sans-serif'; g.fillText('/ ' + race.planes.length, 30 + rw, 112);
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 32px system-ui, sans-serif';
     if (dog) { const m = Math.floor(race.timeLeft / 60), s = Math.floor(race.timeLeft % 60); g.fillText(`${m}:${String(s).padStart(2, '0')}  ·  ${me.kills} KO`, 300, 46); }
-    else g.fillText(`LAP ${Math.min(race.course.laps, Math.max(1, me.lap + 1))}/${race.course.laps}`, 300, 46);
+    else g.fillText(`${cup ? cup + ' · ' : ''}LAP ${Math.min(race.course.laps, Math.max(1, me.lap + 1))}/${race.course.laps}`, 300, 46);
     // weapon slot (recharges)
     const Wp = WEAPONS[me.weapon], f = Math.min(1, me.wcd / Wp.cd), ready = f === 0;
     g.strokeStyle = ready ? '#ffe14a' : 'rgba(255,255,255,0.3)'; g.lineWidth = ready ? 6 : 3; g.fillStyle = 'rgba(255,255,255,0.1)'; box(410, 22, 110, 110, 18); g.fill(); g.stroke();
@@ -96,6 +99,11 @@ export class PlaneHud {
     }
     // bottom row: sharp-turn charge (race) or health (dogfight) + lap progress
     const bx = 196, bw = 340, by = 190;
+    // daredevil meter (fills by skimming walls / floor, threading tunnels and near misses)
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(bx, 140, bw, 10);
+    g.fillStyle = me.dare > 0.85 ? '#ffd23a' : '#ff8a2a'; g.fillRect(bx, 140, bw * me.dare, 10);
+    g.font = '800 16px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#ffb070'; g.fillText('🔥 DAREDEVIL' + (me.dareWhy && race.time - me.dareT < 0.4 ? ' · ' + me.dareWhy : ''), bx, 129);
+    g.textAlign = 'right'; g.fillStyle = me.rollCd > 0 ? '#7a8296' : '#9be7ff'; g.fillText(me.rollCd > 0 ? 'roll ' + me.rollCd.toFixed(1) + 's' : '⟲ roll ready', bx + bw, 129);
     if (dog) {
       const hp = Math.max(0, me.hp / me.maxHp);
       g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(bx, by, bw, 18);
@@ -117,7 +125,8 @@ export class PlaneHud {
     // ---- banner (only redrawn when its content changes)
     const counting = race.state === 'COUNT', top = this.toasts[this.toasts.length - 1];
     const wrong = !dog && race.state === 'RACE' && !me.finished && Math.cos(me.yaw - me.trackYaw) < -0.2;
-    const key = race.state === 'GRID' ? 'grid' : counting ? 'c' + Math.ceil(race.count) : (me.finished ? 'F' + me.rank : '') + (me.dead ? 'D' + Math.ceil(me.respawnT) : '') + (wrong ? 'W' : '') + (top ? top.text : '') + (rear ? 'R' : '') + (this.hitMark > 0 ? 'H' : '') + (me.underFire > 0 ? 'U' : '') + hint;
+    const lockOn = !me.dead && me.threat < TUNE.lockRange;
+    const key = race.state === 'GRID' ? 'grid' : counting ? 'c' + Math.ceil(race.count) : (me.finished ? 'F' + me.rank : '') + (me.dead ? 'D' + Math.ceil(me.respawnT) : '') + (wrong ? 'W' : '') + (top ? top.text : '') + (rear ? 'R' : '') + (this.hitMark > 0 ? 'H' : '') + (me.underFire > 0 ? 'U' : '') + (lockOn ? 'L' + Math.round(me.threat / 5) : '') + hint;
     if (key === this.key) return;
     this.key = key;
     g = this.banner.getContext('2d'); g.clearRect(0, 0, 1024, 256); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -127,8 +136,9 @@ export class PlaneHud {
     else {
       let y = 128;
       if (me.finished) { out(`FINISHED ${ord(me.rank)}!`, 84, 96, '#ffd700'); y = 196; } else if (me.dead) { out(`BACK IN ${Math.max(1, Math.ceil(me.respawnT))}…`, 84, 90, '#ff8a5a'); y = 196; } else if (wrong) { out('WRONG WAY', 84, 90, '#ff5a5a'); y = 196; }
+      if (lockOn) { out(`${me.threatKind === 'flak' ? '💥 FLAK' : '🎯 ROCKET'} LOCKED ON · ${Math.round(me.threat)} m · ROLL!`, top ? 40 : y, 46, '#ff4a3a'); if (top) y = 170; }
       if (top) out(top.text, y, top.big ? 84 : 52, top.color);
-      else if (me.underFire > 0 && dog) out('UNDER FIRE!', y, 52, '#ff7a5a');
+      else if (me.underFire > 0 && dog && !lockOn) out('UNDER FIRE!', y, 52, '#ff7a5a');
       if (this.hitMark > 0) out('✕', 128, 70, '#ffffff');
     }
     this.bt.needsUpdate = true;

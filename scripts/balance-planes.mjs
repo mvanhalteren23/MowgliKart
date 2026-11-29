@@ -1,4 +1,4 @@
-// Weapon balance for Sky Canyon:  node scripts/balance-planes.mjs [racesPerCourse=36] [class=100]
+// Weapon balance for Sky Canyon:  node scripts/balance-planes.mjs [racesPerCourse=36] [class=100]   (DOG_ONLY=1: dogfight only)
 // 8 equal-skill AI pilots per race; weapons rotate through every grid slot so no weapon gets a better start.
 // Race mode: mean finishing place (4.5 = perfectly average) and win share (12.5% = fair) per weapon.
 // Dogfight: knock-outs and deaths per pilot-match per weapon.
@@ -36,7 +36,7 @@ const report = (title, S, dog) => {
   return means;
 };
 const all = stat(), out = {};
-for (const id of RACE_COURSES) {
+for (const id of process.env.DOG_ONLY ? [] : RACE_COURSES) {
   const S = stat();
   for (let k = 0; k < N; k++) {
     const { r, hits, fired } = run(id, k);
@@ -44,7 +44,7 @@ for (const id of RACE_COURSES) {
   }
   out[id] = report(`${COURSES[id].name} (${N} races, ${cls}cc)`, S, false);
 }
-out.all = report(`ALL RACE COURSES`, all, false);
+if (!process.env.DOG_ONLY) out.all = report(`ALL RACE COURSES`, all, false);
 {
   const S = stat();
   for (let k = 0; k < Math.max(12, N / 2); k++) {

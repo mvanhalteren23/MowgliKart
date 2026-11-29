@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Course, COURSES, COURSE_IDS, CLASSES } from './course.js';
-import { Race, WEAPONS, WEAPON_IDS } from './sim.js';
+import { Course, COURSES, COURSE_IDS, CLASSES, CUPS, GP_POINTS } from './course.js';
+import { Race, WEAPONS, WEAPON_IDS, TUNE } from './sim.js';
+import { GrandPrix } from './grandprix.js';
 import { View } from './view.js';
 import { PlaneHud } from './hud.js';
 import { PlaneInput } from './input.js';
@@ -61,30 +62,32 @@ const loading = (text) => show(`<div class="loading"><div class="spin"></div><p>
 function lobby(st) {
   return new Promise((resolve) => {
     const render = () => {
-      const C = COURSES[st.course], dog = C.mode === 'dogfight', W = WEAPONS[st.weapon];
+      const gpOn = st.event === 'gp', C = gpOn ? COURSES.red_rock : COURSES[st.course], dog = !gpOn && C.mode === 'dogfight', W = WEAPONS[st.weapon];
       const el = show(`<div class="panel">
         <h1>SKY<span>CANYON</span></h1>
-        <p class="tag">${dog ? 'Dogfight' : 'Plane racing'} · ${C.name} · ${dog ? `${Math.round(C.timeLimit / 60)} min, first to ${C.killTarget} KOs` : `${C.laps} laps`} · 8 planes</p>
+        <p class="tag">${gpOn ? `Grand Prix · ${CUPS.canyon.name} · 4 races · points ${GP_POINTS.slice(0, 4).join('/')}…` : `${dog ? 'Dogfight' : 'Plane racing'} · ${C.name} · ${dog ? `${Math.round(C.timeLimit / 60)} min, first to ${C.killTarget} KOs` : `${C.laps} laps`}`} · 8 planes</p>
         ${st.error ? `<p class="vrline err">${st.error}</p>` : ''}
         <div class="row"><b>Mode</b> ${[['solo', 'This device'], ['host', 'Host a room'], ['join', 'Join a room']].map(([k, l]) => `<button class="pill ${st.net === k ? 'sel' : ''}" data-net="${k}">${l}</button>`).join('')}<em>rooms: up to 4 headsets, AI fills the rest</em></div>
         ${st.net === 'join' ? `<div class="row vrrow"><b>Room code</b> <span class="codebox">${(st.code + '____').slice(0, 4).split('').join(' ')}</span> ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<button class="pill key" data-key="${n}">${n}</button>`).join('')}<button class="pill key" data-key="del">⌫</button></div>` : `
-        <div class="row"><b>Course</b> ${COURSE_IDS.map((k) => `<button class="pill ${st.course === k ? 'sel' : ''}" data-course="${k}">${COURSES[k].mode === 'dogfight' ? '⚔ ' : ''}${COURSES[k].name}</button>`).join('')}</div>
-        <p class="vrline">${C.blurb}</p>
+        <div class="row"><b>Event</b> <button class="pill ${!gpOn ? 'sel' : ''}" data-event="single">Single race</button><button class="pill ${gpOn ? 'sel' : ''}" data-event="gp">🏆 Grand Prix (4 races)</button></div>
+        ${gpOn ? `<p class="vrline">${CUPS.canyon.races.map((k, i) => `${i + 1}. ${COURSES[k].name}`).join(' · ')} — the leader starts each race at the back</p>` : `<div class="row"><b>Course</b> ${COURSE_IDS.map((k) => `<button class="pill ${st.course === k ? 'sel' : ''}" data-course="${k}">${COURSES[k].mode === 'dogfight' ? '⚔ ' : ''}${COURSES[k].name}</button>`).join('')}</div>
+        <p class="vrline">${C.blurb}</p>`}
         <div class="row"><b>Speed</b> ${Object.keys(CLASSES).map((k) => `<button class="pill ${+st.cls === +k ? 'sel' : ''}" data-cls="${k}">${CLASSES[k].label}</button>`).join('')}</div>`}
         <div class="row"><b>Weapon</b> ${WEAPON_IDS.map((k) => `<button class="pill ${st.weapon === k ? 'sel' : ''}" data-wpn="${k}" data-vr="${WEAPONS[k].icon} ${WEAPONS[k].name}">${WEAPONS[k].icon} ${WEAPONS[k].name}</button>`).join('')}</div>
         <p class="vrline">${W.icon} ${W.desc} <small>· recharges in ${W.cd} s</small></p>
         <div class="row" data-vr-hide><b>Your plane</b> ${COLORS.map((c, i) => `<button class="pill sw ${st.color === i ? 'sel' : ''}" data-col="${i}" data-vr="${NAMES[i]}" style="--sw:#${c.toString(16).padStart(6, '0')}">${NAMES[i]}</button>`).join('')}</div>
         <div class="row"><b>Up / down</b> <button class="pill ${!st.invert ? 'sel' : ''}" data-inv="0">Tip up = climb</button><button class="pill ${st.invert ? 'sel' : ''}" data-inv="1">Tip up = dive</button></div>
         <div class="row"><b>Graphics</b> ${[['high', 'Full scenery'], ['low', 'Light scenery']].map(([k, l]) => `<button class="pill ${st.detail === k ? 'sel' : ''}" data-detail="${k}">${l}</button>`).join('')} ${Object.keys(SHARPNESS).map((k) => `<button class="pill ${vr.sharpness === k ? 'sel' : ''}" data-sharp="${k}" data-vr="VR ${k}">VR ${k}</button>`).join('')}<button class="pill ${smooth ? 'sel' : ''}" data-aa data-vr="Smooth ${smooth ? 'on' : 'off'}">Smooth edges ${smooth ? 'on' : 'off'}</button></div>
-        <button class="go" data-go>${st.net === 'host' ? 'CREATE ROOM ▶' : st.net === 'join' ? 'JOIN ROOM ▶' : dog ? 'START DOGFIGHT ▶' : 'START RACE ▶'}</button>
+        <button class="go" data-go>${st.net === 'host' ? 'CREATE ROOM ▶' : st.net === 'join' ? 'JOIN ROOM ▶' : gpOn ? 'START GRAND PRIX ▶' : dog ? 'START DOGFIGHT ▶' : 'START RACE ▶'}</button>
         <details><summary>Controls</summary><table class="ctl">
           <tr><th></th><th>🥽 Pico remote</th><th>Keyboard</th><th>Gamepad</th></tr>
           <tr><td>Turn</td><td>Roll the remote left / right</td><td>← → / A D</td><td>Left stick</td></tr>
           <tr><td>Climb / dive</td><td>Tip the remote up / down</td><td>↑ ↓ / W S</td><td>Left stick</td></tr>
           <tr><td>Sharp turn (hold) → mini-boost</td><td>Trigger</td><td>Space</td><td>RT / A</td></tr>
           <tr><td>Fire weapon</td><td>Tap the touchpad</td><td>Shift / E</td><td>X / LB</td></tr>
-          <tr><td>Look behind (while held)</td><td>Press and hold the touchpad</td><td>hold R</td><td>hold B</td></tr></table>
-          <p class="note">Gas is automatic. Gold rings boost you; balloons give a boost, a shield or an instant weapon recharge (and repairs in dogfights). Tuck in behind a rival for a slipstream, ride updrafts, time the swinging boulders, windmills and geysers. Forks and rock bridges: take either side, over or under. Dogfight: your guns fire by themselves when a rival is inside the green gunsight.</p></details>
+          <tr><td>Look behind (while held)</td><td>Press and hold the touchpad</td><td>hold R</td><td>hold B</td></tr>
+          <tr><td>Barrel roll (dodges rockets, flak, mines)</td><td>Flick the remote sharply left / right</td><td>Z / X</td><td>D-pad ◀ ▶</td></tr></table>
+          <p class="note">Gas is automatic. Gold rings boost you; balloons give a boost, a shield or an instant weapon recharge (and repairs in dogfights). Tuck in behind a rival for a slipstream, ride updrafts, time the swinging boulders, windmills and geysers. Forks and rock bridges: take either side, over or under. Dogfight: your guns fire by themselves when a rival is inside the green gunsight. 🔥 Daredevil meter: skim walls, floor and ceiling, fly under bridges and through shortcut tunnels, near-miss pillars and windmills — when it fills you get a big boost and an instant recharge. Shortcuts: glowing doorways in the right-hand canyon wall lead into narrow tunnels that cut the corner. When you hear fast beeps and see red at the edges, a rocket is locked on — roll!</p></details>
         <p class="note"><a href="../">← Mowgli Kart</a></p></div>`, 'screen lobby');
       const on = (sel, fn) => el.querySelectorAll(sel).forEach((b) => (b.onclick = () => { fn(b); render(); }));
       on('[data-net]', (b) => { st.net = b.dataset.net; st.error = ''; });
@@ -93,6 +96,7 @@ function lobby(st) {
       on('[data-inv]', (b) => { st.invert = b.dataset.inv === '1'; store.set('pl_inv', st.invert ? '1' : '0'); });
       on('[data-sharp]', (b) => vr.setSharpness(b.dataset.sharp));
       on('[data-course]', (b) => { st.course = b.dataset.course; store.set('pl_course', st.course); });
+      on('[data-event]', (b) => { st.event = b.dataset.event; store.set('pl_event', st.event); });
       on('[data-cls]', (b) => { st.cls = +b.dataset.cls; store.set('pl_cls', st.cls); });
       on('[data-wpn]', (b) => { st.weapon = b.dataset.wpn; store.set('pl_wpn', st.weapon); });
       on('[data-detail]', (b) => { st.detail = b.dataset.detail; store.set('pl_detail', st.detail); });
@@ -105,13 +109,23 @@ function lobby(st) {
   });
 }
 
-function results(race, { canRestart = true, waiting = false } = {}) {
+function results(race, { canRestart = true, waiting = false, gp = null, got = null } = {}) {
   return new Promise((resolve) => {
     const dog = race.mode === 'dogfight';
-    const rows = race.results.map((id, i) => { const p = race.byId.get(id); return `<p class="vrline ${p.human ? 'me' : ''}">${ord(i + 1)}  ${p.name}${p.human ? ' ★' : ''} ${WEAPONS[p.weapon].icon} <small>${dog ? `${p.kills} KO · ${p.deaths} down` : p.finished ? p.finishTime.toFixed(1) + ' s' : 'did not finish'}</small></p>`; }).join('');
-    const el = show(`<div class="panel"><h2>${dog ? '⚔ DOGFIGHT RESULTS' : '🏁 RESULTS'}</h2><p class="tag">${race.course.def.name} · ${race.cls}cc</p>${rows}
+    const rows = race.results.map((id, i) => { const p = race.byId.get(id); return `<p class="vrline ${p.human ? 'me' : ''}">${ord(i + 1)}  ${p.name}${p.human ? ' ★' : ''} ${WEAPONS[p.weapon].icon} <small>${dog ? `${p.kills} KO · ${p.deaths} down` : p.finished ? p.finishTime.toFixed(1) + ' s' : 'did not finish'}${got ? ` · +${got.get?.(id) ?? got[id] ?? 0} pts` : ''}</small></p>`; }).join('');
+    let body = rows, title = dog ? '⚔ DOGFIGHT RESULTS' : '🏁 RESULTS', next = dog ? 'FIGHT AGAIN ▶' : 'RACE AGAIN ▶';
+    if (gp) { // Grand Prix: this race on the left of the story, the cup standings below
+      const table = typeof gp.standings === 'function' ? gp.standings() : gp.table, final = gp.final ?? (gp.round >= gp.races.length - 1);
+      const n = gp.round + 1, of = gp.races.length;
+      title = final ? `🏆 ${CUPS[gp.cupId]?.name ?? 'Grand Prix'} — FINAL STANDINGS` : `🏁 RACE ${n} OF ${of}`;
+      const podium = final ? `<p class="champ vrline">🏆 ${table[0].name === 'You' ? 'You win' : table[0].name + ' wins'} the cup with ${table[0].points} points! ${table.slice(0, 3).map((r, i) => ['🥇', '🥈', '🥉'][i] + ' ' + r.name).join('  ')}</p>` : '';
+      body = `${podium}<p class="tag">${race.course.def.name}</p>${rows}<p class="tag">CUP STANDINGS</p>${table.map((r, i) => `<p class="vrline ${r.human ? 'me' : ''}">${ord(i + 1)}  ${r.name}${r.human ? ' ★' : ''} <small>${r.points} pts · ${r.results.map((x) => ord(x.pos)).join(' ')}</small></p>`).join('')}`;
+      next = final ? 'BACK TO LOBBY' : `NEXT: ${COURSES[gp.races[n]]?.name ?? 'next race'} ▶`;
+      if (final) canRestart = false;
+    }
+    const el = show(`<div class="panel"><h2>${title}</h2><p class="tag">${race.cls}cc</p>${body}
       ${waiting ? '<p class="tag">Waiting for the host…</p>' : ''}
-      <div class="row vrrow">${canRestart ? `<button class="go" data-again>${dog ? 'FIGHT AGAIN ▶' : 'RACE AGAIN ▶'}</button>` : ''}<button class="pill" data-quit>Back to lobby</button></div></div>`, 'screen standings2');
+      <div class="row vrrow">${canRestart ? `<button class="go" data-again>${next}</button>` : ''}<button class="pill" data-quit>Back to lobby</button></div></div>`, 'screen standings2');
     el.querySelector('[data-again]')?.addEventListener('click', () => { hide(); resolve('again'); });
     el.querySelector('[data-quit]').onclick = () => { hide(); resolve('quit'); };
     results.cancel = () => { hide(); resolve('next'); };
@@ -119,11 +133,11 @@ function results(race, { canRestart = true, waiting = false } = {}) {
 }
 
 /* ------------------------------------------------------------------ one race */
-const SFX = { fire: [300, 0.15, 'square'], down: [90, 0.7, 'sawtooth'], gunHit: [1500, 0.04, 'square'], crash: [120, 0.4, 'sawtooth'], thermal: [600, 0.3, 'sine'], go: [880, 0.5, 'square'], ring: [990, 0.18, 'triangle'], pickup: [1320, 0.12, 'sine'], miniBoost: [520, 0.3, 'sawtooth'], startBoost: [620, 0.4, 'sawtooth'], hit: [110, 0.5, 'sawtooth'], scrape: [160, 0.15, 'square'], blocked: [700, 0.25, 'triangle'], lap: [760, 0.3, 'square'], finish: [1040, 0.8, 'triangle'], draft: [440, 0.3, 'sine'], use: [300, 0.15, 'square'] };
-const BUZZ = { crash: [1, 250], down: [1, 500], fire: [0.3, 60], hit: [1, 300], scrape: [0.7, 120], ring: [0.3, 60], miniBoost: [0.5, 120], startBoost: [0.6, 200], pickup: [0.2, 40], blocked: [0.5, 150], bump: [0.4, 80] };
+const SFX = { shortcut: [700, 0.25, 'triangle'], daredevil: [880, 0.5, 'sawtooth'], dodged: [1200, 0.15, 'triangle'], roll: [500, 0.12, 'sine'], fire: [300, 0.15, 'square'], down: [90, 0.7, 'sawtooth'], gunHit: [1500, 0.04, 'square'], crash: [120, 0.4, 'sawtooth'], thermal: [600, 0.3, 'sine'], go: [880, 0.5, 'square'], ring: [990, 0.18, 'triangle'], pickup: [1320, 0.12, 'sine'], miniBoost: [520, 0.3, 'sawtooth'], startBoost: [620, 0.4, 'sawtooth'], hit: [110, 0.5, 'sawtooth'], scrape: [160, 0.15, 'square'], blocked: [700, 0.25, 'triangle'], lap: [760, 0.3, 'square'], finish: [1040, 0.8, 'triangle'], draft: [440, 0.3, 'sine'], use: [300, 0.15, 'square'] };
+const BUZZ = { daredevil: [0.8, 300], dodged: [0.5, 100], lockon: [0.6, 120], crash: [1, 250], down: [1, 500], fire: [0.3, 60], hit: [1, 300], scrape: [0.7, 120], ring: [0.3, 60], miniBoost: [0.5, 120], startBoost: [0.6, 200], pickup: [0.2, 40], blocked: [0.5, 150], bump: [0.4, 80] };
 
 /** Build the race from `entries` and run it to the end. Resolves with the Race (results in race.results). */
-function runRace(entries, { seed = 1, net = null, myId = -1, courseId = 'red_rock', cls = 100, detail = 'high' } = {}) {
+function runRace(entries, { seed = 1, net = null, myId = -1, courseId = 'red_rock', cls = 100, detail = 'high', cup = '' } = {}) {
   return new Promise((resolve) => {
     const course = courseOf(courseId);
     setDetail(detail);
@@ -132,7 +146,7 @@ function runRace(entries, { seed = 1, net = null, myId = -1, courseId = 'red_roc
     const link = net ? new PlaneNet(race, net) : null;
     const me = race.byId.get(myId) ?? null;
     const cam = new THREE.PerspectiveCamera(84, 1, 0.1, 1400); cam.rotation.order = 'YXZ';
-    let countHint = '', lastCount = 4, doneAt = null, vrMounted = null;
+    let countHint = '', lastCount = 4, doneAt = null, vrMounted = null, beepT = 0;
     input.invert = store.get('pl_inv', '0') === '1'; input.neutralPitch = null;
     document.body.classList.add('racing'); input.showTouch(true);
     room.panel.mesh.removeFromParent();
@@ -153,6 +167,8 @@ function runRace(entries, { seed = 1, net = null, myId = -1, courseId = 'red_roc
         }
         race.events.length = 0;
         if (race.state === 'COUNT' && Math.ceil(race.count) < lastCount) { lastCount = Math.ceil(race.count); beep(440, 0.15, 'square', 0.2); }
+        const sub = view.subject; // incoming-rocket warning: beeps speed up as it closes in
+        if (sub && sub.threat < TUNE.lockRange) { beepT -= dt; if (beepT <= 0) { beep(1250, 0.05, 'square', 0.18); beepT = 0.07 + 0.5 * (sub.threat / TUNE.lockRange); if (vr.mode === 'xr') vr.rumble(0.3, 30); } } else beepT = 0;
       },
       render: (alpha, dt) => {
         game.frames++;
@@ -160,12 +176,13 @@ function runRace(entries, { seed = 1, net = null, myId = -1, courseId = 'red_roc
         const subject = view.subject, inVr = vr.active;
         if (vrMounted !== inVr) { hud.mount(inVr ? vr.rig : null); vrMounted = inVr; input.showTouch(!inVr); }
         countHint = vr.mode === 'xr' ? (race.mode === 'dogfight' ? 'Hold the remote level · tap touchpad = weapon · hold = look behind' : 'Hold the remote level like a toy plane · trigger just before GO = rocket start') : '';
-        hud.update(race, subject, dt, { hint: countHint, rear: view.rear });
+        hud.update(race, subject, dt, { hint: countHint, rear: view.rear, cup });
         if (inVr) {
           vr.attach(view.scene);
           vr.rig.position.copy(view.eye); vr.rig.rotation.set(view.pitch, view.yaw, 0, 'YXZ');
           const k = Math.min(1, Math.max(0, (view.turnRate - 0.55) / 1.3) + (subject?.boosting ? 0.22 : 0) + (subject?.stun > 0 ? 0.3 : 0));
           vr.vigK += (k - vr.vigK) * Math.min(1, 6 * dt); vr.vig.material.uniforms.k.value = vr.vigK; // comfort: darken the edges in hard turns
+          const lk = hud.lockK ?? 0; vr.setFx?.(lk ? '#ff2a2a' : null, lk ? (0.4 + 0.5 * lk) * (0.6 + 0.4 * Math.sin(performance.now() / (60 + 200 * (1 - lk)))) : 0, 0); // red pulse = rocket locked on
           vr.render(view.scene);
         } else {
           cam.position.copy(view.eye); cam.rotation.set(view.pitch, view.yaw, 0);
@@ -196,8 +213,18 @@ async function solo(st) {
     const taken = new Set([st.color]);
     const entries = [{ id: 0, name: 'You', color: COLORS[st.color], human: true, owner: 'host', weapon: st.weapon }, ...aiEntries(taken, 1)];
     // the player starts mid-grid so there is someone to chase and someone chasing
-    const grid = [...entries.slice(1, 4), entries[0], ...entries.slice(4)];
-    const race = await runRace(localize(grid, 'host'), { seed: (Math.random() * 1e9) | 0, myId: 0, ...raceOpts(st) });
+    const first = [...entries.slice(1, 4), entries[0], ...entries.slice(4)];
+    if (st.event === 'gp') {
+      const gp = game.gp = new GrandPrix('canyon', first);
+      for (;;) {
+        const race = await runRace(localize(gp.grid(), 'host'), { seed: (Math.random() * 1e9) | 0, myId: 0, ...raceOpts(st), courseId: gp.courseId, cup: `GP ${gp.raceNumber}/${gp.races.length}` });
+        const got = gp.record(race.results); game.lastResults = race.results;
+        if (AUTO) { if (!gp.advance()) { game.autoDone = true; return 'stop'; } continue; }
+        const r = await results(race, { gp, got });
+        if (r === 'quit' || !gp.advance()) return;
+      }
+    }
+    const race = await runRace(localize(first, 'host'), { seed: (Math.random() * 1e9) | 0, myId: 0, ...raceOpts(st) });
     game.lastResults = race.results;
     if (AUTO) { game.autoDone = true; show('<div class="loading"><p>Auto race complete</p></div>'); return 'stop'; }
     if ((await results(race)) === 'quit') return;
@@ -216,7 +243,7 @@ async function host(st) {
       await new Promise((resolve) => {
         refresh = () => {
           const el = show(`<div class="panel"><h2>ROOM OPEN</h2><p class="tag">On each headset: open this page → Join a room → enter</p><p class="roomcode">${code.split('').join(' ')}</p>
-            <p class="tag">${COURSES[st.course].name} · ${st.cls}cc</p><p class="vrline">1. You (${NAMES[st.color]}) ${WEAPONS[st.weapon].icon}</p>${remotes.map((r, i) => `<p class="vrline">${i + 2}. Pilot ${i + 2} (${NAMES[r.color % 8]}) ${WEAPONS[r.weapon].icon}</p>`).join('')}
+            <p class="tag">${st.event === 'gp' ? '🏆 Grand Prix · ' + CUPS.canyon.name : COURSES[st.course].name} · ${st.cls}cc</p><p class="vrline">1. You (${NAMES[st.color]}) ${WEAPONS[st.weapon].icon}</p>${remotes.map((r, i) => `<p class="vrline">${i + 2}. Pilot ${i + 2} (${NAMES[r.color % 8]}) ${WEAPONS[r.weapon].icon}</p>`).join('')}
             <p class="tag">${1 + remotes.length} pilot${remotes.length ? 's' : ''} + ${GRID - 1 - remotes.length} AI · up to ${MAX_HUMANS} pilots</p><button class="go" data-go>START RACE ▶</button></div>`, 'screen room');
           el.querySelector('[data-go]').onclick = () => { hide(); resolve(); };
         };
@@ -224,24 +251,30 @@ async function host(st) {
       });
     }
     started = true; refresh = () => {};
+    let gp = null;
     for (;;) {
       const taken = new Set([st.color]);
       const humans = [{ id: 0, name: NAMES[st.color], color: COLORS[st.color], human: true, owner: 'host', weapon: st.weapon }];
       for (const r of remotes) { let c = r.color % 8; while (taken.has(c)) c = (c + 1) % 8; taken.add(c); humans.push({ id: humans.length, name: NAMES[c], color: COLORS[c], human: true, owner: r.peer, weapon: r.weapon }); }
       const ais = aiEntries(taken, humans.length);
-      const grid = [...ais.slice(0, 2), ...humans, ...ais.slice(2)]; // humans share the middle rows
+      let grid = [...ais.slice(0, 2), ...humans, ...ais.slice(2)]; // humans share the middle rows
+      if (st.event === 'gp') { gp ??= game.gp = new GrandPrix('canyon', grid); grid = gp.grid(); }
+      const courseId = gp ? gp.courseId : st.course, cup = gp ? `GP ${gp.raceNumber}/${gp.races.length}` : '';
       const seed = (Math.random() * 1e9) | 0;
       let ready = 0; net.on('ready', () => { ready++; });
-      for (const r of remotes) net.send({ t: 'race', seed, grid, you: humans.find((h) => h.owner === r.peer).id, course: st.course, cls: st.cls }, r.peer);
-      const racing = runRace(localize(grid, 'host'), { seed, net, myId: 0, ...raceOpts(st) });
+      for (const r of remotes) net.send({ t: 'race', seed, grid, you: humans.find((h) => h.owner === r.peer).id, course: courseId, cls: st.cls, cup }, r.peer);
+      const racing = runRace(localize(grid, 'host'), { seed, net, myId: 0, ...raceOpts(st), courseId, cup });
       const t0 = performance.now();
       while (ready < net.clientIds.length && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 100));
       net.off('ready'); game.link.go();
       const race = await racing;
       net.send({ t: 'results', order: race.results }); // (also sent by the referee hook; harmless duplicate for late joiners)
       game.lastResults = race.results;
-      if (AUTO) { net.send({ t: 'end' }); game.autoDone = true; return 'stop'; }
-      if ((await results(race)) === 'quit') { net.send({ t: 'end' }); return; }
+      let got = null;
+      if (gp) { got = gp.record(race.results); net.send({ t: 'gp', gp: gp.toJSON(), got: Object.fromEntries(got), final: gp.final }); }
+      if (AUTO) { if (gp && gp.advance()) continue; net.send({ t: 'end' }); game.autoDone = true; return 'stop'; }
+      const r = await results(race, gp ? { gp, got } : {});
+      if (r === 'quit' || (gp && !gp.advance())) { net.send({ t: 'end' }); return; }
     }
   } finally { net.close(); game.net = null; }
 }
@@ -253,15 +286,19 @@ async function join(st) {
     net.send({ t: 'hello', color: st.color, weapon: st.weapon });
     loading(`Joined room ${st.code} — waiting for the host to start…`);
     for (;;) {
-      const m = await net.next(['race', 'end']);
+      const m = await net.next(['race', 'gp', 'end']);
+      if (m.t === 'gp') { // Grand Prix standings after a race (the host drives the cup)
+        if (!AUTO && game.lastRace) { results.cancel?.(); results(game.lastRace, { canRestart: false, waiting: !m.final, gp: { ...m.gp, final: m.final }, got: m.got }).then((r) => { if (r === 'quit') net.close(); }); }
+        game.clientGp = m.gp; continue;
+      }
       results.cancel?.();
       if (m.t === 'end') { if (m.reason) throw new Error(m.reason); return; }
-      const racing = runRace(m.grid.map((e) => ({ ...e, local: e.id === m.you })), { seed: m.seed, net, myId: m.you, courseId: m.course, cls: m.cls, detail: st.detail });
+      const racing = runRace(m.grid.map((e) => ({ ...e, local: e.id === m.you })), { seed: m.seed, net, myId: m.you, courseId: m.course, cls: m.cls, detail: st.detail, cup: m.cup ?? '' });
       net.send({ t: 'ready' });
       const race = await racing;
-      game.lastResults = race.results; game.clientRaces = (game.clientRaces ?? 0) + 1;
+      game.lastResults = race.results; game.clientRaces = (game.clientRaces ?? 0) + 1; game.lastRace = race;
       if (AUTO) continue;
-      results(race, { canRestart: false, waiting: true }).then((r) => { if (r === 'quit') net.close(); });
+      if (!m.cup) results(race, { canRestart: false, waiting: true }).then((r) => { if (r === 'quit') net.close(); }); // GP: the standings screen follows
     }
   } finally { net.close(); game.net = null; }
 }
@@ -271,7 +308,7 @@ async function join(st) {
   const pick = (v, ok, d) => (ok(v) ? v : d);
   let st = { net: params.get('net') ?? (params.has('join') ? 'join' : 'solo'), code: params.get('code') ?? params.get('join') ?? '', color: +store.get('pl_col', '0') % 8, invert: store.get('pl_inv', '0') === '1', error: '',
     course: pick(params.get('course') ?? store.get('pl_course', 'red_rock'), (v) => !!COURSES[v], 'red_rock'), cls: +pick(params.get('cls') ?? store.get('pl_cls', '100'), (v) => !!CLASSES[v], 100),
-    weapon: pick(params.get('weapon') ?? store.get('pl_wpn', 'rocket'), (v) => !!WEAPONS[v], 'rocket'), detail: pick(params.get('detail') ?? store.get('pl_detail', 'high'), (v) => v === 'high' || v === 'low', 'high') };
+    weapon: pick(params.get('weapon') ?? store.get('pl_wpn', 'rocket'), (v) => !!WEAPONS[v], 'rocket'), event: pick(params.get('event') ?? store.get('pl_event', 'single'), (v) => v === 'single' || v === 'gp', 'single'), detail: pick(params.get('detail') ?? store.get('pl_detail', 'high'), (v) => v === 'high' || v === 'low', 'high') };
   for (;;) {
     if (!AUTO) st = await lobby(st);
     try {

@@ -39,8 +39,9 @@ export class PlaneNet {
     const k = [];
     for (const p of race.planes) {
       if (p.puppet) continue;
-      const flags = (p.finished ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.shield > 0 ? 4 : 0) | (p.boosting ? 8 : 0) | (p.dead ? 16 : 0) | (p.inv > 0 ? 32 : 0) | (p.firing ? 64 : 0) | (p.blind > 0 ? 128 : 0);
-      k.push([p.id, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r3(p.yaw), r3(p.pitch), r3(p.bank), r2(p.speed), flags, p.lap, r2(p.finishTime), p.tier, Math.round(p.hp), p.gunTarget ?? -1]);
+      const flags = (p.finished ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.shield > 0 ? 4 : 0) | (p.boosting ? 8 : 0) | (p.dead ? 16 : 0) | (p.inv > 0 ? 32 : 0) | (p.firing ? 64 : 0) | (p.blind > 0 ? 128 : 0) | (p.rollT > 0 ? 256 : 0) | (p.rollDir > 0 ? 512 : 0) | (p.route ? 1024 : 0);
+      const v = 1 / dt;
+      k.push([p.id, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r3(p.yaw), r3(p.pitch), r3(p.bank), r2(p.speed), flags, p.lap, r2(p.finishTime), p.tier, Math.round(p.hp), p.gunTarget ?? -1, r2((p.pos.x - p.prev.x) * v), r2((p.pos.y - p.prev.y) * v), r2((p.pos.z - p.prev.z) * v), r2(p.d), r2(p.rollT)]);
     }
     if (k.length) this.net.send({ t: 's', k });
   }
@@ -48,8 +49,9 @@ export class PlaneNet {
     for (const a of m.k) {
       const p = this.race.byId.get(a[0]); if (!p?.puppet) continue;
       const cp = Math.cos(a[5]);
-      p.net = { x: a[1], y: a[2], z: a[3], yaw: a[4], pitch: a[5], bank: a[6], speed: a[7], vx: -Math.sin(a[4]) * cp * a[7], vy: Math.sin(a[5]) * a[7], vz: -Math.cos(a[4]) * cp * a[7], age: 0 };
+      p.net = { x: a[1], y: a[2], z: a[3], yaw: a[4], pitch: a[5], bank: a[6], speed: a[7], vx: a[14] ?? -Math.sin(a[4]) * cp * a[7], vy: a[15] ?? Math.sin(a[5]) * a[7], vz: a[16] ?? -Math.cos(a[4]) * cp * a[7], d: a[17], age: 0 };
       const f = a[8];
+      p.rollT = a[18] ?? 0; p.rollDir = f & 512 ? 1 : -1; p.inTunnel = !!(f & 1024);
       p.lap = a[9]; p.tier = a[11]; p.hp = a[12]; p.gunTarget = a[13] >= 0 ? a[13] : null; p.firing = !!(f & 64);
       if ((f & 1) && !p.finished) { p.finished = true; p.finishTime = a[10]; }
       if (f & 2) { if (p.stun <= 0) p.spin = 1; p.stun = Math.max(p.stun, 0.25); } else p.stun = 0;
