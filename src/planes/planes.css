@@ -16,3 +16,6 @@ body.vr #phud { display: none; }
 #ptouch [data-b=use] { bottom: 36vmin; width: 18vmin; height: 18vmin; background: #2f8de0cc; }
 #ptouch button.on { transform: scale(.93); filter: brightness(1.3); }
 .note a { color: #9bd0ff; }
+#phud .veil { position: absolute; inset: 0; background: radial-gradient(circle, #b8bcc4ee, #8a8f99f8); opacity: 0; transition: opacity .15s; }
+#ptouch [data-b=fire] { bottom: 36vmin; width: 18vmin; height: 18vmin; background: #ff9a3ccc; }
+#ptouch [data-b=rear] { bottom: 58vmin; width: 13vmin; height: 13vmin; background: #2f8de0cc; font-size: 6vmin; }

@@ -140,12 +140,12 @@ export class VRPanel {
       if (!groups.has(row)) groups.set(row, []);
       groups.get(row).push(el);
     }
-    const primaries = [];
+    const primaries = [...root.querySelectorAll('button.go')].filter((el) => !el.closest('details, [data-vr-hide]') && !el.disabled); // always drawn, even when rows overflow
     for (const [row, els] of groups) {
       const lead = txt(row.querySelector(':scope > b, :scope > span'));
       const items = [];
       for (const el of els) {
-        if (el.classList.contains('go')) { primaries.push(el); continue; }
+        if (el.classList.contains('go')) continue;
         let label = el.dataset.vr ?? (el.tagName === 'SELECT' ? `${el.options[el.selectedIndex]?.text ?? ''}  ▸` : el.type === 'checkbox' ? `${el.checked ? '☑' : '☐'} ${short(txt(el.parentElement), 44)}` : txt(el.querySelector('b')) || txt(el));
         label = short(label, 40);
         g.font = '800 24px system-ui, sans-serif';

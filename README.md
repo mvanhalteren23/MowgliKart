@@ -16,32 +16,56 @@ Add `?auto=1&players=N` to the URL for an attract/test mode where human karts dr
 
 
 
-## ✈ Sky Canyon — plane racing (second game, `/planes/`)
+## ✈ Sky Canyon — plane racing + dogfights (second game, `/planes/`)
 
-Mario-Kart-style plane racing built for the Pico G2 4K first: 3 laps of a canyon circuit, 8 planes (up to 4 pilots on their own headsets, AI fills the rest). Open `/planes/` on the same site; rooms work the same way as the kart game (host shows a 4-digit code, others join).
+Mario-Kart-style plane racing built for the Pico G2 4K first: 8 planes, up to 4 pilots on their own headsets (AI fills the rest). Open `/planes/`; rooms work like the kart game (host shows a 4-digit code, others join).
+
+**Courses** (lobby → Course) — every race course has forks (rock dividers: take either channel), rock bridges (tunnel under or fly over), timed obstacles and extra S-bends / dips:
+| Course | What makes it hard |
+| --- | --- |
+| Red Rock Canyon (3 laps) | The warm-up: one fork, one bridge, swinging boulders, a geyser, a crosswind |
+| Glacier Gorge (2 laps) | Tight S-bends (36 m radius), two forks, an ice cave, three windmills, two crosswinds |
+| Jungle Cavern (3 laps) | A long glowing cave, two bridges, two forks, geysers, windmill, swinging boulders, updrafts |
+| ⚔ Thunder Mesa Arena (dogfight) | Ring canyon, fly either way. 100 HP each, 3 minutes or first to 12 knock-outs, respawn after 3 s with 2.5 s invulnerability |
+
+**Speed classes:** 50cc (×0.8), 100cc, 150cc (×1.22 speed). Turning is not scaled, so bends get genuinely harder at 150cc.
+
+**Weapons** — each pilot picks one in the lobby; it recharges. Shields block any hit once. Balanced with `node scripts/balance-planes.mjs` (hundreds of 8-AI races with the weapons rotated through every grid slot; mean finishing place 4.5 = average):
+
+| Weapon | Race effect | Recharge | Mean place 50 / 100 / 150cc |
+| --- | --- | --- | --- |
+| 🎯 Homing Rocket | locks on ahead, 1.3 s stun | 8.5 s | 4.47 / 4.61 / 4.59 |
+| 💥 Flak Cannon | short-range airburst, hits everyone nearby | 6.5 s | 4.56 / 4.26 / 4.18 |
+| 🌩 Storm Mine | dropped behind, 1.6 s stun | 6 s | 4.65 / 4.55 / 4.80 |
+| ⚡ EMP Pulse | jams everyone within 25 m, cancels boosts | 12 s | 4.86 / 4.63 / 4.52 |
+| 🪝 Grapple Hook | tows you toward the plane ahead, slows them | 12 s | 4.23 / 4.33 / 4.47 |
+| 💨 Smoke Bomb | smoke trail: blinds + slows chasers; guns can't lock through it | 7 s | 4.23 / 4.61 / 4.44 |
+
+Best-minus-worst spread 0.37–0.64 places (noise at this sample size is ~0.45), and the best weapon changes from class to class. Dogfight knock-outs per match per weapon were within ~0.9 of each other after tuning (Rocket's dogfight damage was raised from 28 to 30 after that run, and the dogfight balance has not been re-run since). Every number lives in `WEAPONS` at the top of `src/planes/sim.js`.
+
+**Balloons** take effect instantly: boost, shield, instant weapon recharge (and repair in dogfights).
 
 **Flying with the Pico remote — hold it like a toy plane**
 
 | Input | Action |
 | --- | --- |
 | Roll the remote left / right | Bank and turn |
-| Tip the remote up / down | Climb / dive (whatever angle you hold during the countdown becomes "level") |
+| Tip the remote up / down | Climb / dive (the angle you hold during the countdown becomes "level") |
 | Trigger (hold) | Sharp turn: tighter, slightly slower, charges a 3-tier mini-boost released when you let go. Squeeze just before GO = rocket start |
-| Touchpad click | Use item |
+| Touchpad **tap** | Fire your weapon |
+| Touchpad **press and hold** | Rear-view camera while held (look back at rivals) |
 
-Gas is automatic. Keyboard (arrows / WASD, Space, Shift), gamepad and touch also work.
+Keyboard: arrows/WASD, Space = sharp turn, Shift/E = fire, hold R = rear view. Gamepad: stick, RT/A, X/LB, hold B. Touch: stick, SHARP, FIRE, 👀 (hold).
+Dogfight guns fire by themselves while a rival is in the green gunsight (9° cone, 120 m, overheat after 3.2 s); a radar on the dash shows everyone around you.
 
-**Mechanics:** gold rings = boost · balloons = items (boost, homing rocket, shield, storm-cloud mine; weighted by race position) · slipstream behind a rival · walls, floor, ceiling and rock pillars scrape speed off rather than crash you · a steering assist and a wall "cushion" keep imprecise hands in the canyon · AI rubber-bands to the best human.
+**Graphics:** the distant world (sky with sun glow, cloud banks, three mountain / mesa ranges fading into haze, distant plain) is rendered once into a 360° cube map at race start and used as the background (the skybox trick), so it costs nothing per frame. Near the plane: canyon walls with ledges and overhangs and rock strata, rivers, themed scenery (cacti / snow pines and ice spikes / palms, ferns and vines), crystal-lit caves with stalactites, birds, contrails, animated boulders, windmills and geysers. About 85–140k triangles and 65–100 draw calls per view (the kart game's headset tier is ~150k / ~115). "Light scenery" in the lobby roughly halves the scenery and the skybox resolution.
 
-**VR comfort:** the camera never rolls — your plane banks around you — and the view edges darken in hard turns. A hit barrel-rolls the plane, not your head.
-
-**How it is built (for developing it further)**
-- `src/planes/sim.js` — all rules and flight physics, pure logic, no rendering. Every gameplay number is in the `TUNE` table at the top. No physics engine: the canyon is described in track coordinates (distance, sideways, height), so collisions are a few comparisons (8 planes step in < 0.2 ms).
-- `src/planes/course.js` — the circuit: centre-line points, width/ceiling profiles, arches, pillars, rings, balloons. Add a course by adding an entry.
-- `src/planes/skin/basic.js` — **every visual** (canyon, sky, planes, cockpit, rings, items). To upgrade the graphics, copy this file, change what the functions return (or load models), and set `SKIN` in `main.js`. Flight, race and network code do not change.
-- `src/planes/view.js` (scene sync), `hud.js`, `input.js`, `netrace.js`, `main.js` (menus + loop). VR, menus-in-headset and room transport are shared with the kart game (`src/vr`, `src/net`).
-- Budget of the basic skin: no lights (lighting baked into vertex colours), ~8k triangles and ~30 draw calls per view (the kart game's headset tier is ~150k / ~115).
-- Tests: `scripts/test-planes.mjs` (course, flight, items, AI finishing 3 laps, two-device sync, skin contract). Test URLs: `/planes/?auto=1` (autopilot), `&vr=sim` (stereo view).
+**How it is built**
+- `src/planes/sim.js` — all rules and flight physics, pure logic, no rendering; `TUNE` + `WEAPONS` tables at the top. The canyon is described in track coordinates (distance, sideways, height), so collisions are a few comparisons (8 planes with weapons step in < 0.3 ms).
+- `src/planes/course.js` — the courses (centre line, width/ceiling, forks, bridges, caves, thermals, winds, moving obstacles, rings, balloons) and speed classes. Add a course by adding an entry.
+- `src/planes/skin/canyon.js` — **every visual**, incl. the skybox bake. To upgrade the graphics, copy it, change what the functions return (or load models), and set `SKIN` in `main.js`.
+- `src/planes/view.js` (scene sync, rear camera), `hud.js`, `input.js`, `netrace.js` (multiplayer: shots replayed, hits decided by the victim's device, gun damage forwarded to the victim's owner), `main.js` (menus + loop).
+- Tests: `scripts/test-planes.mjs` (courses, forks/bridges/caves/winds/obstacles, every weapon, speed classes, dogfight, rear-view control, two-device sync, skin budget). Balance: `node scripts/balance-planes.mjs [races] [cc]`. Test URLs: `/planes/?auto=1&course=arena&cls=150&weapon=flak` (autopilot), `&vr=sim` (stereo view).
 
 ## 🥽 Pico G2 4K — first-person VR
 
