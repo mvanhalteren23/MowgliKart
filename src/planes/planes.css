@@ -21,4 +21,5 @@ body.vr #phud { display: none; }
 #ptouch [data-b=rear] { bottom: 58vmin; width: 13vmin; height: 13vmin; background: #2f8de0cc; font-size: 6vmin; }
 #ptouch [data-b=rollL], #ptouch [data-b=rollR] { bottom: 58vmin; width: 11vmin; height: 11vmin; background: #8a5cf6cc; font-size: 6vmin; }
 #ptouch [data-b=rollL] { right: 33vmin; } #ptouch [data-b=rollR] { right: 19vmin; }
+#phud .lockfx { position: absolute; left: 50%; top: 47%; width: min(54vmin, 520px); height: min(54vmin, 520px); transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
 #phud .lock { position: absolute; inset: 0; box-shadow: inset 0 0 14vmin 3vmin #ff2a2a; opacity: 0; }

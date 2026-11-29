@@ -38,7 +38,7 @@ Mario-Kart-style plane racing built for the Pico G2 4K first: 8 planes, up to 4 
 
 **Barrel roll:** flick the remote sharply left or right (keyboard Z / X, gamepad d-pad). For 0.6 s rockets, flak, mines and grapples miss you (guns do a third of their damage), you sidestep a few metres; 2.6 s cooldown. AI pilots roll out of about half the rockets aimed at them.
 
-**Incoming-rocket warning:** when a rocket or flak shell homes on you: "🎯 ROCKET LOCKED ON · 47 m · ROLL!" on the HUD, a red pulse at the edge of the view and beeps that speed up as it closes (and the remote buzzes).
+**Incoming-rocket warning:** when a rocket or flak shell homes on you, fighter-jet style lock symbology flashes semi-transparently over the centre of the view (flat screen and headset): a flashing MISSILE LOCK (or FLAK LOCK) box, a diamond with four brackets that spin and close in as it nears, a range arc, the distance and clock bearing ("45 m · 7 O'CLOCK") with a chevron pointing where it comes from, and "ROLL TO BREAK LOCK". It flashes faster and turns redder as it closes. Also a red pulse at the edge of the view and beeps that speed up as it closes (and the remote buzzes).
 
 **🔥 Daredevil meter:** fills while you skim the walls, floor or ceiling without touching, fly under a rock bridge or through a shortcut tunnel, and on near misses past pillars, boulders and windmill blades. Full = a big boost plus an instant weapon recharge. A scrape costs 40% of it.
 

@@ -26,9 +26,11 @@ export class PlaneHud {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.28), mat(this.dt)); d.position.set(0, -0.42, -1.05); d.rotation.x = -0.38; d.renderOrder = 998;
     const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), mat(this.bt)); b.position.set(0, 0.5, -3.4); b.renderOrder = 998;
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshBasicMaterial({ color: 0xa8acb4, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })); this.veil.position.z = -0.5; this.veil.renderOrder = 996;
+    this.lockCv = mk(512, 512); this.lt = tex(this.lockCv); // jet-style MISSILE LOCK symbology, flashing over the centre of the view
+    this.lockMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), mat(this.lt)); this.lockMesh.position.set(0, 0.05, -1.9); this.lockMesh.renderOrder = 997; this.lockMesh.visible = false; this.lockMesh.frustumCulled = false;
     this.dashMesh = d; this.bannerMesh = b;
-    this.group.add(d, b, this.veil); d.frustumCulled = b.frustumCulled = this.veil.frustumCulled = false;
-    this.dom = document.createElement('div'); this.dom.id = 'phud'; this.domVeil = document.createElement('div'); this.domVeil.className = 'veil'; this.domLock = document.createElement('div'); this.domLock.className = 'lock'; this.banner.className = 'banner'; this.dash.className = 'dash'; this.dom.append(this.domVeil, this.domLock, this.banner, this.dash);
+    this.group.add(d, b, this.veil, this.lockMesh); d.frustumCulled = b.frustumCulled = this.veil.frustumCulled = false;
+    this.dom = document.createElement('div'); this.dom.id = 'phud'; this.domVeil = document.createElement('div'); this.domVeil.className = 'veil'; this.domLock = document.createElement('div'); this.domLock.className = 'lock'; this.banner.className = 'banner'; this.dash.className = 'dash'; this.lockCv.className = 'lockfx'; this.dom.append(this.domVeil, this.domLock, this.lockCv, this.banner, this.dash);
     this.setSize('small');
     this.toasts = []; this.t = 0; this.key = ''; this.hitMark = 0;
   }
@@ -58,6 +60,42 @@ export class PlaneHud {
     else if (e.type === 'finish') this.say(`FINISHED ${ord(me.rank)}!`, '#ffd700', true);
   }
 
+  /** Fighter-jet style lock warning: closing brackets round a diamond, flashing MISSILE LOCK box, range and clock bearing. Semi-transparent. */
+  _drawLock(me, lock, dt) {
+    const on = lock > 0 && !me?.dead;
+    if (!on) { if (this._lockOn) { this._lockOn = false; this.lockMesh.visible = false; this.lockCv.style.opacity = 0; } return; }
+    this._lockOn = true; this._lockT = (this._lockT ?? 0) - dt; this._lockPh = (this._lockPh ?? 0) + dt * (2.5 + 9 * lock); // flashes faster as it closes
+    const flash = Math.sin(this._lockPh * Math.PI * 2) > -0.2, alpha = flash ? 0.5 + 0.25 * lock : 0.16;
+    this.lockMesh.visible = true; this.lockMesh.material.opacity = alpha; this.lockCv.style.opacity = alpha;
+    if (this._lockT > 0) return; this._lockT = 1 / 30; // redraw at 30 Hz
+    const g = this.lockCv.getContext('2d'), S = 512, C = S / 2, col = lock > 0.6 ? '#ff2a1a' : '#ff6a1a';
+    g.clearRect(0, 0, S, S); g.strokeStyle = g.fillStyle = col; g.lineWidth = 7; g.lineCap = 'square';
+    g.shadowColor = col; g.shadowBlur = 14;
+    // centre diamond + pip
+    g.beginPath(); g.moveTo(C, C - 34); g.lineTo(C + 34, C); g.lineTo(C, C + 34); g.lineTo(C - 34, C); g.closePath(); g.stroke();
+    g.beginPath(); g.arc(C, C, 5, 0, Math.PI * 2); g.fill();
+    // four corner brackets that close in and spin as the rocket nears
+    const r = 70 + 120 * (1 - lock), a0 = this._lockPh * 0.35, arm = 34;
+    for (let i = 0; i < 4; i++) {
+      const a = a0 + i * Math.PI / 2 + Math.PI / 4, x = C + Math.cos(a) * r, y = C + Math.sin(a) * r, ux = -Math.cos(a), uy = -Math.sin(a), px = -uy, py = ux;
+      g.beginPath(); g.moveTo(x + px * arm, y + py * arm); g.lineTo(x, y); g.lineTo(x - px * arm, y - py * arm); g.stroke();
+    }
+    // range ring ticks
+    g.lineWidth = 4; g.beginPath(); g.arc(C, C, 220, -Math.PI * 0.75, -Math.PI * 0.75 + Math.PI * 1.5 * lock); g.stroke();
+    // text
+    g.shadowBlur = 8; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 46px system-ui, sans-serif';
+    const txt = me.threatKind === 'flak' ? 'FLAK LOCK' : 'MISSILE LOCK', tw = g.measureText(txt).width + 34;
+    g.lineWidth = 5; g.strokeRect(C - tw / 2, 18, tw, 62); g.fillText(txt, C, 50);
+    g.font = 'bold 36px system-ui, sans-serif';
+    const clock = me.threatClock ?? 6;
+    g.fillText(`${Math.round(me.threat)} m · ${clock} O'CLOCK`, C, S - 70);
+    g.font = 'bold 30px system-ui, sans-serif'; g.fillText('▶ ROLL TO BREAK LOCK ◀', C, S - 30);
+    // bearing chevron on the ring pointing where it comes from (6 o'clock = bottom)
+    const ba = (clock / 12) * Math.PI * 2 - Math.PI / 2, bx = C + Math.cos(ba) * 160, by = C + Math.sin(ba) * 160;
+    g.save(); g.translate(bx, by); g.rotate(ba + Math.PI / 2); g.beginPath(); g.moveTo(0, -20); g.lineTo(18, 14); g.lineTo(-18, 14); g.closePath(); g.fill(); g.restore();
+    this.lt.needsUpdate = true;
+  }
+
   update(race, me, dt, { hint = '', rear = false, cup = '' } = {}) {
     for (const t of this.toasts) t.t -= dt;
     this.toasts = this.toasts.filter((t) => t.t > 0);
@@ -66,6 +104,7 @@ export class PlaneHud {
     this.veil.material.opacity = blind; this.domVeil.style.opacity = blind;
     const lock = me && me.threat < TUNE.lockRange ? 1 - me.threat / TUNE.lockRange : 0; // incoming rocket: red pulse at the screen edge, faster as it closes
     this.lockK = lock; this.domLock.style.opacity = lock ? (0.35 + 0.65 * lock) * (0.6 + 0.4 * Math.sin(performance.now() / (60 + 200 * (1 - lock)))) : 0;
+    this._drawLock(me, lock, dt);
     this.t -= dt;
     if (this.t > 0 || !me) return;
     this.t = 0.1;
@@ -146,7 +185,6 @@ export class PlaneHud {
     else {
       let y = 128;
       if (me.finished) { out(`FINISHED ${ord(me.rank)}!`, 84, 96, '#ffd700'); y = 196; } else if (me.dead) { out(`BACK IN ${Math.max(1, Math.ceil(me.respawnT))}…`, 84, 90, '#ff8a5a'); y = 196; } else if (wrong) { out('WRONG WAY', 84, 90, '#ff5a5a'); y = 196; }
-      if (lockOn) { out(`${me.threatKind === 'flak' ? '💥 FLAK' : '🎯 ROCKET'} LOCKED ON · ${Math.round(me.threat)} m · ROLL!`, top ? 40 : y, 46, '#ff4a3a'); if (top) y = 170; }
       if (top) out(top.text, y, top.big ? 84 : 52, top.color);
       else if (me.underFire > 0 && dog && !lockOn) out('UNDER FIRE!', y, 52, '#ff7a5a');
       if (this.hitMark > 0) out('✕', 128, 70, '#ffffff');

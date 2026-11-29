@@ -533,7 +533,7 @@ export class Race {
     for (const [list, kind] of [[this.rockets, 'rocket'], [this.shells, 'flak']]) for (const r of list) {
       const tg = this.byId.get(r.target); if (!tg) continue;
       const q = c.point(r.d, r.lat, r.h, this._tp ??= new V()).distanceTo(tg.pos);
-      if (q < tg.threat) { tg.threat = q; tg.threatKind = kind; }
+      if (q < tg.threat) { tg.threat = q; tg.threatKind = kind; const k = Math.round(Math.atan2(r.lat - tg.lat, c.gap(tg.d, r.d)) / (Math.PI / 6)); tg.threatClock = ((k % 12) + 12) % 12 || 12; } // where it comes from, as a clock position (12 ahead, 6 behind)
       if (!r.warned && q < TUNE.lockRange) { r.warned = true; this.emit('lockon', tg, { kind, by: r.owner }); }
     }
     for (const b of this.balloons) if (b.t > 0) b.t -= dt;
