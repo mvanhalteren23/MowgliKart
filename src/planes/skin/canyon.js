@@ -302,7 +302,7 @@ export const canyonSkin = {
     return root;
   },
 
-  /** Things that move: swinging boulders, windmills, geysers, thermals, wind streaks, birds. */
+  /** Things that move: swinging boulders, windmills, geysers, wall cannons, thermals, wind streaks, birds. */
   dynamic(course) {
     const th = themeOf(course), root = new THREE.Group(), items = [];
     for (const m of course.movers) {
@@ -323,6 +323,25 @@ export const canyonSkin = {
         g.add(new THREE.Mesh(merged([part(new THREE.CylinderGeometry(0.45, 0.6, m.h + 1, 8), 0x8a8f9a, T(0, -(m.h + 1) / 2, -0.8))]), UNLIT));
         root.add(g);
         items.push((t) => { hub.rotation.z = course.moverAt(m, t).angle; });
+      } else if (m.kind === 'cannon') { // wall cannon: barrel poking out of the rock, a warning lamp, two cannonballs
+        const g = new THREE.Group(); g.position.copy(course.point(m.d, m.side * (m.halfW + 0.6), m.h)); g.lookAt(course.point(m.d, 0, m.h));
+        g.add(new THREE.Mesh(merged([
+          part(new THREE.CylinderGeometry(3.2, 3.6, 1.2, 12), 0x4a3424, T(0, 0, -0.4, Math.PI / 2, 0, 0)),
+          part(new THREE.CylinderGeometry(1.15, 1.45, 3.4, 12), 0x2c3038, T(0, 0, 1.4, Math.PI / 2, 0, 0)),
+          part(new THREE.CylinderGeometry(1.55, 1.55, 0.5, 12), 0xc9a13b, T(0, 0, 3.0, Math.PI / 2, 0, 0)),
+          part(new THREE.BoxGeometry(5.5, 0.5, 0.5), 0xd92b2b, T(0, 2.8, 0)), part(new THREE.BoxGeometry(5.5, 0.5, 0.5), 0xd92b2b, T(0, -2.8, 0)),
+        ]), UNLIT));
+        const lampMat = new THREE.MeshBasicMaterial({ color: 0x441111 }), lamp = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), lampMat);
+        lamp.position.set(0, 0, 3.15); g.add(lamp);
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0, depthWrite: false }));
+        glow.position.set(0, 0, 3.3); g.add(glow); root.add(g);
+        const ballGeo = new THREE.SphereGeometry(m.r, 12, 10), ballMat = new THREE.MeshBasicMaterial({ color: 0x23262d }), balls = [0, 1].map(() => { const b = new THREE.Mesh(ballGeo, ballMat); b.visible = false; root.add(b); return b; });
+        const trailMat = new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.5, depthWrite: false }), trails = balls.map((b) => { const tr = new THREE.Mesh(new THREE.SphereGeometry(m.r * 0.8, 8, 6), trailMat); tr.scale.set(1, 1, 1); root.add(tr); tr.visible = false; return tr; });
+        items.push((t) => {
+          const s = course.moverAt(m, t), c = s.charge, blink = c > 0 && (c > 0.7 || Math.sin(t * 28) > 0);
+          lampMat.color.setHex(blink ? 0xff3020 : 0x441111); glow.material.opacity = c * 0.55; glow.scale.setScalar(0.6 + c * 0.6);
+          balls.forEach((b, i) => { const sh = s.shots[i]; b.visible = trails[i].visible = !!sh; if (!sh) return; b.position.copy(course.point(m.d, sh.lat, sh.h)); trails[i].position.copy(course.point(m.d, sh.lat + m.side * 1.6, sh.h)); });
+        });
       } else {
         const g = new THREE.Group(); g.position.copy(course.point(m.d, m.lat, 0));
         g.add(new THREE.Mesh(merged([part(new THREE.CylinderGeometry(m.r + 1.2, m.r + 1.6, 0.8, 12), 0x5a6670)]), UNLIT));

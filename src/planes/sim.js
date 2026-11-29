@@ -332,9 +332,10 @@ export class Race {
           const u = clamp((px * ex + py * ey) / (m.len * m.len), 0, 1);
           if (Math.hypot(px - ex * u, py - ey * u) < m.r + T.planeR) hitIt = true;
         }
-      } else hitIt = s.active && Math.hypot(dd, p.lat - m.lat) < m.r + T.planeR && p.h < p.ceil;
+      } else if (m.kind === 'cannon') { for (const sh of s.shots) if (Math.hypot(dd, p.lat - sh.lat, p.h - sh.h) < m.r + T.planeR) hitIt = true; }
+      else hitIt = s.active && Math.hypot(dd, p.lat - m.lat) < m.r + T.planeR && p.h < p.ceil;
       if (!hitIt && Math.abs(dd) < 2.5 && m.kind !== 'geyser' && !(p._nearMover === m && this.time - p._nearMoverT < 2)) { // near miss: within a few metres of the boulder / blade
-        const near = m.kind === 'swing' ? Math.hypot(p.lat - s.lat, p.h - m.h) < m.r + T.planeR + 3 : Math.abs(Math.hypot(p.lat - m.lat, p.h - m.h) - m.len * 0.5) < m.len * 0.5 + 2.5;
+        const near = m.kind === 'swing' ? Math.hypot(p.lat - s.lat, p.h - m.h) < m.r + T.planeR + 3 : m.kind === 'cannon' ? s.shots.some((sh) => Math.hypot(p.lat - sh.lat, p.h - sh.h) < m.r + T.planeR + 3) : Math.abs(Math.hypot(p.lat - m.lat, p.h - m.h) - m.len * 0.5) < m.len * 0.5 + 2.5;
         if (near) { p._nearMover = m; p._nearMoverT = this.time; this._dareAdd(p, T.dare.nearMiss * 1.6, 'mover'); }
       }
       if (hitIt && !(p._moverT && this.time - p._moverT < 1.2)) {
@@ -459,7 +460,7 @@ export class Race {
   hit(p, kind, by = -1, dmg = 0, stun = 0, jam = 0, towed = 0) {
     if (p.puppet || p.dead) return false;
     if (this.mode === 'dogfight' && p.inv > 0) return false;
-    if (p.rollT > 0 && ['rocket', 'flak', 'mine', 'grapple'].includes(kind)) { this.emit('dodged', p, { kind }); return false; } // barrel roll: projectiles miss
+    if (p.rollT > 0 && ['rocket', 'flak', 'mine', 'grapple', 'cannon'].includes(kind)) { this.emit('dodged', p, { kind }); return false; } // barrel roll: projectiles miss
     if (p.shield > 0) { p.shield = 0; this.emit('blocked', p, { kind }); return false; }
     const W = WEAPONS[kind];
     if (jam) { p.jam = Math.max(p.jam, jam); p.boosts.length = 0; p.charge = 0; p.tier = 0; } // EMP also kills any boost / charge
@@ -622,6 +623,7 @@ export class Race {
       const s = c.moverAt(m, this.time + g / Math.max(10, p.speed));
       if (m.kind === 'swing') { if (Math.abs(lane - s.lat) < m.r + 4) lane = s.lat + (lane >= s.lat ? 1 : -1) * (m.r + 5); if (Math.abs(hT - m.h) < 5) hT = m.h + (hT > m.h ? 6 : -6); }
       else if (m.kind === 'spinner') { if (Math.abs(lane - m.lat) < m.len + 3) lane = m.lat + (lane >= m.lat ? 1 : -1) * (m.len + 4.5); }
+      else if (m.kind === 'cannon') { for (const sh of s.shots) if (Math.abs(hT - sh.h) < 5) hT = sh.h + (sh.h > 9 ? -6.5 : 6.5); if (s.charge > 0.3 && Math.abs(hT - s.nextH) < 5) hT = s.nextH + (s.nextH > 9 ? -6.5 : 6.5); }
       else if (s.active || s.rising * m.on > m.period - 1.4) { if (Math.abs(lane - m.lat) < m.r + 4) lane = m.lat + (lane >= m.lat ? 1 : -1) * (m.r + 5); }
     }
     lane = clamp(lane, -f.halfW + 5.5, f.halfW - 5.5);

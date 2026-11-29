@@ -31,7 +31,7 @@ const WALL = 99; // "to the canyon wall" for block extents
  */
 export const COURSES = {
   red_rock: {
-    name: 'Red Rock Canyon', blurb: 'The warm-up: wide canyon, one fork, one rock bridge, swinging boulders', laps: 3, mode: 'race',
+    name: 'Red Rock Canyon', blurb: 'The warm-up: wide canyon, one fork, one rock bridge, swinging boulders, wall cannons', laps: 3, mode: 'race',
     theme: { deco: 'desert', rock: [0x8f3f26, 0xb5532f, 0xcf7a45, 0xe2a262, 0xedc88c], water: 0x2f9fb0, top: 0xe9cf9a, sky: [0x3f8fd8, 0xa9d6ee, 0xf2e3c2], fog: 0xd9e9ee, far: [0xd7b59a, 0xc99f8a, 0xb88f86], sun: 0xfff1d0, glow: 0xffc928 },
     points: [[0, 0, 0], [270, -8, -30], [480, -26, 70], [540, -34, 300], [400, -14, 480], [170, 8, 430], [30, 26, 560], [-210, 16, 630], [-430, -6, 480], [-470, -22, 220], [-310, -10, 50], [-150, 0, -30]],
     wiggle: [9, 9], hills: [5, 6],
@@ -42,7 +42,7 @@ export const COURSES = {
     caves: [],
     thermals: [[0.70, 0, 9]],
     winds: [[0.84, 0.90, 7]],
-    movers: [['swing', 0.42, 13, 11, 4.2], ['geyser', 0.74, 5, 5, 1.6], ['swing', 0.93, 12, 10, 3.6]],
+    movers: [['swing', 0.42, 13, 11, 4.2], ['geyser', 0.74, 5, 5, 1.6], ['swing', 0.93, 12, 10, 3.6], ['cannon', 0.33, -1, 11, 3.0], ['cannon', 0.62, 1, 12, 2.6]],
     pillars: [[0.10, -6, 3.2], [0.22, 7, 3.6], [0.36, -2, 3.0], [0.51, -7, 3.4], [0.64, 3, 3.0], [0.78, -7, 3.2], [0.88, 6, 3.4]],
     rings: [[0.06, 0, 12], [0.20, -7, 16], [0.285, -11, 10], [0.29, 11, 16], [0.37, -8, 18], [0.51, 6, 12], [0.578, 0, 6.5], [0.585, 8, 25], [0.69, 4, 8], [0.705, 0, 24], [0.77, -5, 17], [0.86, -6, 11], [0.97, 3, 14]],
     balloons: [0.13, 0.44, 0.66, 0.91],
@@ -60,7 +60,7 @@ export const COURSES = {
     caves: [[0.40, 0.52]],
     thermals: [[0.60, -5, 8], [0.955, 4, 8]],
     winds: [[0.31, 0.37, -8], [0.76, 0.82, 8]],
-    movers: [['spinner', 0.15, 0, 15, 9, 5.5], ['swing', 0.46, 10, 9, 3.4], ['spinner', 0.57, 0, 16, 10, 6.5], ['spinner', 0.82, 0, 14, 9, 4.8]],
+    movers: [['spinner', 0.15, 0, 15, 9, 5.5], ['swing', 0.46, 10, 9, 3.4], ['spinner', 0.57, 0, 16, 10, 6.5], ['spinner', 0.82, 0, 14, 9, 4.8], ['cannon', 0.05, 1, 12, 2.8], ['cannon', 0.53, -1, 10, 2.6], ['cannon', 0.95, 1, 11, 3.0]],
     pillars: [[0.05, 6, 3.2], [0.13, -7, 3.4], [0.34, 5, 3.0], [0.43, -6, 2.8], [0.50, 6, 2.8], [0.66, 6, 3.2], [0.80, -6, 3.2], [0.93, 0, 3.0]],
     rings: [[0.03, 0, 12], [0.11, 5, 15], [0.215, -11, 9], [0.24, 11, 18], [0.265, -11, 14], [0.33, -6, 12], [0.42, 5, 9], [0.455, 0, 14], [0.50, -5, 9], [0.605, -5, 24], [0.72, 0, 6], [0.725, -8, 24], [0.79, 6, 13], [0.88, -11, 12], [0.88, 11, 12], [0.96, 4, 23]],
     balloons: [0.09, 0.30, 0.54, 0.68, 0.84],
@@ -78,7 +78,7 @@ export const COURSES = {
     caves: [[0.18, 0.37]],
     thermals: [[0.06, 0, 8], [0.39, -5, 8], [0.63, 5, 8], [0.88, 0, 9]],
     winds: [[0.52, 0.56, 7], [0.74, 0.78, -7]],
-    movers: [['geyser', 0.24, -5, 4.5, 1.5], ['geyser', 0.30, 5, 4.5, 1.5], ['swing', 0.545, 13, 10, 3.2], ['spinner', 0.61, 0, 15, 10, 5], ['geyser', 0.76, 0, 4, 1.4], ['swing', 0.95, 12, 10, 3.8]],
+    movers: [['geyser', 0.24, -5, 4.5, 1.5], ['geyser', 0.30, 5, 4.5, 1.5], ['swing', 0.545, 13, 10, 3.2], ['spinner', 0.61, 0, 15, 10, 5], ['geyser', 0.76, 0, 4, 1.4], ['swing', 0.95, 12, 10, 3.8], ['cannon', 0.585, -1, 11, 2.4], ['cannon', 0.975, 1, 10, 2.6], ['cannon', 0.40, -1, 10, 2.8]],
     pillars: [[0.04, -6, 3.2], [0.21, 5, 2.8], [0.27, -5, 2.8], [0.33, 5, 2.8], [0.53, 5, 3.4], [0.70, -6, 3.0], [0.90, -5, 3.2]],
     rings: [[0.02, 0, 12], [0.065, 0, 25], [0.115, 0, 6], [0.12, 6, 26], [0.23, -5, 10], [0.27, 5, 14], [0.31, -5, 10], [0.35, 0, 15], [0.395, -5, 24], [0.44, -11, 10], [0.47, 11, 17], [0.58, 0, 12], [0.635, 5, 25], [0.69, 0, 7], [0.695, -7, 27], [0.82, -11, 12], [0.82, 11, 12], [0.885, 0, 25], [0.98, 0, 13]],
     balloons: [0.15, 0.38, 0.57, 0.78, 0.94],
@@ -93,7 +93,7 @@ export const COURSES = {
     arches: [0.125, 0.375, 0.625, 0.875],
     blocks: [[0.24, 0.27, -WALL, WALL, 18, 25], [0.74, 0.77, -WALL, WALL, 18, 25], [0.49, 0.52, -3, 3, 0, WALL], [0.99, 0.999, -3, 3, 0, WALL]],
     caves: [], thermals: [[0.06, 15, 9], [0.31, -15, 9], [0.56, 15, 9], [0.81, -15, 9]], winds: [],
-    movers: [['spinner', 0.18, 0, 26, 12, 7], ['spinner', 0.68, 0, 26, 12, 7]],
+    movers: [['spinner', 0.18, 0, 26, 12, 7], ['spinner', 0.68, 0, 26, 12, 7], ['cannon', 0.30, 1, 18, 3.2], ['cannon', 0.80, -1, 18, 3.2]],
     pillars: [[0.04, -16, 4], [0.09, 18, 4.5], [0.15, -4, 3.6], [0.21, 14, 4], [0.33, -18, 4.5], [0.40, 6, 4], [0.46, -12, 3.6], [0.58, 18, 4.2], [0.63, -6, 4], [0.71, 12, 3.8], [0.83, -16, 4.4], [0.90, 4, 4], [0.95, 16, 3.8]],
     rings: [[0.0, 22, 20], [0.25, 0, 34], [0.5, -22, 20], [0.75, 0, 34]],
     balloons: [0.12, 0.37, 0.62, 0.87],
@@ -207,7 +207,10 @@ export class Course {
     this.winds = (def.winds ?? []).map(([s0, s1, push]) => ({ d0: s0 * L, d1: s1 * L, push }));
     this.pillars = def.pillars.map(([s, lat, r]) => ({ d: s * L, lat, r }));
     this.movers = (def.movers ?? []).map(([kind, s, a, b, c, d2]) => (kind === 'swing' ? { kind, d: s * L, h: a, amp: b, period: c, r: 3.2 }
-      : kind === 'spinner' ? { kind, d: s * L, lat: a, h: b, len: c, period: d2, r: 1.3 } : { kind, d: s * L, lat: a, period: b, on: c, r: 3.4 }));
+      : kind === 'spinner' ? { kind, d: s * L, lat: a, h: b, len: c, period: d2, r: 1.3 }
+      : kind === 'cannon' ? { kind, d: s * L, side: a, h: b, period: c, speed: 30, r: 1.5, warn: 1.0 }
+      : { kind, d: s * L, lat: a, period: b, on: c, r: 3.4 }));
+    for (const m of this.movers) if (m.kind === 'cannon') m.halfW = this.frame(m.d).halfW;
     this.rings = def.rings.map(([s, lat, h]) => ({ d: s * L, lat, h, r: 5.5 }));
     this.arches = def.arches.map((s) => ({ d: s * L }));
     this.shortcuts = (def.shortcuts ?? []).map(([s0, s1, side], k) => new Shortcut(this, s0 * L, s1 * L, side, k));
@@ -246,6 +249,16 @@ export class Course {
   moverAt(m, t) {
     if (m.kind === 'swing') return { lat: m.amp * Math.sin((Math.PI * 2 * t) / m.period + m.d * 0.01), h: m.h };
     if (m.kind === 'spinner') return { angle: (Math.PI * 2 * t) / m.period + m.d * 0.013 };
+    if (m.kind === 'cannon') { // cannonballs in flight (at most two) + how charged the next shot is (0..1 = the 1 s warning glow)
+      const T = t + m.d * 0.0021, k = Math.floor(T / m.period), shots = [];
+      for (const j of [k, k - 1]) {
+        const age = T - j * m.period; if (age < 0) continue;
+        const lat = m.side * (m.halfW + 1) - m.side * m.speed * age;
+        if (Math.abs(lat) <= m.halfW + 1.5) shots.push({ lat, h: m.h + [0, -5, 5][((j % 3) + 3) % 3], age, n: j });
+      }
+      const into = T - k * m.period;
+      return { shots, charge: Math.max(0, (into - (m.period - m.warn)) / m.warn), nextH: m.h + [0, -5, 5][(((k + 1) % 3) + 3) % 3] };
+    }
     return { active: ((t + m.d * 0.003) % m.period) < m.on, rising: ((t + m.d * 0.003) % m.period) / m.on };
   }
   inCave(d) { for (const c of this.caves) if (d >= c.d0 && d <= c.d1) return true; return false; }

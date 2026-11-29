@@ -23,10 +23,12 @@ Mario-Kart-style plane racing built for the Pico G2 4K first: 8 planes, up to 4 
 **Courses** (lobby → Course) — every race course has forks (rock dividers: take either channel), rock bridges (tunnel under or fly over), timed obstacles and extra S-bends / dips:
 | Course | What makes it hard |
 | --- | --- |
-| Red Rock Canyon (3 laps) | The warm-up: one fork, one bridge, swinging boulders, a geyser, a crosswind |
-| Glacier Gorge (2 laps) | Tight S-bends (36 m radius), two forks, an ice cave, three windmills, two crosswinds |
-| Jungle Cavern (3 laps) | A long glowing cave, two bridges, two forks, geysers, windmill, swinging boulders, updrafts |
+| Red Rock Canyon (3 laps) | The warm-up: one fork, one bridge, swinging boulders, a geyser, two wall cannons, a crosswind |
+| Glacier Gorge (2 laps) | Tight S-bends (36 m radius), two forks, an ice cave, three windmills, three wall cannons, two crosswinds |
+| Jungle Cavern (3 laps) | A long glowing cave, two bridges, two forks, geysers, windmill, swinging boulders, three wall cannons, updrafts |
 | ⚔ Thunder Mesa Arena (dogfight) | Ring canyon, fly either way. 100 HP each, 3 minutes or first to 12 knock-outs, respawn after 3 s with 2.5 s invulnerability |
+
+**💣 Wall cannons:** cannons set into the canyon walls fire cannonballs straight across the canyon. Each one glows and blinks red for a second before it fires, and its shots take turns going low, middle and high, so read the height and fly above or below it, or barrel-roll through. A hit stuns you for about a second (14 damage in the arena, which has two). Firing is driven by race time, so every headset in a room sees exactly the same shots.
 
 **Speed classes:** 50cc (×0.8), 100cc, 150cc (×1.22 speed). Turning is not scaled, so bends get genuinely harder at 150cc.
 
@@ -69,7 +71,7 @@ Measured after the barrel roll was added (AI pilots roll out of about half the r
 Keyboard: arrows/WASD, Space = sharp turn, Shift/E = fire, hold R = rear view, Z/X = roll. HUD size: Small (default) / Medium / Large in the lobby. Gamepad: stick, RT/A, X/LB, hold B, d-pad = roll. Touch: stick, SHARP, FIRE, 👀 (hold), ⟲ ⟳.
 Dogfight guns fire by themselves while a rival is in the green gunsight (9° cone, 120 m, overheat after 3.2 s); a radar on the dash shows everyone around you.
 
-**Graphics:** the distant world (sky with sun glow, cloud banks, three mountain / mesa ranges fading into haze, distant plain) is rendered once into a 360° cube map at race start and used as the background (the skybox trick), so it costs nothing per frame. Near the plane: canyon walls with ledges and overhangs and rock strata, rivers, themed scenery (cacti / snow pines and ice spikes / palms, ferns and vines), crystal-lit caves with stalactites, birds, contrails, animated boulders, windmills and geysers. About 85–140k triangles and 65–100 draw calls per view (the kart game's headset tier is ~150k / ~115). "Light scenery" in the lobby roughly halves the scenery and the skybox resolution.
+**Graphics:** the distant world (sky with sun glow, cloud banks, three mountain / mesa ranges fading into haze, distant plain) is rendered once into a 360° cube map at race start and used as the background (the skybox trick), so it costs nothing per frame. Near the plane: canyon walls with ledges and overhangs and rock strata, rivers, themed scenery (cacti / snow pines and ice spikes / palms, ferns and vines), crystal-lit caves with stalactites, birds, contrails, animated boulders, windmills, geysers and wall cannons. About 85–140k triangles and 65–100 draw calls per view (the kart game's headset tier is ~150k / ~115). "Light scenery" in the lobby roughly halves the scenery and the skybox resolution.
 
 **How it is built**
 - `src/planes/sim.js` — all rules and flight physics, pure logic, no rendering; `TUNE` + `WEAPONS` tables at the top. The canyon is described in track coordinates (distance, sideways, height), so collisions are a few comparisons (8 planes with weapons step in < 0.3 ms).
@@ -77,7 +79,7 @@ Dogfight guns fire by themselves while a rival is in the green gunsight (9° con
 - `src/planes/grandprix.js` — cup points, standings and grid order (pure data).
 - `src/planes/skin/canyon.js` — **every visual**, incl. the skybox bake. To upgrade the graphics, copy it, change what the functions return (or load models), and set `SKIN` in `main.js`.
 - `src/planes/view.js` (scene sync, rear camera), `hud.js`, `input.js`, `netrace.js` (multiplayer: shots replayed, hits decided by the victim's device, gun damage forwarded to the victim's owner), `main.js` (menus + loop).
-- Tests: `scripts/test-planes.mjs` (courses, forks/bridges/caves/winds/obstacles, every weapon, speed classes, dogfight, rear-view control, two-device sync, skin budget). Balance: `node scripts/balance-planes.mjs [races] [cc]`. Test URLs: `/planes/?auto=1&course=arena&cls=150&weapon=flak` (autopilot), `&vr=sim` (stereo view).
+- Tests: `scripts/test-planes.mjs` (courses, forks/bridges/caves/winds/obstacles/wall cannons, every weapon, speed classes, dogfight, rear-view control, two-device sync, skin budget). Balance: `node scripts/balance-planes.mjs [races] [cc]`. Test URLs: `/planes/?auto=1&course=arena&cls=150&weapon=flak` (autopilot), `&vr=sim` (stereo view).
 
 ## 🥽 Pico G2 4K — first-person VR
 

@@ -9,7 +9,7 @@ const MSG = {
   shortcut: ['SHORTCUT!', '#9effb0'], daredevil: ['🔥 DAREDEVIL BOOST! Weapon recharged', '#ff9a3c'], dodged: ['DODGED!', '#9be7ff'],
   thermal: ['UPDRAFT!', '#fff3c8'], wind: ['CROSSWIND!', '#cfe3ff'], smoked: ['SMOKE! Can\'t see!', '#c0c4cc'], overheat: ['GUNS OVERHEATED', '#ff8a5a'], respawn: ['BACK IN THE AIR', '#9be7ff'],
 };
-const HIT = { rocket: 'ROCKET HIT!', flak: 'FLAK!', mine: 'MINE!', emp: 'EMP - JAMMED!', grapple: 'HOOKED!', swing: 'BOULDER!', spinner: 'WINDMILL!', geyser: 'GEYSER!' };
+const HIT = { rocket: 'ROCKET HIT!', flak: 'FLAK!', mine: 'MINE!', emp: 'EMP - JAMMED!', grapple: 'HOOKED!', swing: 'BOULDER!', spinner: 'WINDMILL!', geyser: 'GEYSER!', cannon: 'CANNONBALL!' };
 
 /**
  * One HUD for every display: two canvases (instrument strip + big centre banner) plus a smoke veil. In the headset they

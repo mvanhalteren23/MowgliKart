@@ -116,6 +116,28 @@ test('moving obstacles: swinging boulders, windmills and geysers hit when you ar
   }
 });
 
+test('wall cannons: warn for 1 s, fire across at low / mid / high, hit if you sit in the line, barrel roll dodges', () => {
+  const c = courses.red_rock, m = c.movers.find((x) => x.kind === 'cannon');
+  assert.ok(m && m.halfW > 5, 'red rock has a cannon');
+  // the warning glow ramps up through the last second before each shot; a fresh shot leaves from the cannon's wall
+  let warned = false, heights = new Set();
+  for (let t = 0; t < m.period * 3.2; t += 0.02) { const s = c.moverAt(m, t); if (s.charge > 0.9) warned = true; for (const sh of s.shots) { heights.add(sh.h); if (sh.age < 0.05) assert.ok(Math.sign(sh.lat) === m.side, 'leaves from its own wall'); } }
+  assert.ok(warned, 'charges before firing'); assert.equal(heights.size, 3, 'shot heights cycle');
+  assert.deepEqual(c.moverAt(m, 12.34), c.moverAt(m, 12.34), 'deterministic from race time');
+  const trial = (roll) => {
+    for (let t0 = 0; t0 < 6; t0 += 0.1) {
+      const s = c.moverAt(m, t0 + 0.12), sh = s.shots.find((x) => Math.abs(x.lat) < m.halfW - 4); if (!sh) continue;
+      const r = started(c, 1), p = r.planes[0]; r.time = t0; r.place(p, m.d - 5, sh.lat, sh.h);
+      let res = null;
+      run(r, 0.3, () => { if (roll) p.rollT = 0.5; for (const e of r.events) { if (e.type === 'hit' && e.kind === 'cannon') res = 'hit'; if (e.type === 'dodged' && e.kind === 'cannon') res = 'dodged'; } r.events.length = 0; });
+      if (res) return res;
+    }
+    return null;
+  };
+  assert.equal(trial(false), 'hit', 'a cannonball hits a plane in its line');
+  assert.equal(trial(true), 'dodged', 'a barrel roll lets it pass');
+});
+
 /* ---------------------------------------------------------------- weapons */
 test('weapons: each one fires, has its effect, recharges; shields block once', () => {
   const plain = new Course({ ...COURSES.red_rock, movers: [], blocks: [], balloons: [], thermals: [], winds: [], pillars: [], rings: [] }); // weapon effects only
