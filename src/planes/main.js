@@ -78,6 +78,7 @@ function lobby(st) {
         <div class="row" data-vr-hide><b>Your plane</b> ${COLORS.map((c, i) => `<button class="pill sw ${st.color === i ? 'sel' : ''}" data-col="${i}" data-vr="${NAMES[i]}" style="--sw:#${c.toString(16).padStart(6, '0')}">${NAMES[i]}</button>`).join('')}</div>
         <div class="row"><b>Up / down</b> <button class="pill ${!st.invert ? 'sel' : ''}" data-inv="0">Tip up = climb</button><button class="pill ${st.invert ? 'sel' : ''}" data-inv="1">Tip up = dive</button></div>
         <div class="row"><b>Graphics</b> ${[['high', 'Full scenery'], ['low', 'Light scenery']].map(([k, l]) => `<button class="pill ${st.detail === k ? 'sel' : ''}" data-detail="${k}">${l}</button>`).join('')} ${Object.keys(SHARPNESS).map((k) => `<button class="pill ${vr.sharpness === k ? 'sel' : ''}" data-sharp="${k}" data-vr="VR ${k}">VR ${k}</button>`).join('')}<button class="pill ${smooth ? 'sel' : ''}" data-aa data-vr="Smooth ${smooth ? 'on' : 'off'}">Smooth edges ${smooth ? 'on' : 'off'}</button></div>
+        <div class="row"><b>HUD size</b> ${['small', 'medium', 'large'].map((k) => `<button class="pill ${st.hud === k ? 'sel' : ''}" data-hud="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
         <button class="go" data-go>${st.net === 'host' ? 'CREATE ROOM ▶' : st.net === 'join' ? 'JOIN ROOM ▶' : gpOn ? 'START GRAND PRIX ▶' : dog ? 'START DOGFIGHT ▶' : 'START RACE ▶'}</button>
         <details><summary>Controls</summary><table class="ctl">
           <tr><th></th><th>🥽 Pico remote</th><th>Keyboard</th><th>Gamepad</th></tr>
@@ -97,6 +98,7 @@ function lobby(st) {
       on('[data-sharp]', (b) => vr.setSharpness(b.dataset.sharp));
       on('[data-course]', (b) => { st.course = b.dataset.course; store.set('pl_course', st.course); });
       on('[data-event]', (b) => { st.event = b.dataset.event; store.set('pl_event', st.event); });
+      on('[data-hud]', (b) => { st.hud = b.dataset.hud; store.set('pl_hud', st.hud); hud.setSize(st.hud); });
       on('[data-cls]', (b) => { st.cls = +b.dataset.cls; store.set('pl_cls', st.cls); });
       on('[data-wpn]', (b) => { st.weapon = b.dataset.wpn; store.set('pl_wpn', st.weapon); });
       on('[data-detail]', (b) => { st.detail = b.dataset.detail; store.set('pl_detail', st.detail); });
@@ -308,7 +310,8 @@ async function join(st) {
   const pick = (v, ok, d) => (ok(v) ? v : d);
   let st = { net: params.get('net') ?? (params.has('join') ? 'join' : 'solo'), code: params.get('code') ?? params.get('join') ?? '', color: +store.get('pl_col', '0') % 8, invert: store.get('pl_inv', '0') === '1', error: '',
     course: pick(params.get('course') ?? store.get('pl_course', 'red_rock'), (v) => !!COURSES[v], 'red_rock'), cls: +pick(params.get('cls') ?? store.get('pl_cls', '100'), (v) => !!CLASSES[v], 100),
-    weapon: pick(params.get('weapon') ?? store.get('pl_wpn', 'rocket'), (v) => !!WEAPONS[v], 'rocket'), event: pick(params.get('event') ?? store.get('pl_event', 'single'), (v) => v === 'single' || v === 'gp', 'single'), detail: pick(params.get('detail') ?? store.get('pl_detail', 'high'), (v) => v === 'high' || v === 'low', 'high') };
+    weapon: pick(params.get('weapon') ?? store.get('pl_wpn', 'rocket'), (v) => !!WEAPONS[v], 'rocket'), event: pick(params.get('event') ?? store.get('pl_event', 'single'), (v) => v === 'single' || v === 'gp', 'single'), hud: pick(params.get('hud') ?? store.get('pl_hud', 'small'), (v) => ['small', 'medium', 'large'].includes(v), 'small'), detail: pick(params.get('detail') ?? store.get('pl_detail', 'high'), (v) => v === 'high' || v === 'low', 'high') };
+  hud.setSize(st.hud);
   for (;;) {
     if (!AUTO) st = await lobby(st);
     try {

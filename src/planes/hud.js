@@ -26,9 +26,19 @@ export class PlaneHud {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.28), mat(this.dt)); d.position.set(0, -0.42, -1.05); d.rotation.x = -0.38; d.renderOrder = 998;
     const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), mat(this.bt)); b.position.set(0, 0.5, -3.4); b.renderOrder = 998;
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshBasicMaterial({ color: 0xa8acb4, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })); this.veil.position.z = -0.5; this.veil.renderOrder = 996;
+    this.dashMesh = d; this.bannerMesh = b;
     this.group.add(d, b, this.veil); d.frustumCulled = b.frustumCulled = this.veil.frustumCulled = false;
-    this.dom = document.createElement('div'); this.dom.id = 'phud'; this.domVeil = document.createElement('div'); this.domVeil.className = 'veil'; this.domLock = document.createElement('div'); this.domLock.className = 'lock'; this.dom.append(this.domVeil, this.domLock, this.banner, this.dash);
+    this.dom = document.createElement('div'); this.dom.id = 'phud'; this.domVeil = document.createElement('div'); this.domVeil.className = 'veil'; this.domLock = document.createElement('div'); this.domLock.className = 'lock'; this.banner.className = 'banner'; this.dash.className = 'dash'; this.dom.append(this.domVeil, this.domLock, this.banner, this.dash);
+    this.setSize('small');
     this.toasts = []; this.t = 0; this.key = ''; this.hitMark = 0;
+  }
+  /** HUD size: 'small' | 'medium' | 'large' (flat screen and headset). Smaller panels also sit lower / further from the view centre. */
+  setSize(size) {
+    const k = { small: 0.62, medium: 0.8, large: 1 }[size] ?? 0.62;
+    this.size = size;
+    this.dashMesh.scale.setScalar(k); this.dashMesh.position.set(0, -0.42 - (1 - k) * 0.12, -1.05);
+    this.bannerMesh.scale.setScalar(k); this.bannerMesh.position.set(0, 0.5 + (1 - k) * 0.35, -3.4);
+    this.dom.style.setProperty('--hs', k);
   }
   /** VR: parent the panels to the rig. Flat: show the canvases as an overlay. */
   mount(vrRig) { if (vrRig) { vrRig.add(this.group); this.dom.remove(); } else { this.group.removeFromParent(); if (!this.dom.parentNode) document.body.appendChild(this.dom); } this.vrMode = !!vrRig; }

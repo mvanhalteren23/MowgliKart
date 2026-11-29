@@ -66,7 +66,7 @@ Measured after the barrel roll was added (AI pilots roll out of about half the r
 | Touchpad **press and hold** | Rear-view camera while held (look back at rivals) |
 | **Flick** the remote sharply left / right | Barrel roll (dodge) |
 
-Keyboard: arrows/WASD, Space = sharp turn, Shift/E = fire, hold R = rear view, Z/X = roll. Gamepad: stick, RT/A, X/LB, hold B, d-pad = roll. Touch: stick, SHARP, FIRE, 👀 (hold), ⟲ ⟳.
+Keyboard: arrows/WASD, Space = sharp turn, Shift/E = fire, hold R = rear view, Z/X = roll. HUD size: Small (default) / Medium / Large in the lobby. Gamepad: stick, RT/A, X/LB, hold B, d-pad = roll. Touch: stick, SHARP, FIRE, 👀 (hold), ⟲ ⟳.
 Dogfight guns fire by themselves while a rival is in the green gunsight (9° cone, 120 m, overheat after 3.2 s); a radar on the dash shows everyone around you.
 
 **Graphics:** the distant world (sky with sun glow, cloud banks, three mountain / mesa ranges fading into haze, distant plain) is rendered once into a 360° cube map at race start and used as the background (the skybox trick), so it costs nothing per frame. Near the plane: canyon walls with ledges and overhangs and rock strata, rivers, themed scenery (cacti / snow pines and ice spikes / palms, ferns and vines), crystal-lit caves with stalactites, birds, contrails, animated boulders, windmills and geysers. About 85–140k triangles and 65–100 draw calls per view (the kart game's headset tier is ~150k / ~115). "Light scenery" in the lobby roughly halves the scenery and the skybox resolution.

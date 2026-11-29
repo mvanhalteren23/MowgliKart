@@ -1,8 +1,8 @@
 /* Sky Canyon additions on top of the shared menu styles */
 #phud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 #phud canvas { position: absolute; left: 50%; transform: translateX(-50%); }
-#phud canvas:first-child { top: 6%; width: min(70vw, 760px); }
-#phud canvas:last-child { bottom: 2%; width: min(62vw, 620px); }
+#phud canvas.banner { top: 4%; width: calc(min(70vw, 760px) * var(--hs, 0.62)); }
+#phud canvas.dash { bottom: 1.5%; width: calc(min(62vw, 620px) * var(--hs, 0.62)); }
 body.vr #phud { display: none; }
 .pill.sw { border-left: 14px solid var(--sw); }
 .vrline.me { color: #8dffb5; font-weight: 800; }
