@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { World } from './world.js';
+import { Fx } from './fx.js';
+import { kartModel, hen, snowball, goo, driver } from './models.js';
+import { KARTS, DRIVERS } from '../sim/roster.js';
+import { clamp, lerp, wrapAngle } from '../sim/track.js';
+export const TIER_COLOR = ['#ffffff', '#3fd0ff', '#ff9d1f', '#ff4fc3'];
+const V = THREE.Vector3;
+
+/** Owns the renderer. One Stage per loaded race; 1-4 cameras drawn with scissor rectangles. */
+export class View {
+  constructor(canvas) {
+    this.canvas = canvas; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.autoClear = false; r.info.autoReset = false;
+    const pm = new THREE.PMREMGenerator(r); this.env = pm.fromScene(new RoomEnvironment(), 0.05).texture; pm.dispose();
+    this.scale = 1; this.quality = 'auto'; this.cams = []; this.views = 1; addEventListener('resize', () => this.resize()); this.resize();
+  }
+  resize() { this.W = innerWidth; this.H = innerHeight; const dpr = Math.min(devicePixelRatio || 1, this.H > 1100 ? 1 : 2), cap = Math.min(1, 1440 / (this.H * dpr)); this.pr = Math.max(0.4, dpr * cap * this.scale); this.r.setPixelRatio(this.pr); this.r.setSize(this.W, this.H, false); }
+  /** Lower the internal resolution when frames run long, raise it again when there is room. */
+  govern(ms) {
+    if (this.quality !== 'auto') { const s = this.quality === 'fast' ? 0.67 : 1; if (s !== this.scale) { this.scale = s; this.resize(); } return; }
+    if (ms > 250) return; this.acc = (this.acc ?? 0) + ms; this.cnt = (this.cnt ?? 0) + 1; if (this.acc < 1500) return; const avg = this.acc / this.cnt; this.acc = this.cnt = 0;
+    if (avg > 19.5 && this.scale > 0.55) { this.scale = Math.max(0.55, this.scale - 0.12); this.good = 0; this.resize(); } else if (avg < 17.2 && this.scale < 1) { if (++this.good >= 6) { this.scale = Math.min(1, this.scale + 0.08); this.good = 0; this.resize(); } } else this.good = 0;
+  }
+  rects(n) { const { W, H } = this; if (n <= 1) return [[0, 0, W, H]]; if (n === 2) return W / H > 1.2 ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W, H / 2], [0, H / 2, W, H / 2]]; return [[0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2], [0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2]].slice(0, n); }
+
+  load(race, follow) {
+    this.unload(); this.race = race; this.scene = new THREE.Scene(); this.scene.environment = this.env; this.scene.environmentIntensity = race.track.def.theme === 'night' ? 0.45 : 0.6;
+    this.world = new World(this.scene, race.track, this.quality === 'fast' ? 'low' : 'high'); this.fx = new Fx(this.scene);
+    const bg = new THREE.CircleGeometry(1.35, 20).rotateX(-Math.PI / 2); this.blobMat = new THREE.MeshBasicMaterial({ color: '#0a1020', transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.karts = race.karts.map((k) => { const m = kartModel(k.kart, k.driver); this.scene.add(m.root); const b = new THREE.Mesh(bg, this.blobMat); this.scene.add(b); return { ...m, blob: b, prev: this.pose(k), roll: 0, squash: 0, spin: 0, pitch: 0, flip: 0 }; });
+    this.pool = { hen: [], snow: [] }; this.gooPool = []; this.follow = follow; this.cams = follow.map((id) => ({ id, cam: new THREE.PerspectiveCamera(62, 1, 0.3, 1100), a: race.karts[id]?.a ?? 0, y: null, fov: 62, shake: 0, roll: 0 })); this.time = 0; this.tour = 0;
+    this.r.compile(this.scene, this.cams[0].cam);
+  }
+  unload() { if (!this.scene) return; this.world.dispose(); this.scene.traverse((o) => { if (o.geometry && !this.keep?.has(o.geometry)) o.geometry.dispose(); }); this.scene = null; this.race = null; }
+  pose(k) { return { x: k.x, y: k.y, z: k.z, a: k.a, lean: k.lean }; }
+  snapshot() { this.race.karts.forEach((k, i) => { const p = this.karts[i].prev; p.x = k.x; p.y = k.y; p.z = k.z; p.a = k.a; p.lean = k.lean; }); }
+
+  onEvent(e) {
+    const f = this.fx, k = e.k, m = k && this.karts[k.id], c = this.cams.filter((q) => q.id === k?.id), shake = (s) => c.forEach((q) => (q.shake = Math.max(q.shake, s)));
+    switch (e.type) {
+      case 'hop': m.hop = 0.24; break;
+      case 'land': m.squash = clamp(e.t * 0.5, 0.08, 0.32); if (e.t > 0.35) { shake(0.25); f.burst(14, k.x, k.y + 0.2, k.z, { color: this.dust(), size: 0.9, life: 0.5, spread: 5, flat: 0.3, drag: 3, a: 0.7 }); } break;
+      case 'trick': m.flip = 0.55; m.flipKind = (this.race.uid + k.id) % 2; f.burst(16, k.x, k.y + 1, k.z, { color: ['#ffd21f', '#ffffff', '#3fe0d0'], size: 0.4, life: 0.5, spread: 6 }); break;
+      case 'mini': case 'pad': case 'slip': case 'launch': case 'trickBoost': f.burst(10, k.x, k.y + 0.6, k.z, { color: e.tier ? TIER_COLOR[e.tier] : '#ffb52e', size: 0.7, life: 0.4, spread: 5 }); break;
+      case 'spin': m.spin = 1; shake(0.5); f.burst(18, k.x, k.y + 1, k.z, { color: ['#ffffff', '#ffd21f'], size: 0.5, life: 0.6, spread: 7, g: 8, vy: 4 }); break;
+      case 'burst': f.burst(24, k.x, k.y + 1, k.z, { color: e.kind === 'snow' ? '#ffffff' : ['#fffaf0', '#f0e0c0', '#e8432e'], size: 0.55, life: 0.8, spread: 7, g: 9, vy: 4 }); break;
+      case 'pop': f.burst(18, k.x, k.y + 1, k.z, { color: '#a8f0ff', size: 0.5, life: 0.5, spread: 6 }); break;
+      case 'wall': shake(0.3 * e.f + 0.1); f.burst(8, k.x, k.y + 0.5, k.z, { color: '#ffe08a', size: 0.25, life: 0.35, spread: 6 }); break;
+      case 'bump': shake(0.15); m.squash = 0.1; break;
+      case 'box': f.burst(20, e.x, e.y + 1.2, e.z, { color: ['#29c7b8', '#ffd21f', '#fff3d6', '#e8432e'], size: 0.45, life: 0.7, spread: 7, g: 10, vy: 3 }); break;
+      case 'coin': f.burst(5, k.x, k.y + 1.2, k.z, { color: '#ffd21f', size: 0.35, life: 0.4, spread: 3, vy: 3 }); break;
+      case 'finish': for (let i = 0; i < (c.length ? 90 : 0); i++) f.puff(k.x, k.y + 5, k.z, { color: ['#e8432e', '#f5b81f', '#29c7b8', '#f06ba8', '#ffffff'][i % 5], size: 0.4, life: 2.4, spread: 9, g: 6, vy: 6, drag: 0.8 }); break;
+    }
+  }
+  dust() { return { snow: '#ffffff', beach: '#f3dba0', jungle: '#a5814f', night: '#9d92b5' }[this.race.track.def.theme]; }
+
+  poseKart(k, m, al, dt) {
+    const p = m.prev, x = lerp(p.x, k.x, al), y = lerp(p.y, k.y, al), z = lerp(p.z, k.z, al), a = p.a + wrapAngle(k.a - p.a) * al, lean = lerp(p.lean, k.lean, al), T = this.race.track, g = m.root; m.pos = m.pos ?? new V(); m.pos.set(x, y, z); m.a = a;
+    const da = a - k.loc.a, up = (T.height(k.loc.s + 1.6, k.loc.lat) - T.height(k.loc.s - 1.6, k.loc.lat)) / 3.2, bank = T.sample(T.bank, k.loc.s); let tp, tr; if (k.air) { tp = clamp(-k.vy * 0.035, -0.35, 0.35); tr = 0; } else { tp = -Math.atan(up * Math.cos(da) - bank * -Math.sin(da)); tr = Math.atan(bank * Math.cos(da)); }
+    m.pitch += (tp - m.pitch) * Math.min(1, 14 * dt); m.roll += (tr - m.roll) * Math.min(1, 14 * dt); g.rotation.order = 'YXZ'; g.position.copy(m.pos); g.rotation.set(m.pitch, a - lean, m.roll);
+    if (m.hop > 0) { m.hop -= dt; g.position.y += Math.sin(clamp(1 - m.hop / 0.24, 0, 1) * Math.PI) * 0.55; }
+    if (k.spin > 0) { m.spinA = (m.spinA ?? 0) + dt * 11; g.rotation.y += m.spinA; } else m.spinA = 0;
+    m.body.rotation.set(0, 0, 0); if (m.flip > 0) { m.flip -= dt; const u = 1 - clamp(m.flip / 0.55, 0, 1), an = u * Math.PI * 2; if (m.flipKind) m.body.rotation.y = an; else m.body.rotation.x = -an; }
+    m.squash = Math.max(0, m.squash - dt * 1.4); const s = m.squash * Math.cos(m.squash * 30), bob = Math.sin(this.time * 38 + k.id) * 0.012; m.body.scale.set(1 + s * 0.5, 1 - s + bob, 1 + s * 0.5); m.body.rotation.z += k.in.steer * 0.05 * (k.drift ? 0.4 : 1);
+    const sm = k.comet > 0 ? 1.25 : k.slow > 0 && this.race.time > 2 ? 0.72 : 1; g.scale.setScalar(lerp(g.scale.x, sm, Math.min(1, 10 * dt)));
+    m.wr = (m.wr ?? 0) + (k.v * dt) / m.r; const st = -k.in.steer * 0.42 + lean * 0.8; for (const w of m.front) w.rotation.set(m.wr, st, 0); m.rear.rotation.x = m.wr;
+    m.head.rotation.y += (-k.in.steer * 0.5 - m.head.rotation.y) * Math.min(1, 8 * dt); if (k.done) { m.driver.position.y += (Math.abs(Math.sin(this.time * 7 + k.id)) * 0.18 + 0.72 - m.driver.position.y) * 0.2; }
+    const b = k.boost > 0 || k.comet > 0; m.flames.visible = b; if (b) { m.flames.scale.set(1, 1, 0.8 + Math.random() * 0.7); m.flames.userData.mat.color.set(k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff'][Math.floor(this.time * 12) % 3] : '#ffb52e'); }
+    m.bub.visible = k.bubble > 0 && (k.bubble > 2 || Math.sin(this.time * 18) > 0); m.root.visible = !(k.safe > 0 && k.spin <= 0 && k.comet <= 0 && Math.sin(this.time * 34) < -0.3);
+    const h = T.height(k.loc.s, k.loc.lat); m.blob.position.set(x, h + 0.09, z); m.blob.rotation.set(m.pitch * 0.9, a, m.roll); m.blob.scale.setScalar(clamp(1.1 - (y - h) * 0.12, 0.3, 1.1));
+    // trails
+    const f = this.fx, sn = Math.sin(a - lean), cs = Math.cos(a - lean), back = (side, d = 1.05) => [x - sn * d - cs * side, y + 0.15, z - cs * d + sn * side];
+    if (k.drift && !k.air) for (const s2 of [-0.8, 0.8]) { const q = back(s2); if (k.tier || Math.random() < 0.4) f.puff(...q, { color: TIER_COLOR[k.tier], size: 0.16 + k.tier * 0.07, life: 0.28, spread: 3.2, vy: 2.4, g: 8 }); if (Math.random() < 0.35) f.puff(...q, { color: this.dust(), size: 0.6, life: 0.4, vy: 0.8, spread: 0.6, grow: 1.4, a: 0.4 }); }
+    if (k.off && k.v > 6 && Math.random() < 0.6) f.puff(...back((Math.random() - 0.5) * 1.6), { color: this.dust(), size: 0.7, life: 0.5, vy: 2.2, spread: 1.4, g: 4, grow: 1, a: 0.7 });
+    if (b) f.puff(...back((Math.random() - 0.5) * 0.8, 1.8), { color: k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff', '#7fe04a'][(Math.random() * 4) | 0] : Math.random() < 0.5 ? '#ffcf4a' : '#ff7a2e', size: k.comet > 0 ? 0.9 : 0.45, life: 0.35, spread: 1.2, vy: 0.6 });
+    if (k.slow > 0 && this.race.time < 2 && Math.random() < 0.3) f.puff(...back(0, 1.4), { color: '#555a66', size: 0.8, life: 0.8, vy: 1.6, spread: 0.6, grow: 1.5, a: 0.6 });
+  }
+  syncPools(dt) {
+    const T = this.race.track, use = { hen: 0, snow: 0 }; for (const q of this.race.shots) { const l = this.pool[q.kind], i = use[q.kind]++; if (!l[i]) { l[i] = q.kind === 'hen' ? hen() : snowball(); this.scene.add(l[i]); } const p = T.point(q.s, q.lat), o = l[i]; o.visible = true; o.position.set(p.x, p.y + (q.kind === 'hen' ? 0.5 + Math.sin(this.time * 20) * 0.15 : 0.1), p.z); o.rotation.set(0, p.a, q.kind === 'hen' ? Math.sin(this.time * 24) * 0.12 : 0); if (q.kind === 'hen') this.fx.puff(p.x, p.y + 1.3, p.z, { color: Math.random() < 0.6 ? '#ff9d1f' : '#ffffff', size: 0.45, life: 0.4, spread: 1 }); else this.fx.puff(p.x, p.y + 0.5, p.z, { color: '#ffffff', size: 0.4, life: 0.35, spread: 1 }); }
+    for (const k of ['hen', 'snow']) for (let i = use[k]; i < this.pool[k].length; i++) this.pool[k][i].visible = false;
+    this.race.goo.forEach((g, i) => { if (!this.gooPool[i]) { this.gooPool[i] = goo(); this.scene.add(this.gooPool[i]); } const p = T.point(g.s, g.lat), o = this.gooPool[i]; o.visible = true; o.position.set(p.x, p.y + 0.05, p.z); o.rotation.y = g.id; }); for (let i = this.race.goo.length; i < this.gooPool.length; i++) this.gooPool[i].visible = false;
+  }
+  aim(c, rect, dt) {
+    const race = this.race, k = race.karts[c.id], m = this.karts[c.id], cam = c.cam, asp = rect[2] / rect[3]; let pos, look, fov = 62;
+    if (this.attract) { // slow fly-by behind the menus
+      this.tour += dt * 11; const T = race.track, s = this.tour, p = T.point(s, Math.sin(s * 0.012) * 6), q = T.point(s + 26, 0); pos = new V(p.x, p.y + 5.2 + Math.sin(s * 0.02) * 1.4, p.z); look = new V(q.x, q.y + 1.8, q.z); c.sm = c.sm ?? look.clone(); c.sm.lerp(look, Math.min(1, 2 * dt)); look = c.sm; fov = 58;
+    } else if (k.done) { c.orb = (c.orb ?? 0) + dt * 0.5; const an = m.a + Math.PI - 0.4 + Math.sin(c.orb) * 0.9; pos = new V(m.pos.x - Math.sin(an) * 7.8, m.pos.y + 2.9, m.pos.z - Math.cos(an) * 7.8); look = m.pos.clone().add(new V(0, 1.2, 0)); c.last = (c.last ?? pos.clone()).lerp(pos, Math.min(1, 3 * dt)); pos = c.last; fov = 52; }
+    else {
+      const back = k.lookBack, want = m.a - (k.drift ? k.drift * 0.1 : 0); c.a += wrapAngle(want - c.a) * (1 - Math.exp(-7.5 * dt)); if (c.y === null) c.y = m.pos.y; c.y += (m.pos.y - c.y) * (1 - Math.exp(-(k.air ? 5 : 13) * dt));
+      const an = c.a + (back ? Math.PI : 0), b = (k.boost > 0 || k.comet > 0) && !k.spin; let D = 6.6 + (asp < 1 ? 1.4 : 0), h = 3.0 + (asp < 1 ? 0.7 : 0); fov = b ? 76 : 62 + clamp(k.v / race.cls.speed, 0, 1) * 5; c.dist = lerp(c.dist ?? D, D + (b ? 0.9 : 0), Math.min(1, 5 * dt)); let aa = an, dd = c.dist, hh = h;
+      if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1), e = u * u * (3 - 2 * u); aa += e * 2.6; dd += e * 5; hh += e * 3.5; }
+      pos = new V(m.pos.x - Math.sin(aa) * dd, c.y + hh, m.pos.z - Math.cos(aa) * dd); const T = race.track, gh = T.height(k.loc.s - dd * (back ? -1 : 1), clamp(k.loc.lat, -T.limit, T.limit)); pos.y = Math.max(pos.y, gh + 1.4); look = new V(m.pos.x + Math.sin(an) * 5, c.y + 1.35, m.pos.z + Math.cos(an) * 5); if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1); look.lerp(m.pos.clone().add(new V(0, 1, 0)), u); }
+    }
+    c.shake = Math.max(0, c.shake - dt * 1.4); const s = c.shake * c.shake * 1.6; pos.x += (Math.random() - 0.5) * s; pos.y += (Math.random() - 0.5) * s; c.fov += (fov - c.fov) * Math.min(1, 6 * dt);
+    cam.position.copy(pos); cam.lookAt(look); const hf = Math.tan((c.fov * Math.PI) / 360) * (asp >= 1.5 ? 1 : asp >= 1 ? 1.06 : 1.28); cam.fov = (Math.atan(hf) * 360) / Math.PI; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
+  render(al, dt) {
+    if (!this.race) return; this.time += dt; const race = this.race, r = this.r; race.karts.forEach((k, i) => this.poseKart(k, this.karts[i], al, dt)); if (!this.paused) { this.syncPools(dt); this.world.update(race.time, dt, this.fx); this.ambient(); this.fx.update(dt); }
+    const n = this.attract ? 1 : this.cams.length, rs = this.rects(n); r.info.reset(); r.setScissorTest(false); r.setClearColor('#0d3b45'); r.clear(); r.setScissorTest(true); const sh = n <= 2 || (this.scale > 0.9 && this.quality !== 'fast'); this.world.sun.castShadow = sh; this.blobMat.opacity = sh ? 0.18 : 0.34;
+    for (let i = 0; i < n; i++) { const c = this.cams[i], [x, y, w, h] = rs[i]; this.aim(c, rs[i], dt); const fwd = (this._fw ??= new V()); c.cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); if (sh) { this.world.aimSun(this.attract ? c.cam.position : this.karts[c.id].pos, fwd); r.shadowMap.needsUpdate = true; } this.fx.mat.uniforms.h.value = h * this.pr; r.setViewport(x, this.H - y - h, w, h); r.setScissor(x, this.H - y - h, w, h); r.render(this.scene, c.cam); }
+  }
+  ambient() { const sp = this.world.th.speck; if (!sp) return; for (const c of this.cams.slice(0, this.attract ? 1 : 4)) for (let i = 0; i < (this.world.th.night || this.race.track.def.theme === 'jungle' ? 1 : 3); i++) { const p = c.cam.position, d = (this._am ??= new V()); c.cam.getWorldDirection(d); const snow = this.race.track.def.theme === 'snow'; this.fx.puff(p.x + d.x * 18 + (Math.random() - 0.5) * 34, p.y + (snow ? 7 : 1) + Math.random() * 6, p.z + d.z * 18 + (Math.random() - 0.5) * 34, { color: sp, size: snow ? 0.13 : 0.16, life: snow ? 2 : 2.6, vy: snow ? -3.5 : 0.5, spread: 0.8, a: 0.85 }); } }
+}
+
+/** Little turntable used on the garage screen: one kart + driver per player, drawn over the menu. */
+export class Garage {
+  constructor(view) { this.v = view; this.slots = []; this.scene = new THREE.Scene(); this.scene.environment = view.env; this.scene.environmentIntensity = 0.7; const s = new THREE.DirectionalLight('#fff3d6', 2.6); s.position.set(3, 6, 5); this.scene.add(s, new THREE.HemisphereLight('#e8fbff', '#c98a5a', 1.4)); const k = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.3, 0.3, 40), new THREE.MeshStandardMaterial({ color: '#f5b81f', roughness: 0.5 })); k.position.y = -0.15; this.base = k; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); this.cam.position.set(0, 2.7, 7.3); this.cam.lookAt(0, 0.95, 0); this.scene.add(k); this.t = 0; }
+  set(i, kart, drv) { const key = kart.id + drv.id; if (this.slots[i]?.key === key) return; if (this.slots[i]) this.scene.remove(this.slots[i].m.root); const m = kartModel(kart, drv); m.root.visible = false; this.scene.add(m.root); this.slots[i] = { key, m, pop: 1 }; }
+  draw(rects, dt) { this.t += dt; const r = this.v.r; r.shadowMap.needsUpdate = false; r.setScissorTest(true); rects.forEach((b, i) => { const s = this.slots[i]; if (!b || !s) return; this.slots.forEach((q) => q && (q.m.root.visible = false)); s.m.root.visible = true; s.pop = Math.max(0, s.pop - dt * 3); s.m.root.rotation.y = this.t * 0.8 + i; s.m.root.position.y = Math.sin(s.pop * Math.PI) * 0.5; s.m.flames.visible = s.m.bub.visible = false; this.cam.aspect = b.w / b.h; this.cam.fov = this.cam.aspect < 1.2 ? 30 * Math.min(1.7, 1.2 / this.cam.aspect) : 30; this.cam.updateProjectionMatrix(); r.setViewport(b.x, this.v.H - b.y - b.h, b.w, b.h); r.setScissor(b.x, this.v.H - b.y - b.h, b.w, b.h); r.clearDepth(); r.render(this.scene, this.cam); }); }
+}
+export { KARTS, DRIVERS, driver };
+View.prototype.addGhost = function (kart, drv) { const m = kartModel(kart, drv), mat = new THREE.MeshStandardMaterial({ color: '#d8f6ff', transparent: true, opacity: 0.3, depthWrite: false, emissive: '#5fd0ff', emissiveIntensity: 0.35 }); m.root.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } }); m.flames.visible = m.bub.visible = false; this.scene.add(m.root); this.ghost = m.root; };
+View.prototype.moveGhost = function (p, f) { const g = this.ghost; if (!g) return; const i = Math.min(p.length - 2, Math.floor(f)), a = p[i], b = p[i + 1]; if (!b) return; const u = Math.min(1, f - i); g.position.set(lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)); g.rotation.y = a[3] + wrapAngle(b[3] - a[3]) * u; g.visible = f < p.length; };

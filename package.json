@@ -1,0 +1,19 @@
+{
+  "name": "mowgli-kart-xbox",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test tests/*.test.mjs",
+    "check": "npm test && npm run build"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^5.0.0",
+    "@fontsource/nunito": "^5.0.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": { "vite": "^6.0.0" }
+}

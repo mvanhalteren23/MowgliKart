@@ -1,1 +1,40 @@
-# MowgliKart
+# Mowgli Kart (Xbox edition)
+
+Lap-based kart racing for 1-4 players on one TV, built from scratch for the Xbox Series X. It runs in the console's
+Microsoft Edge browser, so there is nothing to install. It also runs on any computer or phone browser.
+(The earlier VR / downhill version lives on its own branch and is not used here.)
+
+## Play it on the Xbox
+1. Open **Microsoft Edge** on the console and go to the game's web address.
+2. Press **A**. The game asks for full screen and for raw controller input by itself.
+3. If you see a mouse pointer instead: hold **Menu**, choose **Use game controls**.
+4. For best speed turn off Edge's border: Xbox Settings > General > TV & display options, or Edge's own border setting.
+
+| Button | Does |
+| --- | --- |
+| RT (or A) | Go |
+| LT | Brake, reverse |
+| RB / LB | Hop; hold while steering to drift, release for a boost; tap in the air for a trick |
+| X | Use item |
+| Y | Look behind (Y + X throws a snowball backwards) |
+| Menu | Pause |
+
+Keyboard: W A S D + Space + E, or arrows + right Shift + Enter.
+
+**Driving help** is set per player in the garage: *Off*, *Helper* (nudges you away from edges) or *Little Driver*
+(the kart goes by itself, steering is optional, any button uses items).
+
+## Modes
+Grand Prix (four races, trophies per speed), Quick Race, Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
+
+## Work on it
+```
+npm install
+npm run dev      # also reachable from other devices on the same Wi-Fi
+npm run check    # tests + production build into dist/
+```
+- `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses.
+- `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
+- `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` synthesised music and effects.
+- `tests/` runs full eight-kart races on every course and speed, plus the assists, items, start timing and lap counting.
+- Test links: `?track=surf&players=2`, `&mode=trial`, `&cls=0..2`, `&laps=1`.
