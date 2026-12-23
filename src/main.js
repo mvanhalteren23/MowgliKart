@@ -58,9 +58,9 @@ function how() {
 }
 function settings(ret) {
   const qn = { auto: 'Automatic', fast: 'Smoothest', high: 'Sharpest' }, qs = Object.keys(qn); let at = 0;
-  const draw = () => { page('settings', `<h2 class="hd">Settings</h2><nav class="list">${pick('Music', save.music || 'Off')}${pick('Sound', save.sfx || 'Off')}${pick('Picture', qn[save.quality], save.quality === 'auto' ? 'Lowers the detail only when needed' : '')}${pick('TV edge', save.safe, 'Raise this if your TV cuts off the corners')}<button class="row" data-row><b>Done</b></button></nav>${hints(['A', 'Choose'], ['B', 'Back'])}`);
+  const draw = () => { page('settings', `<h2 class="hd">Settings</h2><nav class="list">${pick('Music', save.music || 'Off')}${pick('Sound', save.sfx || 'Off')}${pick('Picture', qn[save.quality], save.quality === 'auto' ? 'Lowers the detail only when needed' : '')}${pick('TV edge', save.safe, 'Raise this if your TV cuts off the corners')}${pick('Frame rate', save.fps ? 'Show' : 'Hide')}<button class="row" data-row><b>Done</b></button></nav>${hints(['A', 'Choose'], ['B', 'Back'])}`);
     const ch = (f) => (d) => { f(d); persist(); audio.vol(); at = menu.i; draw(); }, cl = (v, a, b) => Math.max(a, Math.min(b, v)), done = () => ret();
-    rows([{ change: ch((d) => (save.music = cl(save.music + d, 0, 10))) }, { change: ch((d) => (save.sfx = cl(save.sfx + d, 0, 10))) }, { change: ch((d) => { save.quality = view.quality = qs[mod(qs.indexOf(save.quality) + d, 3)]; }) }, { change: ch((d) => { save.safe = cl(save.safe + d, 0, 8); document.documentElement.style.setProperty('--safe', save.safe + 'vmin'); if (hud.race) buildHud(); }) }, { go: done }], { back: done, at }); }; draw();
+    rows([{ change: ch((d) => (save.music = cl(save.music + d, 0, 10))) }, { change: ch((d) => (save.sfx = cl(save.sfx + d, 0, 10))) }, { change: ch((d) => { save.quality = view.quality = qs[mod(qs.indexOf(save.quality) + d, 3)]; }) }, { change: ch((d) => { save.safe = cl(save.safe + d, 0, 8); document.documentElement.style.setProperty('--safe', save.safe + 'vmin'); if (hud.race) buildHud(); }) }, { change: ch(() => (save.fps = !save.fps)) }, { go: done }], { back: done, at }); }; draw();
 }
 
 /* ---------- garage: each player drives their own column */
@@ -142,6 +142,12 @@ function handle(e) {
   else if (G.screen === 'garage') garageKey(e); else if (G.screen === 'race') { if (e.name === 'menu' || (e.dev === 'kb' && e.name === 'back')) pause(); }
   else { if (menu?.across) e = { ...e, name: { left: 'up', right: 'down' }[e.name] ?? e.name }; if (e.name === 'menu') e = { ...e, name: G.screen === 'pause' ? 'back' : 'ok' }; navigate(e); }
 }
+// frame-rate readout: average, worst frame, script time, picture scale and drawing load over the last second
+const fm = { n: 0, t: 0, worst: 0, cpu: 0 }, fel = document.createElement('div'); fel.id = 'fps'; document.body.append(fel);
+function meter(ms, cpu) {
+  const on = save.fps || Q.has('fps'); fel.hidden = !on; if (!on) return; fm.n++; fm.t += ms; fm.cpu += cpu; fm.worst = Math.max(fm.worst, ms); if (fm.t < 1000) return;
+  const i = view.r.info.render; fel.textContent = `${Math.round((fm.n * 1000) / fm.t)} fps · worst ${fm.worst.toFixed(0)} ms · script ${(fm.cpu / fm.n).toFixed(1)} ms · ${Math.round(view.W * view.pr)}×${Math.round(view.H * view.pr)} · ${i.calls} draws · ${(i.triangles / 1e6).toFixed(2)}M tris`; fm.n = fm.t = fm.cpu = fm.worst = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last, dt = Math.min(0.1, ms / 1000); last = now; for (const e of input.poll(now)) handle(e);
   const race = G.race; if (race && !G.paused) {
@@ -155,6 +161,7 @@ function frame(now) {
   if (race) view.render(G.paused ? 1 : G.acc / STEP, G.paused ? 0 : dt);
   if (G.screen === 'garage') garage.draw([...ui.querySelectorAll('.slot')].map((s) => { const b = $('.stage', s)?.getBoundingClientRect(); return b && { x: b.left, y: b.top, w: b.width, h: b.height }; }), dt);
   if (G.screen === 'race' && !G.paused) view.govern(ms);
+  meter(ms, performance.now() - now);
 }
 if (Q.has('track')) { G.track = Math.max(0, TRACKS.indexOf(trackById(Q.get('track')))); G.mode = Q.get('mode') ?? 'single'; G.cls = +(Q.get('cls') ?? 1); G.mirror = Q.has('mirror'); for (let i = 0; i < +(Q.get('players') ?? 1); i++) G.players.push({ ...mk(['kb0', 'kb1', 'pad0', 'pad1'][i]), assist: +(Q.get('assist') ?? 0) }); if (G.mode === 'cup') G.cup = { i: 0, pts: new Map() }; loadRace(); } else title();
 document.fonts?.ready.then(() => document.body.classList.add('in')); requestAnimationFrame(frame); window.__game = { G, view, input, hud, audio };
