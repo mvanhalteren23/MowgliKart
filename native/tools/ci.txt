@@ -1,3 +1,7 @@
 size 1280 720
-run 0.1
-shot clear
+pad 0
+js T.quick("dragon");T.skip(13)
+run 0.05
+shot night
+js T.quick("surf",{players:4});T.skip(12)
+shot four

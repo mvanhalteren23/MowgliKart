@@ -20,7 +20,7 @@ struct ViewCB { M4 vp, view, inv, sh[4]; float cam[4], sun[4], sunCol[4], skyA[4
 struct Static { int mesh; uint32_t first, count, flags; int kind; float c[3], r; };
 struct Dyn { int mesh; uint32_t flags; Inst in; };
 struct Batch { int mesh; uint32_t first, count, flags; int kind; bool dyn; float c[3], r; };
-static constexpr uint32_t VCAP = 3'200'000, ICAP = 12'000'000, SCAP = 260'000, DCAP = 24'000, PCAP = 8192, UCAP = 60'000;
+static constexpr uint32_t VCAP = 3'200'000, ICAP = 12'000'000, SCAP = 700'000, DCAP = 24'000, PCAP = 8192, UCAP = 60'000;
 
 static Host H; static RefCntAutoPtr<IRenderDevice> D; static RefCntAutoPtr<IDeviceContext> X; static RefCntAutoPtr<IShaderSourceInputStreamFactory> SF; static TEXTURE_FORMAT OUT;
 static RefCntAutoPtr<IBuffer> vb, ib, sb, db, pb, ub, cbView, cbCas, cbPost;
@@ -90,6 +90,7 @@ void addStatic(int m, const Inst* in, uint32_t n, uint32_t flags) { if (!n || sI
 void sealStatic() { ns = uint32_t(sInst.size()); if (ns) X->UpdateBuffer(sb, 0, uint64_t(ns) * sizeof(Inst), sInst.data(), TR); if (nTex) X->GenerateMips(texArr->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE)); sInst.clear(); sInst.shrink_to_fit(); X->Flush(); }
 void env(const Env& e) { E = e; }
 void draw(int m, const Inst& in, uint32_t f) { if (dyn.size() < DCAP) dyn.push_back({m, f, in}); }
+void clearDraws() { dyn.clear(); }
 void lights(const Light* l, int n) { Ls.assign(l, l + n); }
 void particles(const float* p, int n) { n = std::min(n, int(PCAP)); parts.assign(p, p + n * 8); }
 void views(const ViewDesc* v, int n) { Vs.assign(v, v + n); }

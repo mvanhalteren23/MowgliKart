@@ -19,6 +19,7 @@ void addStatic(int mesh, const Inst* in, uint32_t n, uint32_t flags);  // 1 cast
 void sealStatic();
 void env(const Env& e);
 void draw(int mesh, const Inst& in, uint32_t flags);                    // this frame only; flags also: 256 << layer
+void clearDraws();
 void lights(const Light* l, int n);
 void particles(const float* pcs, int n);                                // x y z size r g b a
 void views(const ViewDesc* v, int n);

@@ -24,7 +24,7 @@ function put(gid, flags, e, c, a, kind, em = 0, sp = 0) { const o = dn++ * 22; i
 function collect(o, mask, ghost, parent) {
   if (!o.visible) return; o.updateMatrix(); if (parent) o.matrixWorld.multiplyMatrices(parent, o.matrix); else o.matrixWorld.copy(o.matrix);
   if (o.isMesh && o.geometry.gid !== 0) { const k = look(o.material), gid = o.geometry.gid ?? send(o.geometry, k); if (k.live) { k.c[0] = k.live.color.r; k.c[1] = k.live.color.g; k.c[2] = k.live.color.b; }
-    if (mask) put(gid, mask + (k.see ? 4 : 0) + (k.cast && !k.see ? 1 : 0) + (k.see || k.kind === K.lit ? 2 : 0), o.matrixWorld.elements, k.c, k.a, k.kind, k.em ?? 0); if (ghost && !k.see) put(gid, ghost + 6, o.matrixWorld.elements, [0.75, 0.85, 1], 0.1, K.glass, 0); }
+    if (mask) put(gid, mask + (k.see ? 4 : 0) + (k.cast && !k.see ? 1 : 0) + (k.see || k.kind === K.lit ? 2 : 0), o.matrixWorld.elements, k.c, k.a, k.kind, k.em ?? 0); if (ghost && !k.see) put(gid, ghost + 6, o.matrixWorld.elements, [0.55, 0.7, 0.85], 0.1, K.glass, -1); }
   const l = o.children; for (let i = 0; i < l.length; i++) collect(l[i], mask, ghost, o.matrixWorld);
 }
 
@@ -38,10 +38,10 @@ export class Fx {
 
 // ---------- the course: scenery comes ready-made from file, only boxes, coins and hazards are alive
 const LOOK = { // how each theme is lit; the shapes and paint stay the same
-  snow: { sunI: 3.4, expo: 1.0, wet: 0, mist: 0.1, spec: 1, h: [0.62, 0.42] }, beach: { sunI: 3.6, expo: 1.0, wet: 0, mist: 0.03, spec: 1, h: [0.62, 0.42] }, jungle: { sunI: 3.3, expo: 1.04, wet: 0, mist: 0.24, spec: 0.9, h: [0.55, 0.42] }, night: { sunI: 1.25, expo: 1.12, wet: 0.9, mist: 0.34, spec: 1, h: [0.42, 0.36] }, robot: { sunI: 2.2, expo: 1.0, wet: 0, mist: 0.14, spec: 1, h: [0.6, 0.4] },
+  snow: { sunI: 2.35, expo: 0.84, wet: 0, mist: 0.08, spec: 0.8, h: [0.5, 0.34] }, beach: { sunI: 2.7, expo: 0.84, wet: 0, mist: 0.02, spec: 0.8, h: [0.5, 0.36] }, jungle: { sunI: 2.9, expo: 0.92, wet: 0, mist: 0.2, spec: 0.7, h: [0.44, 0.36] }, night: { sunI: 1.15, expo: 1.08, wet: 0.9, mist: 0.3, spec: 1, h: [0.36, 0.32] }, robot: { sunI: 1.9, expo: 0.95, wet: 0, mist: 0.12, spec: 1, h: [0.5, 0.36] },
 };
 let boxG, coinG, glassG, marked = false, sea = null; const live = (g, rough, metal) => send(g, { kind: K.lit, rough, metal });
-const GREEN = { snow: 0, beach: 0.55, jungle: 1.5, night: 0.85, robot: 0 };
+const GREEN = { snow: 0, beach: 1.1, jungle: 2.2, night: 1.3, robot: 0 };
 class Course {
   constructor(track, def, mirror) {
     if (!marked) { marked = true; boxG = live(boxGeometry(), 0.3, 0); coinG = live(coinGeometry(), 0.2, 1); glassG = live(new THREE.BoxGeometry(1.5, 1.5, 1.5), 0.1, 0); for (const h of Object.values(HAZARD)) h().traverse((o) => { if (o.isMesh) o.geometry.gid ?? send(o.geometry, look(o.material)); }); Course.grass = tuft(); N.mark(); }
@@ -56,14 +56,14 @@ function tuft() { // three bent blades; the shader sways, colours and fades them
   return N.mesh(new Float32Array(P), new Int8Array(n), null, null, new Uint32Array(I), new Float32Array(U), null, 0, 0);
 }
 function kindsCourse(self, def, mirror) {
-  const b = N.read(`course_${def.id}${mirror ? '_m' : ''}.bin`), l = new DataView(b).getUint32(0, true), h = JSON.parse(N.str(b, 4, l)), B = 4 + l, theme = h.theme, th = h.th, L = LOOK[theme], ids = new Map(); const F = ([o, n]) => new Float32Array(b, B + o, n), U8 = ([o, n]) => new Uint8Array(b, B + o, n), U32 = ([o, n]) => new Uint32Array(b, B + o, n), tex = h.texs.map((t) => N.tex(U8(t))), ground = [];
+  const b = N.read(`course_${def.id}${mirror ? '_m' : ''}.bin`), l = new DataView(b).getUint32(0, true), h = JSON.parse(N.str(b, 4, l)), B = 4 + l, theme = h.theme, th = h.th, L = LOOK[theme], ids = new Map(); const F = ([o, n]) => new Float32Array(b, B + o, n), U8 = ([o, n]) => new Uint8Array(b, B + o, n), U32 = ([o, n]) => new Uint32Array(b, B + o, n), tex = h.texs.map((t) => N.tex(U8(t))), ground = [], verge = [], seen = new Set();
   for (const it of h.items) {
     const g = it.g; if (it.kind === 'sea') { sea = self; const n = 150, S = 1500, P = new Float32Array((n + 1) ** 2 * 3), I = new Uint32Array(n * n * 6); let q = 0; const cv = (u) => Math.sign(u) * (Math.abs(u) * 0.25 + 0.75 * u * u); for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) { P[q++] = h.center[0] + cv((x / n) * 2 - 1) * S / 2; P[q++] = 0.6; P[q++] = h.center[1] + cv((z / n) * 2 - 1) * S / 2; } q = 0; for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const a = z * (n + 1) + x; I.set([a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2], q); q += 6; } N.fixed(N.mesh(P, null, null, null, I, null, null, 0, 0), new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), null, K.sea, 0, 0, 0, 1, 1, 1, 4 + 2); continue; }
-    const key = g.p[0]; let id = ids.get(key); if (id === undefined) { id = N.mesh(F(g.p), new Int8Array(b, B + g.n[0], g.n[1]), U8(g.c), null, U32(g.i), g.u ? F(g.u) : null, g.k ? F(g.k) : null, it.metal, 0); ids.set(key, id); } if (it.kind === 'ground') ground.push(g);
+    const key = g.p[0]; let id = ids.get(key); if (id === undefined) { id = N.mesh(F(g.p), new Int8Array(b, B + g.n[0], g.n[1]), U8(g.c), null, U32(g.i), g.u ? F(g.u) : null, g.k ? F(g.k) : null, it.metal, 0); ids.set(key, id); } if (it.kind === 'ground') ground.push(g); if (it.kind === 'verge' && theme === 'jungle' && !seen.has(key)) { seen.add(key); const cut = g.k && F(g.k), ix = U32(g.i), keep = []; for (let i = 0; i < ix.length; i += 3) if (!cut || cut[ix[i]] > 0.2) keep.push(ix[i], ix[i + 1], ix[i + 2]); verge.push([g, new Uint32Array(keep)]); }
     const many = it.m[1] > 12 && it.kind === 'lit' && it.cast && theme !== 'robot' && !it.ic; let kind = K[it.kind]; if (many) kind = K.leaf; const see = ['pad', 'pool', 'sign'].includes(it.kind), two = see || ['road', 'verge', 'belt', 'grass'].includes(it.kind) || many, cast = it.cast || ['ground', 'board'].includes(it.kind) ? 1 : 0, sp = it.anim === 1 ? 20 + it.av[0] : it.anim === 2 ? 2 : it.anim === 3 ? 3 : 0, wall = it.kind === 'lit' && it.ic;
     N.fixed(id, F(it.m), it.ic ? U8(it.ic) : null, kind, it.t >= 0 ? tex[it.t] : 0, 0, sp, 1, 1, 1, (cast || wall ? 1 : 0) + (two ? 2 : 0) + (see ? 4 : 0));
   }
-  const D = GREEN[theme]; if (D) { const pts = []; const T = self.track ?? null; for (const g of ground) N.grass(Course.grass, F(g.p), U8(g.c), U32(g.i), Course.pts, D, theme === 'beach' ? 0.55 : 0.62, 82, theme === 'beach' ? 1 : 0); }
+  const D = GREEN[theme]; if (D) { const pts = []; const T = self.track ?? null; let blades = 0; for (const g of ground) blades += N.grass(Course.grass, F(g.p), U8(g.c), U32(g.i), Course.pts, D, theme === 'beach' ? 0.6 : 0.78, 82, theme === 'beach' ? 1 : 0); for (const [g, ix] of verge) blades += N.grass(Course.grass, F(g.p), U8(g.c), ix, Course.tar, 3.2, 0.3, 46, 1, 1.0); N.log(`grass tufts ${blades}`); }
   N.seal(); self.lamps = h.lamps; const c = (q, k = 1) => lin(q).map((v) => v * k);
   N.env(new Float32Array([...th.dir, L.sunI, ...c(th.sun), th.night ? 1 : 0, ...c(th.sky[0]), L.expo, ...c(th.sky[1]), th.indoor ? 1 : 0, ...c(th.sky[2]), L.wet, ...c(th.hemi[0], L.h[0] * th.hemi[2]), L.spec, ...c(th.hemi[1], L.h[1] * th.hemi[2]), ['snow', 'beach', 'jungle', 'night', 'robot'].indexOf(theme), ...c(th.fog[0]), th.fog[1], th.fog[2] * 1.25, L.mist, h.center[4] - 2, 0]));
 }
@@ -76,7 +76,7 @@ export class NView {
   constructor() { this.cams = []; this.W = 1920; this.H = 1080; this.fx = new Fx(); this.stage = []; this.fade = 1; this.r = { info: { reset() {} } }; }
   load(race, follow) {
     this.race = race; Course.pts = (() => { const p = []; for (const P of [race.track, ...race.track.branches]) for (let i = 0; i < P.n; i += 2) p.push(P.x[i], P.z[i], P.limit); return new Float32Array(p); })();
-    this.scene = new THREE.Group(); this.world = new Course(race.track, race.track.def, race.mirror); this.karts = race.karts.map((k) => { const m = kartModel(k.kart, k.driver); m.far.visible = false; return { ...m, blob: { position: new THREE.Vector3(), rotation: new THREE.Euler(), scale: new THREE.Vector3() }, prev: this.pose(k), roll: 0, squash: 0, spin: 0, pitch: 0, flip: 0 }; });
+    Course.tar = Course.pts.slice(); { let i = 2; for (const P of [race.track, ...race.track.branches]) for (let j = 0; j < P.n; j += 2, i += 3) Course.tar[i] = P.hw; } this.scene = new THREE.Group(); this.world = new Course(race.track, race.track.def, race.mirror); this.karts = race.karts.map((k) => { const m = kartModel(k.kart, k.driver); m.far.visible = false; return { ...m, blob: { position: new THREE.Vector3(), rotation: new THREE.Euler(), scale: new THREE.Vector3() }, prev: this.pose(k), roll: 0, squash: 0, spin: 0, pitch: 0, flip: 0 }; });
     this.pool = { hen: [], snow: [], stone: [], missile: [] }; this.dropPool = []; this.follow = follow; this.cams = follow.map((id) => ({ id, cam: new THREE.PerspectiveCamera(62, 1, 0.3, 1100), a: race.karts[id]?.a ?? 0, y: null, fov: 62, shake: 0, roll: 0 })); this.time = 0; this.tour = 0; this.ghost = null; this.fade = 1; N.spawn(SP, -1);
   }
   unload() { this.race = null; }
@@ -87,7 +87,7 @@ export class NView {
     const n = this.attract ? 1 : this.cams.length, rs = this.rects(n); for (let i = 0; i < n; i++) { const c = this.cams[i], [x, y, w, h] = rs[i], k = race.karts[c.id]; this.aim(c, rs[i], dt); const b = (k.boost > 0 || k.comet > 0) && !k.done && !this.attract ? 1 : 0; c.bz = (c.bz ?? 0) + (b - (c.bz ?? 0)) * Math.min(1, 7 * dt); camera([x / 1920, y / 1080, w / 1920, h / 1080], c.cam, this.karts[c.id].pos, c.bz * 0.8, this.fade, 0); }
     race.karts.forEach((k, j) => { const m = this.karts[j]; let show = all, ghost = 0; if (!this.attract) for (let i = 0; i < n; i++) { const c = this.cams[i]; if (c.id === j) continue; const p = c.cam.position, t = this.karts[c.id].pos, dx = m.pos.x - p.x, dy = m.pos.y + 0.8 - p.y, dz = m.pos.z - p.z, d = Math.hypot(dx, dy, dz); if (d > 9) continue; const ax = t.x - p.x, ay = t.y + 0.8 - p.y, az = t.z - p.z, L = Math.hypot(ax, ay, az), f = (dx * ax + dy * ay + dz * az) / L, off = Math.sqrt(Math.max(0, d * d - f * f)); if (d < 4.4 || (f > 0 && f < L - 1.4 && off < 2.1)) { show -= 256 << i; ghost += 256 << i; } }
       collect(m.root, show, ghost, null); const s = Math.sin(m.a), q = Math.cos(m.a), { x, y, z } = m.pos; light(x, y + 0.5, z, 2.6, 0, 0, 0, 1); if (!m.root.visible) return;
-      if (dim) { const e = night ? 1 : 0.45; light(x + s * 5.5, y + 1.3, z + q * 5.5, 11, 5 * e, 4.1 * e, 2.6 * e); light(x - s * 2.2, y + 0.7, z - q * 2.2, 4.5, 2.2 * e, 0.12 * e, 0.08 * e); }
+      if (dim) { const e = night ? 1 : 0.45; light(x + s * 5.5, y + 1.3, z + q * 5.5, 11, 3.6 * e, 3 * e, 2 * e); light(x - s * 2.2, y + 0.7, z - q * 2.2, 4.5, 2.2 * e, 0.12 * e, 0.08 * e); }
       if (k.boost > 0 || k.comet > 0) { const f = 0.8 + Math.random() * 0.4, c = k.comet > 0 ? [[8, 1, 5], [8, 6, 1], [1, 6, 9]][Math.floor(this.time * 9) % 3] : [9, 4.2, 0.9]; light(x - s * 2.6, y + 0.8, z - q * 2.6, 9, c[0] * f, c[1] * f, c[2] * f); } else if (k.drift && k.tier) { const c = [0, [0.6, 4, 7], [7, 3, 0.4], [7, 1, 4.5]][k.tier]; light(x - s * 1.3, y + 0.3, z - q * 1.3, 5, ...c); } });
     if (this.ghost) collect(this.ghost, all, 0, null); for (const o of this.scene.children) collect(o, all, 0, null); const lp = this.world.lamps; for (let i = 0; i < lp.length; i += 3) light(lp[i], lp[i + 1] + 3.2, lp[i + 2], 13, 6.5, 2.5, 0.75);
     for (const q of race.shots) if (q.kind === 'missile' || q.kind === 'hen') light(q.x, q.y + 1, q.z, 8, 7, 3, 0.7);
