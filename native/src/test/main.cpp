@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
     td.Name = "readback"; td.BindFlags = BIND_NONE; td.Usage = USAGE_STAGING; td.CPUAccessFlags = CPU_ACCESS_READ; RefCntAutoPtr<ITexture> rb; dev->CreateTexture(td, nullptr, &rb); auto* rtv = tex->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
     if (!app::init(h, dev, ctx, fac, TEX_FORMAT_RGBA8_UNORM)) return 1;
     auto t0 = std::chrono::steady_clock::now(); auto since = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }; while (!app::load()) {} printf("loaded in %.2fs\n", since());
-    Pad pads[4]; int frames = 0; auto step = [&] { app::frame(1.0 / 60, pads, rtv); ctx->Flush(); ctx->FinishFrame(); dev->ReleaseStaleResources(); if (++frames % 4 == 0) ctx->WaitForIdle(); };
+    Pad pads[4]; int frames = 0; auto step = [&] { app::frame(1.0 / 60, pads, rtv); ctx->Flush(); ctx->FinishFrame(); dev->ReleaseStaleResources(); ++frames; };
     for (auto& c : cmds) {
         std::istringstream in(c); std::string op; in >> op;
         if (op == "js") app::eval(c.c_str() + 3);
