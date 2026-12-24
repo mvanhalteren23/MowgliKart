@@ -17,6 +17,13 @@ shot rain
 js T.quick("surf",{sky:"clear",time:"sunset"});T.skip(20)
 run 0.05
 shot sunset
+js T.quick("yeti",{sky:"clear",time:"day",bot:0});T.skip(3.5)
+run 0.05
+shot start
+js T.quick("surf",{sky:"clear",time:"day"});T.skip(12);{const q=T.G.race.track,o=q.point(1890,44),p=q.point(1850,40);T.view.eye=[o.x,3.4,o.z,p.x,-0.8,p.z]}
+run 0.05
+shot shallows
+js T.view.eye=null;N.log("load "+N.stats())
 js T.quick("yeti",{sky:"storm",time:"day"});T.skip(24)
 wav storm 4
 shot blizzard

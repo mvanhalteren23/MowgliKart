@@ -72,9 +72,9 @@ export class World {
   inst(geo, n, mat = MAT.matte, cast = true) { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; this.g.add(m); this.own.push(geo, m); return m; }
 
   /** Instances grouped into map squares, so whole groups behind the camera (or outside the shadow box) are skipped. */
-  chunks(geo, list, cast, cell = 90, mat = MAT.matte) {
+  chunks(geo, list, cast, cell = 90, mat = MAT.matte, tag) {
     const by = new Map(); for (const it of list) { const e = it.m.elements, k = `${Math.floor(e[12] / cell)},${Math.floor(e[14] / cell)}`; if (!by.has(k)) by.set(k, []); by.get(k).push(it); }
-    for (const l of by.values()) { const m = this.inst(geo, l.length, mat, cast); l.forEach((it, i) => { m.setMatrixAt(i, it.m); if (it.c) m.setColorAt(i, it.c); }); m.frustumCulled = true; m.computeBoundingSphere(); }
+    for (const l of by.values()) { const m = this.inst(geo, l.length, mat, cast); l.forEach((it, i) => { m.setMatrixAt(i, it.m); if (it.c) m.setColorAt(i, it.c); }); m.frustumCulled = true; m.computeBoundingSphere(); if (tag) m.userData.tag = tag; }
   }
   findBridges() {
     for (const P of this.roads) { P.up = new Uint8Array(P.n); for (let i = 0; i < P.n; i++) over: for (const Q of this.roads) for (let j = 0; j < Q.n; j += 2) if (P.y[i] - Q.y[j] > 7 && Math.hypot(P.x[i] - Q.x[j], P.z[i] - Q.z[j]) < P.limit + Q.limit + 6) { P.up[i] = 1; P.anyUp = true; break over; } }
@@ -127,7 +127,7 @@ export class World {
     // far ridge line
     const rk = new Kit('matte'), col = { snow: ['#8fb4d8', '#ffffff'], beach: ['#6fc0a8', '#8fd6b0'], jungle: ['#3f8a62', '#6aab78'], night: ['#3a2f72', '#54458f'] }[this.T.def.theme];
     for (let i = 0; i < 34; i++) { const a = (i / 34) * 6.283 + r() * 0.1, d = 440 + r() * 60, h = (this.T.def.theme === 'beach' ? 34 : 105) * (0.55 + r() * 0.8), w = h * (this.T.def.theme === 'beach' ? 2.6 : 0.95), p = [o.x + Math.cos(a) * d, h / 2 - 12, o.z + Math.sin(a) * d]; if (this.T.def.theme === 'beach' && Math.sin(a) < 0.35) continue; rk.cyl(col[0], 0.5, w, h, p, [0, r() * 3, 0], undefined, 6); if (this.T.def.theme === 'snow' || this.T.def.theme === 'night') rk.cyl(col[1], 0.6, w * 0.4, h * 0.4, [p[0], p[1] + h * 0.302, p[2]], [0, r() * 3, 0], undefined, 6); }
-    const ridge = this.mesh(rk.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true, emissive: th.fog[0], emissiveIntensity: 0.28 }), false, false); ridge.frustumCulled = false;
+    const ridge = this.mesh(rk.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, flatShading: true, emissive: th.fog[0], emissiveIntensity: 0.28 }), false, false); ridge.frustumCulled = false; ridge.userData.tag = 'ridge';
   }
   center() { if (this._c) return this._c; const T = this.T, X = [Math.min(...T.x), Math.max(...T.x)], Z = [Math.min(...T.z), Math.max(...T.z)]; return (this._c = { x: (X[0] + X[1]) / 2, z: (Z[0] + Z[1]) / 2, w: X[1] - X[0], d: Z[1] - Z[0], minY: Math.min(...T.y) }); }
   /** Land height: hugs the road inside the corridor and rolls away outside it. */
@@ -203,7 +203,7 @@ export class World {
     const n = Math.floor(T.length / 3), list = [], M = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), A = new THREE.Color(th.wall[0]), B = new THREE.Color(th.wall[1]), lit = [];
     for (const P of this.roads) { const n = Math.floor(P.length / 3); for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const st = ((i + 0.5) / n) * P.length, lat = s * (P.limit + 0.15), p = P.point(st, lat), ci = P.I(Math.round(st / P.ds)), past = this.clear(P, p.x, p.z, ci); if (past < (P === T ? this.verge(ci) : T.limit - T.hw) - 0.2) continue; // no barrier across a turning
       const h = P.sample(P.y, st) - lat * P.sample(P.bank, st), g = Math.atan2(P.sample(P.y, st + 1.5) - P.sample(P.y, st - 1.5), 3); e.set(-g, p.a, 0); const stretch = 1 - s * P.sample(P.k, st) * P.limit; one.z = clamp(stretch * 1.02, 0.4, 2); list.push({ m: new THREE.Matrix4().compose(v.set(p.x, h, p.z), q.setFromEuler(e), one), c: Math.floor(i / 2) % 2 ? A : B }); if (i % 6 === 0) lit.push([p.x, h, p.z, p.a, P, st, s]); } }
-    this.chunks(k.geometry(), list, false); // the shaded verge stands in for barrier shadows
+    this.chunks(k.geometry(), list, false, 90, MAT.matte, 'wall'); // the shaded verge stands in for barrier shadows
     if (th.night) { const l = new Kit('matte'); l.cyl('#4a2f2a', 0.09, 0.09, 4.2, [0, 2.1, 0], undefined, undefined, 6).box('#4a2f2a', 0.1, 0.1, 1.2, [0, 4.15, 0.4]); const glow = new Kit('glow'); glow.ball('#ff6a3c', 0.55, [0, 3.35, 0.9], [1, 0.85, 1], undefined, 8).cyl('#ffd98a', 0.25, 0.25, 1.05, [0, 3.35, 0.9], undefined, undefined, 8).cyl('#f5b81f', 0.03, 0.03, 0.5, [0, 2.6, 0.9]); const at = lit.map(([x, y, z, r, , , s]) => ({ m: new THREE.Matrix4().makeRotationY(r + s * H).setPosition(x, y + 1, z) })); this.chunks(l.geometry(), at, false, 120); this.chunks(mergeGeometries(glow.parts.glow), at, false, 120, MAT.glow);
       // warm pools of light on the ground under each lantern
       const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'varying vec2 v; void main(){ v=uv-.5; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ float d=max(0.,1.-length(v)*2.); gl_FragColor=vec4(vec3(1.,.34,.1)*d*d*.75,1.); }' }), pool = this.inst(new THREE.PlaneGeometry(15, 15).rotateX(-H), lit.length, pm, false); this.own.push(pm); pool.receiveShadow = false;
@@ -219,8 +219,9 @@ export class World {
         if (near < (k.big ? (T.def.arena ? 19 : 11) : T.def.arena ? 11 : 3.6) || (this.th.ocean && y < 1.4)) continue; const rad = k.big ? 9 : 3; if (taken.some((o) => Math.hypot(o[0] - x, o[1] - z) < rad + o[2])) continue; taken.push([x, z, k.big ? 6 : 1]);
         const face = k.big ? Math.atan2(T.x[0] - x, T.z[0] - z) : r() * 6.28; list.push(M.compose(P.set(x, y - 0.25, z), q.setFromAxisAngle(Y, face), S.setScalar(sc)).clone());
       }
-      this.chunks(k.g, list.map((m) => ({ m })), true);
+      this.chunks(k.g, list.map((m) => ({ m })), true, 90, MAT.matte, 'plant' + kinds.indexOf(k)); /* the tags tell the native game which Blender model to stand in */
     }
+    this.taken = taken;
     const p = this.landGeo.attributes.position, col = this.landGeo.attributes.color; for (let i = 0; i < p.count; i++) { let k = 1; const x = p.getX(i), z = p.getZ(i); for (const o of taken) { const d = (o[0] - x) ** 2 + (o[1] - z) ** 2; if (d < 64) k *= 0.8 + 0.2 * (d / 64); } if (k < 1) { k = Math.max(0.55, k); col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); } }
   }
   furniture() { // start arch, line, crowd, balloons
@@ -228,11 +229,11 @@ export class World {
     const T = this.T, th = this.th, k = new Kit(), p = T.point(0, 0), w = T.limit + 0.8, at = (lat, y, f = 0) => { const q = T.point(f, lat); return [q.x, p.y + y, q.z]; };
     for (const s of [-1, 1]) k.cyl('#fff3d6', 0.55, 0.7, 9, at(s * w, 4.5)).ball('#f5b81f', 0.9, at(s * w, 9.4)); k.soft('#e8432e', w * 2, 2.3, 0.7, at(0, 8.1), [0, p.a, 0], undefined, 0.4);
     for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) k.box((i + j) % 2 ? '#1d1f26' : '#ffffff', 1, 0.5, 0.05, at(-w + 1.2 + (i * (w * 2 - 2.4)) / 25, 7.35 + j * 0.5, -0.4), [0, p.a, 0]);
-    this.g.add(k.build()); this.sign(p, at(0, 8.75, -0.42));
+    { const o = k.build(); o.children.forEach((q) => (q.userData.tag = 'arch')); this.g.add(o); } this.sign(p, at(0, 8.75, -0.42));
     const line = new Kit('matte'); for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) { const q = T.point(j * 1.05 - 1, -T.hw + ((i + 0.5) * T.hw) / 8); line.box((i + j) % 2 ? '#1d1f26' : '#ffffff', T.hw / 8, 0.04, 1.05, [q.x, q.y + 0.045, q.z], [0, q.a, 0]); } this.g.add(line.build(false));
     // stands with a bouncing crowd
     const st = new Kit('matte'), seats = []; for (const s of [-1, 1]) for (let row = 0; row < 4; row++) { const q = T.point(-22, s * (T.limit + 3 + row * 1.5)); st.box(row % 2 ? th.curb[0] : '#fff3d6', 1.55, 0.7 + row * 0.8, 34, [q.x, p.y + 0.1 + row * 0.4, q.z], [0, q.a, 0]); for (let i = 0; i < 24; i++) { const u = T.point(-22 + (i - 11.5) * 1.35, s * (T.limit + 3 + row * 1.5)); seats.push([u.x, p.y + 0.45 + row * 0.8, u.z, u.a + s * H]); } }
-    this.g.add(st.build(false)); const pk = new Kit('matte'); pk.cyl('#ffffff', 0.2, 0.32, 0.8, [0, 0.4, 0], undefined, undefined, 7).ball('#e0b08a', 0.24, [0, 1.0, 0], undefined, undefined, 8).cyl('#ffffff', 0.07, 0.07, 0.6, [0.3, 0.95, 0], [0, 0, -0.5], undefined, 5).cyl('#ffffff', 0.07, 0.07, 0.6, [-0.3, 0.95, 0], [0, 0, 0.5], undefined, 5);
+    { const o = st.build(false); o.children.forEach((q) => (q.userData.tag = 'stands')); this.g.add(o); } const pk = new Kit('matte'); pk.cyl('#ffffff', 0.2, 0.32, 0.8, [0, 0.4, 0], undefined, undefined, 7).ball('#e0b08a', 0.24, [0, 1.0, 0], undefined, undefined, 8).cyl('#ffffff', 0.07, 0.07, 0.6, [0.3, 0.95, 0], [0, 0, -0.5], undefined, 5).cyl('#ffffff', 0.07, 0.07, 0.6, [-0.3, 0.95, 0], [0, 0, 0.5], undefined, 5);
     this.crowd = this.inst(pk.geometry(), seats.length, MAT.matte, false); this.seats = seats; const cs = ['#e8432e', '#f5b81f', '#2f7de0', '#59b33c', '#f06ba8', '#fff3d6', '#8a5cf0'], C = new THREE.Color(); seats.forEach((s, i) => this.crowd.setColorAt(i, C.set(cs[(i * 5) % 7])));
     this.balloons = []; const c = this.center(), cols = [['#e8432e', '#fff3d6'], ['#f5b81f', '#12a89a'], ['#2f7de0', '#ffffff'], ['#f06ba8', '#ffe27a']]; cols.forEach(([a, b], i) => { const o = new Kit('matte'); for (let j = 0; j < 8; j++) o.add(new THREE.SphereGeometry(7, 4, 12, (j / 8) * Math.PI * 2, Math.PI / 4).toNonIndexed(), j % 2 ? a : b, [0, 0, 0], [0, 0, 0], [1, 1.15, 1]); o.parts.matte.forEach((g) => g.deleteAttribute('uv')); o.cyl(a, 3.2, 1.4, 4.2, [0, -8.3, 0], undefined, undefined, 12).box('#8a5a2b', 2.2, 1.7, 2.2, [0, -12.6, 0]); if (th.indoor) { o.parts = {}; o.cyl('#22262e', 0.25, 0.25, 90, [0, 52, 0], undefined, undefined, 6).cyl('#e8b93a', 2.2, 2.8, 3.4, [0, 6.4, 0]).cyl('#8a6a1a', 2.9, 2.9, 0.5, [0, 4.8, 0]).ball('#fff0b8', 4.6, [0, 0.6, 0], [1, 1.12, 1], 'glow'); } const g = o.build(false), an = i * 1.7 + 0.5; g.position.set(c.x + Math.cos(an) * (c.w * 0.38 + 30), 58 + i * 9, c.z + Math.sin(an) * (c.d * 0.38 + 30)); g.userData.y = g.position.y; this.g.add(g); this.balloons.push(g); });
   }

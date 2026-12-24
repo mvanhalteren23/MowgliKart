@@ -170,7 +170,7 @@ function standings(o, bar) {
 
 /* ---------- picture quality: hold the frame rate by lowering the inner resolution, never the smoothness */
 const Q = { s: 1, ms: 0, n: 0, good: 0 }; function quality() { Q.s = save.quality === 'fast' ? 0.67 : 1; N.quality(Q.s, save.quality === 'fast' ? 1 : 2); }
-function govern(ms) { if (save.quality !== 'auto' || ms > 200) return; Q.ms += ms; if (++Q.n < 90) return; const a = Q.ms / Q.n; Q.ms = Q.n = 0; if (a > 18.2 && Q.s > 0.5) { Q.s = Math.max(0.5, Q.s - 0.1); Q.good = 0; N.quality(Q.s, 2); } else if (a < 17 && Q.s < 1) { if (++Q.good > 7) { Q.good = 0; Q.s = Math.min(1, Q.s + 0.1); N.quality(Q.s, 2); } } else Q.good = 0; }
+function govern(ms) { if (save.quality !== 'auto' || ms > 200) return; Q.ms += ms; if (++Q.n < 90) return; const a = Q.ms / Q.n; Q.ms = Q.n = 0; if (a > 18.2 && (Q.s > 0.5 || !Q.lite)) { if (Q.s > 0.7 || (Q.lite && Q.s > 0.5)) Q.s = Math.max(0.5, Q.s - 0.1); else Q.lite = 1; /* first a slightly softer picture, then lighter fog, shadows and reflections, then softer again */ Q.good = 0; N.quality(Q.s, Q.lite ? 1 : 2); } else if (a < 17 && Q.s < 1) { if (++Q.good > 7) { Q.good = 0; Q.s = Math.min(1, Q.s + 0.1); N.quality(Q.s, Q.lite ? 1 : 2); } } else Q.good = 0; }
 let real = 0, fps = 60;
 globalThis.frame = (dt, P) => {
   N.wipe();  DT = Math.min(0.1, dt); now += DT * 1000; const t = N.now(), ms = real ? t - real : 16; real = t; fps += (1000 / Math.max(1, ms) - fps) * 0.05; timers(); for (const e of poll(new Float32Array(P))) { if (e.name === 'gone') { if (G.screen === 'race' && G.players.some((p) => p.pad === e.i)) pause('Controller disconnected'); continue; } (S.key ?? key)(e); }
