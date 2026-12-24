@@ -1,0 +1,32 @@
+#pragma once
+#include <vector>
+#include "app.h"
+namespace gfx {
+struct Vtx { float p[3]; int8_t n[4]; uint8_t tone[4]; uint8_t fin[4]; float uv[2]; float cut; };
+struct Inst { float r[12]; float tint[4]; float misc[4]; }; // misc: kind, texture or range, extra light, spare
+struct Mesh { uint32_t base = 0, first = 0, count = 0; float c[3]{}, r = 0; };
+struct Light { float p[4], c[4]; };
+struct Env { float dir[3], sunI, sun[3], night, skyA[3], expo, skyB[3], indoor, skyC[3], wet, hemiA[3], spec, hemiB[3], theme, fog[3], fogN, fogF, mist, mistY, pad; };
+struct ViewDesc { float rect[4]; float cam[12]; float fov, aspect, focus[3], boost, fade, overlay; }; // rect in 0..1; cam = right, up, back, position
+enum Kind { Lit, Road, Verge, Ground, Board, Belt, Cloud, Ridge, Glow, Model, Grass, Sea, Pad, Pool, Sign, Glass, Flame, Bubble, Leaf };
+bool init(const Host& h, Diligent::IRenderDevice* d, Diligent::IDeviceContext* c, Diligent::IEngineFactory* f, Diligent::TEXTURE_FORMAT out);
+bool step();                          // one piece of start-up work; true when done
+int mesh(const Vtx* v, uint32_t nv, const uint32_t* idx, uint32_t ni);
+Mesh& meshAt(int id);
+void mark(); void reset();            // everything after mark() belongs to the course and is dropped by reset()
+int texture(const uint8_t* rgba, int w, int h);
+void addStatic(int mesh, const Inst* in, uint32_t n, uint32_t flags);  // 1 casts, 2 two-sided, 4 see-through, 8 additive
+void sealStatic();
+void env(const Env& e);
+void draw(int mesh, const Inst& in, uint32_t flags);                    // this frame only; flags also: 256 << layer
+void lights(const Light* l, int n);
+void particles(const float* pcs, int n);                                // x y z size r g b a
+void views(const ViewDesc* v, int n);
+struct UiV { float p[4], c[4], a[4], b[4]; };
+std::vector<UiV>& ui();
+void fontAtlas(const uint8_t* a8, int w, int h); void iconAtlas(const uint8_t* rgba, int w, int h);
+void present(Diligent::ITextureView* rtv, double t);
+void quality(float scale, int level);
+struct Stats { int draws = 0; float mtris = 0; int w = 0, h = 0; int res = 0; }; Stats stats();
+void shutdown();
+}
