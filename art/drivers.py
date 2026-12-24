@@ -1,4 +1,4 @@
-"""The eleven drivers. Each function returns the named parts the game animates; see src/view/characters.js for the rig."""
+"""The drivers. Each function returns the named parts the game animates; see src/view/characters.js for the rig."""
 from kit import *
 INK = '#171b26'
 sin, cos, pi = math.sin, math.cos, math.pi
@@ -426,13 +426,46 @@ def grandpa():  # crazy bald one: shiny dome with a single hair, wild side tufts
     a = arm(tq, r0=.105, r1=.09, skin=sk); a.add([ball((.025, .012, .025), (.02 + cos(t * 1.2566) * .028, .1, .3 + sin(t * 1.2566) * .028), seg=6) for t in range(5)], '#ff7a3c', 'cloth').add(ball(.013, (.02, .11, .3), seg=6), '#ffd21f', 'cloth').add(torus(.062, .014, (0, 0, .9), seg=16, m=6), '#e8b93a', 'brass').add(cyl(.035, .035, .02, (0, .062, .9), seg=14, b=.005), '#ffffff', 'plastic')
     return dict(body=b, head=h, eyes=e, smile=s, open=o, arm=a, hand=hand(sk), tip=[tip])
 
+def matt():  # chilled-out thrill seeker: sandy shag under a backwards cap, sleepy grin, hoodie, board shorts, snowboard on his back
+    b, h, sk = Part(), Part(), '#eebb90'; hc, l = '#cfa050', '#ecca80'; tl, ck, og = '#1f8fa0', '#22303c', '#ff8a2a'
+    b.add(torso(tl, chest=(.275, .24, .205), belly=(.265, .21, .215), sh=.12), tl, 'cloth', c2='#2aa7b8'); legs(b, '#e8702a', '#f4f1ea', '#22303c', bare=sk, big=1.18, sock='#ffffff')
+    for s in (1, -1):  # flowers on the shorts, a knee pad, hoodie strings
+        b.add([ball((.026, .012, .026), (s * (.17 + .05 * cos(q * 1.2566)), .205, .26 + .05 * sin(q * 1.2566)), seg=7) for q in range(5)], '#fff3d6', 'cloth').add(ball(.017, (s * .17, .212, .26), seg=6), '#ffd21f', 'cloth'); b.add(ball((.08, .085, .05), (s * .205, .06, .5), (-.5, 0, 0), 14), ck, 'plastic').add(ball((.045, .05, .03), (s * .205, .07, .54), (-.5, 0, 0), 10), og, 'plastic')
+        b.add(tube([(s * .06, .54, .185), (s * .07, .44, .215), (s * .062, .33, .222)], .012, 6, 7), '#fff3d6', 'cloth').add(ball(.018, (s * .062, .325, .222), seg=8), '#fff3d6', 'cloth')
+    b.add(fuse([torus(.165, .07, (0, .575, -.02), (H - .15, 0, 0)), ball((.17, .13, .08), (0, .5, -.2))], 520, .02, 4), '#1a7f90', 'cloth').add(fuse([box(.3, .14, .05, (0, .09, .205), (.06, 0, 0), b=.03)], 160, .018, 3), '#1a7f90', 'cloth')
+    b.add(plate([(-.12, -.06), (-.035, .075), (.0, .03), (.04, .06), (.12, -.06)], .02, (0, .285, .214), (-.03, 0, 0), .008), '#fff3d6', 'cloth').add(ball((.03, .03, .012), (.085, .345, .206), seg=12), '#ffd21f', 'cloth')
+    for s in (1, -1): strap(b, [(s * .15, .5, .17), (s * .165, .585, .03), (s * .14, .5, -.2)], .03, ck, 'cloth')
+    n = 15; end = lambda t: [(cos(a) * .125, t * .5 + sin(a) * .125) for a in [pi * q / (n - 1) + (0 if t > 0 else pi) for q in range(n)]]; bd = Part()  # the snowboard
+    bd.add(plate(end(1) + end(-1), .036, b=.012), og, 'paint').add(plate([(x * .8, y * .95) for x, y in end(1) + end(-1)], .012, (0, 0, -.018), b=.004), '#ffb347', 'paint')
+    for q, c in enumerate(('#e8432e', '#fff3d6', tl)): bd.add(plate([(-.1, -.1), (.1, .02), (.1, .09), (-.1, -.03)], .01, (0, .2 - q * .12, -.027), b=.003), c, 'paint')
+    bd.add(star(.06, .016, (0, .47, -.028)), '#ffffff', 'paint'); bd.add([box(.17, .1, .05, (0, y, .035), b=.018) for y in (-.24, .24)], ck, 'plastic'); b.join(bd, (.06, .36, -.4), (.1, 0, .62))
+    head(h, sk, .06, cheek=.122, jaw=(.137, -.185, .135), ear=.075, flush='#ee9c78'); brow(h, '#b98a3e', y=.187, z=.332, tilt=-.12, r=.021)
+    h.add(ball((.115, .06, .05), (0, -.245, .215), seg=16), '#dcae7c', 'skin')  # a day of stubble
+    for s in (1, -1):  # hair flicking out from under the cap
+        for q in range(6): z = .13 - q * .075; h.add(tube([(s * .285, .17, z), (s * (.345 + .012 * (q % 2)), .04, z + .01), (s * (.355 + .02 * (q % 3)), -.045 - .02 * (q % 2), z - .03), (s * (.43 + .02 * (q % 2)), -.06 + .03 * (q % 3), z - .05)], [.05, .062, .045, .004], 7, 8, .75), (hc, l, '#dcb264')[q % 3], 'hair')
+    for q in range(-3, 4): h.add(tube([(q * .075, .12, -.27 + abs(q) * .015), (q * .088, -.05, -.345 + abs(q) * .02), (q * .1, -.13, -.33 + abs(q) * .02), (q * .125, -.17 + (q % 2) * .03, -.4 + abs(q) * .02)], [.055, .068, .05, .004], 7, 8, .8), (hc, '#dcb264', l)[(q + 3) % 3], 'hair')
+    h.add(fuse([ball((.31, .2, .29), (0, .16, -.03))], 300, .025, 2), hc, 'hair')
+    cap = Part().add(lathe([(0, .245), (.1, .238), (.2, .195), (.285, .11), (.328, .02), (.334, -.03), (.322, -.035)], seg=34).at(sc=(1, 1, 1.03)), ck, 'cloth', c2='#2c3e4d').add(ball(.022, (0, .248, 0), seg=10), og, 'cloth').add(torus(.332, .014, (0, -.022, 0), (H, 0, 0), seg=34, m=6, sc=(1, 1.03, 1.3)), og, 'cloth')
+    for q in range(6): a = q * pi / 3 + pi / 6; cap.add(tube([(sin(a) * r, y, cos(a) * r * 1.03) for r, y in ((.333, -.01), (.29, .112), (.205, .197), (.1, .242), (0, .25))], .006, 5, 9), '#151f28', 'cloth')
+    cap.add(plate([(cos(a) * .235, sin(a) * .27) for a in [pi * q / 16 for q in range(17)]], .028, (0, -.02, -.235), (-H - .2, 0, 0), .01), og, 'cloth')  # the peak, pointing backwards
+    cap.add(ball((.115, .078, .03), (0, .03, .318), (-.28, 0, 0), 18), hc, 'hair').add(torus(.112, .013, (0, .0, .327), (-.28, 0, 0), arc=pi, seg=26, m=6), og, 'cloth').add(tube([(sin(a) * .345, -.02, cos(a) * .355) for a in (-.42, -.2, 0, .2, .42)], .021, 7, 9, .7), ck, 'plastic').add([ball(.009, (sin(a) * .356, -.018, cos(a) * .372), seg=6) for a in (-.24, -.12, 0, .12, .24)], '#fff3d6', 'plastic')
+    h.join(cap, (0, .245, -.02), (-.13, 0, .03))
+    e = eyes(iris='#3f86b8', r=.088, lash='#7a5426')
+    for s in (1, -1): e.add(fuse([ball((.094, .062, .066), (s * .118, .062, .268), (-.15, s * .2, -s * .06), 16)], 160, .014, 2), '#e3ab7e', 'skin')  # sleepy lids
+    s, o = mouth(-.14, .318, .1, .04); s.add(tube([(.085, -.108, .3), (.115, -.088, .282)], [.013, .004], 6, 4), '#7a2a28', 'skin'); s.add(box(.1, .026, .02, (.022, -.125, .322), (0, .1, .16), b=.008), '#ffffff', 'wet')
+    tip = Part()
+    for q, (x, y) in enumerate(((-.07, -.015), (-.02, .01), (.035, .0), (.075, -.02))): tip.add(tube([(x * .7, .0, -.03), (x, .055 + y, .04), (x * 1.3 + .02, .02 + y, .105), (x * 1.5 + .045, -.04 + y, .1)], [.03, .038, .028, .003], 7, 8, .7), (hc, l, '#dcb264', l)[q], 'hair')
+    a = arm(tl, .105, .085, c2='#2aa7b8'); a.add([torus(.107, .014, (0, .005, z), seg=18, m=6, sc=(1, 1, 1.5)) for z in (.44, .52)], '#fff3d6', 'cloth').add(torus(.082, .024, (0, 0, .93), seg=16, m=6), '#1a7f90', 'cloth')
+    hd = hand(sk).add(fuse([ball((.082, .068, .062), (0, .002, -.012)), torus(.066, .018, (0, 0, -.055))], 240, .014, 3), ck, 'leather')
+    return dict(body=b, head=h, eyes=e, smile=s, open=o, arm=a, hand=hd, tip=[tip])
+
 def wheelpart():
     p = Part().add(torus(.195, .03, seg=30, m=9), '#1d2029', 'rubber').add(cyl(.05, .06, .05, (0, 0, .0), (H, 0, 0), 18, .012), '#e8432e', 'paint').add(star(.032, .02, (0, 0, .03)), '#fff3d6')
     for a in (0, 2.3, -2.3): p.add(tube([(0, 0, 0), (sin(a) * .1, -cos(a) * .1, -.01), (sin(a) * .19, -cos(a) * .19, 0)], [.03, .022, .026], 7, 5, .4), '#b9c0cc', 'chrome')
     for a in (.35, 1.2, 1.94, 2.79): p.add(torus(.195, .034, arc=.3, r=(0, 0, a), seg=60, m=8), '#e8432e', 'leather')
     return p
-CAST = dict(mowgli=mowgli, mads=mads, luna=luna, robot=robot, trex=trex, chicken=chicken, nick=nick, patrick=patrick, adam=adam, bluejay=bluejay, bear=bear, sarah=sarah, naomi=naomi, horse=horse, grandpa=grandpa)
+CAST = dict(mowgli=mowgli, mads=mads, luna=luna, robot=robot, trex=trex, chicken=chicken, nick=nick, patrick=patrick, adam=adam, bluejay=bluejay, bear=bear, sarah=sarah, naomi=naomi, horse=horse, grandpa=grandpa, matt=matt)
 # proportions, shared with the game's rig
-SIZE = dict(mowgli=(1, 1), mads=(.9, .84), luna=(.88, .86), robot=(1.02, .98), trex=(1.12, 1.08), chicken=(1.12, .86), nick=(1.12, 1.1), patrick=(1, 1.14), adam=(1.28, 1.06), bluejay=(.92, .94), bear=(1.12, .92), sarah=(.95, 1.02), naomi=(.94, 1), horse=(1.08, 1.02), grandpa=(1.06, .96))
-EYE = dict(mowgli=.045, mads=.045, luna=.15, robot=.17, trex=.3, chicken=.16, nick=.045, patrick=.045, adam=.045, bluejay=.13, bear=.12, sarah=.045, naomi=.045, horse=.17, grandpa=.045)
-PIV = dict(tip=dict(mads=(.04, .46, .02), chicken=(0, .39, .02), patrick=(.29, .33, .02), naomi=(-.015, .61, -.075), grandpa=(.02, .405, -.02)), prop=dict(nick=(0, .57, -.03)), ears=dict(luna=(.19, .33, -.02), bear=(.25, .34, -.02), horse=(.12, .37, -.04)), hair=dict(patrick=(0, .08, -.27), sarah=(0, .1, -.27), naomi=(0, .08, -.27), horse=(0, .1, -.2)), cape=dict(bluejay=(0, .32, -.22), naomi=(0, .5, -.2)), ant=dict(robot=(.16, .44, -.05)))
+SIZE = dict(mowgli=(1, 1), mads=(.9, .84), luna=(.88, .86), robot=(1.02, .98), trex=(1.12, 1.08), chicken=(1.12, .86), nick=(1.12, 1.1), patrick=(1, 1.14), adam=(1.28, 1.06), bluejay=(.92, .94), bear=(1.12, .92), sarah=(.95, 1.02), naomi=(.94, 1), horse=(1.08, 1.02), grandpa=(1.06, .96), matt=(1.0, 1.09))
+EYE = dict(mowgli=.045, mads=.045, luna=.15, robot=.17, trex=.3, chicken=.16, nick=.045, patrick=.045, adam=.045, bluejay=.13, bear=.12, sarah=.045, naomi=.045, horse=.17, grandpa=.045, matt=.045)
+PIV = dict(tip=dict(mads=(.04, .46, .02), chicken=(0, .39, .02), patrick=(.29, .33, .02), naomi=(-.015, .61, -.075), grandpa=(.02, .405, -.02), matt=(0, .3, .3)), prop=dict(nick=(0, .57, -.03)), ears=dict(luna=(.19, .33, -.02), bear=(.25, .34, -.02), horse=(.12, .37, -.04)), hair=dict(patrick=(0, .08, -.27), sarah=(0, .1, -.27), naomi=(0, .08, -.27), horse=(0, .1, -.2)), cape=dict(bluejay=(0, .32, -.22), naomi=(0, .5, -.2)), ant=dict(robot=(.16, .44, -.05)))

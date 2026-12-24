@@ -30,6 +30,7 @@ export const DRIVERS = [
   { id: 'naomi', voice: 'naomi', name: 'Naomi', trait: 'Witch. Finds every portal and shortcut', helmet: '#7a3fd0', skin: '#f3cdb0', st: { turn: 0.035, accel: 0.02, speed: -0.012, weight: -0.1 }, ai: { short: 0.9, split: 0.5, drift: 1.2, hold: 0.8 } },
   { id: 'horse', voice: 'horse', name: 'Jet', trait: 'Black horse. Unbeatable flat out', helmet: '#23222b', skin: '#26232c', st: { speed: 0.026, accel: -0.07, turn: -0.015, weight: 0.4 }, ai: { tail: 1, drift: 0.9, short: 0.25, split: 0.35, dodge: 1.3 } },
   { id: 'grandpa', voice: 'grandpa', name: 'Grandpa', trait: 'Completely bonkers. Stand well back', helmet: '#22a7a0', skin: '#f2c3a0', st: { accel: 0.05, turn: 0.015, speed: -0.006 }, ai: { wild: 1, wob: 1.7, hold: 0.3, short: 0.6, split: 0.6, drift: 1.4 } },
+  { id: 'matt', voice: 'matt', name: 'Matt', trait: 'Chill thrill seeker. If it’s steep, he’s sending it', helmet: '#ff8a2a', skin: '#eebb90', st: { turn: 0.025, accel: 0.015, speed: -0.004, weight: 0.05 }, ai: { short: 0.8, split: 0.6, drift: 1.45, hold: 1.2, wob: 0.6 } },
 ];
 /** A kart's numbers once its driver has climbed in. */
 export const combine = (k, d) => Object.fromEntries(['speed', 'accel', 'turn', 'weight'].map((q) => [q, k[q] + (d.st?.[q] ?? 0)]));

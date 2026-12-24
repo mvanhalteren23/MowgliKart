@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { World } from './world.js';
 import { Skids } from './wild.js';
+import { GearFx } from './gear.js';
 import { MAT } from './kit.js';
 import { Fx } from './fx.js';
 import { Post } from './post.js';
@@ -43,7 +44,7 @@ export class View {
   look(id) { const c = this.cams[0], k = this.race.karts[id]; this.follow = [id]; Object.assign(c, { id, a: k.a, y: null, shake: 0, roll: 0 }); }
   load(race, follow) {
     this.unload(); this.race = race; this.scene = new THREE.Scene(); 
-    this.world = new World(this.scene, race.track, this.quality === 'fast' || this.lite ? 'low' : 'high'); this.fx = new Fx(this.scene); this.skids = new Skids(this.scene); this.reflect();
+    this.world = new World(this.scene, race.track, this.quality === 'fast' || this.lite ? 'low' : 'high'); this.fx = new Fx(this.scene); this.skids = new Skids(this.scene); this.gear = new GearFx(this.scene); this.reflect();
     const bg = new THREE.CircleGeometry(1.35, 20).rotateX(-Math.PI / 2); this.blobMat = new THREE.MeshBasicMaterial({ color: '#0a1020', transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     this.karts = race.karts.map((k) => { const m = kartModel(k.kart, k.driver); this.scene.add(m.root); const b = new THREE.Mesh(bg, this.blobMat); this.scene.add(b); return { ...m, blob: b, prev: this.pose(k), roll: 0, squash: 0, spin: 0, pitch: 0, flip: 0 }; });
     this.beams(race); this.few = null; this.pool = Object.fromEntries(Object.keys(SHOT).map((q) => [q, []])); this.dropPool = []; this.follow = follow; this.cams = follow.map((id) => ({ id, cam: new THREE.PerspectiveCamera(62, 1, 0.3, 1100), a: race.karts[id]?.a ?? 0, y: null, fov: 62, shake: 0, roll: 0 })); this.time = 0; this.tour = 0;
@@ -68,7 +69,7 @@ export class View {
 
   onEvent(e) {
     const f = this.fx, k = e.k, m = k && this.karts[k.id], c = this.cams.filter((q) => q.id === k?.id), shake = (s) => c.forEach((q) => (q.shake = Math.max(q.shake, s)));
-    switch (e.type) {
+    this.gear.onEvent(e, f, shake); switch (e.type) {
       case 'hop': m.hop = 0.24; break;
       case 'dodge': case 'block': f.burst(22, k.x, k.y + 1, k.z, { color: e.type === 'dodge' ? ['#3fe0d0', '#ffffff'] : ['#ffd92e', '#ffffff'], glow: 1.5, size: 0.5, life: 0.5, spread: 7 }); break;
       case 'use': if (!['soda', 'soda3', 'bubble', 'comet'].includes(e.item)) { m.act = 'throw'; m.actT = 0; m.actBack = (e.item.startsWith('banana') && !k.in.fwd) || !!k.in.back; }
@@ -109,7 +110,7 @@ export class View {
     m.bub.visible = k.bubble > 0 && (k.bubble > 2 || Math.sin(this.time * 18) > 0); m.root.visible = !(k.safe > 0 && k.spin <= 0 && k.comet <= 0 && Math.sin(this.time * 34) < -0.3);
     const h = T.height(k.loc.s, k.loc.lat); m.blob.position.set(x, h + 0.09, z); m.blob.rotation.set(m.pitch * 0.9, a, m.roll); m.blob.scale.setScalar(clamp(1.1 - (y - h) * 0.12, 0.3, 1.1));
     // trails
-    if (!k.air && (k.drift || (k.spin > 0 && k.v > 4) || (k.in.brake > 0.5 && k.v > 14))) { const w = 0.86, c0 = Math.cos(a - lean), s0 = Math.sin(a - lean), hh = (lat) => T.height(k.loc.s, k.loc.lat + lat) + 0.05; for (const s of [-1, 1]) this.skids.mark(k.id * 2 + (s > 0 ? 1 : 0), x - s0 * 0.86 - c0 * s * w, hh(s * w * Math.cos(da)), z - c0 * 0.86 + s0 * s * w, a - lean, this.time); }
+    if (!k.air && (k.drift || k.slick > 0 || (k.spin > 0 && k.v > 4) || (k.in.brake > 0.5 && k.v > 14))) { const w = 0.86, c0 = Math.cos(a - lean), s0 = Math.sin(a - lean), hh = (lat) => T.height(k.loc.s, k.loc.lat + lat) + 0.05; for (const s of [-1, 1]) this.skids.mark(k.id * 2 + (s > 0 ? 1 : 0), x - s0 * 0.86 - c0 * s * w, hh(s * w * Math.cos(da)), z - c0 * 0.86 + s0 * s * w, a - lean, this.time); }
     const f = this.fx, sn = Math.sin(a - lean), cs = Math.cos(a - lean), back = (side, d = 1.05) => [x - sn * d - cs * side, y + 0.15, z - cs * d + sn * side];
     if (k.drift && !k.air) for (const s2 of [-0.8, 0.8]) { const q = back(s2); if (k.tier || Math.random() < 0.4) f.puff(...q, { color: TIER_COLOR[k.tier], glow: k.tier ? 3 : 1, size: 0.16 + k.tier * 0.07, life: 0.28, spread: 3.2, vy: 2.4, g: 8 }); if (Math.random() < 0.35) f.puff(...q, { color: this.dust(), size: 0.6, life: 0.4, vy: 0.8, spread: 0.6, grow: 1.4, a: 0.4 }); }
     if (k.off && k.v > 6 && Math.random() < 0.6) f.puff(...back((Math.random() - 0.5) * 1.6), { color: this.dust(), size: 0.7, life: 0.5, vy: 2.2, spread: 1.4, g: 4, grow: 1, a: 0.7 });
@@ -138,7 +139,7 @@ export class View {
     cam.position.copy(pos); cam.lookAt(look); const hf = Math.tan((c.fov * Math.PI) / 360) * (asp >= 1.5 ? 1 : asp >= 1 ? 1.06 : 1.28); cam.fov = (Math.atan(hf) * 360) / Math.PI; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   render(al, dt) {
-    if (!this.race || this.lost) return; this.time += dt; const race = this.race, r = this.r; race.karts.forEach((k, i) => this.poseKart(k, this.karts[i], al, dt)); if (!this.paused) { this.syncPools(dt); this.world.update(race.time, dt, this.fx); this.ambient(); this.party(dt); this.fx.update(dt); this.skids.update(this.time); }
+    if (!this.race || this.lost) return; this.time += dt; const race = this.race, r = this.r; race.karts.forEach((k, i) => this.poseKart(k, this.karts[i], al, dt)); if (!this.paused) { this.syncPools(dt); this.gear.update(race, this.karts, this.time, dt, this.fx); this.world.update(race.time, dt, this.fx); this.ambient(); this.party(dt); this.fx.update(dt); this.skids.update(this.time); }
     const n = this.attract ? 1 : this.cams.length, rs = this.rects(n), pr = this.pr; r.info.reset(); this.post.size(this.W * pr, this.H * pr); r.setRenderTarget(this.post.main); r.setScissorTest(false); r.setClearColor('#0d3b45'); r.clear(); r.setScissorTest(true); const sh = n <= 2 || (this.scale > 0.9 && this.quality !== 'fast'); this.world.sun.castShadow = sh; if (this.few !== n > 2) { this.few = n > 2; for (const q of [...(this.world.tuftM ?? []), ...(this.lamps ?? [])]) q.visible = !this.few; } // three or four pictures at once: leave out the small stuff this.blobMat.opacity = sh ? 0.18 : 0.34;
     for (let i = 0; i < n; i++) { const c = this.cams[i], [x, y, w, h] = rs[i]; this.aim(c, rs[i], dt); const fwd = (this._fw ??= new V()); c.cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); if (sh) { this.world.aimSun(this.attract ? c.cam.position : this.karts[c.id].pos, fwd); r.shadowMap.needsUpdate = true; } this.fx.mat.uniforms.h.value = h * this.pr; // karts beyond this camera's detail range switch to the one-piece version
       const lim = n > 2 ? 8.5 : n > 1 ? 13 : this.lite ? 15 : 24; for (const m of this.karts) { 

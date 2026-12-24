@@ -1,6 +1,6 @@
 # Mowgli Kart (web edition)
 
-Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Ten courses, fifteen drivers, three cups. Nothing to install: it runs on computers, phones and
+Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Ten courses, sixteen drivers, three cups. Nothing to install: it runs on computers, phones and
 the Xbox's Microsoft Edge browser, with keyboard, touch or controllers.
 
 **This is the `web` branch.** It started as a copy of `xbox-v2` (commit d4d1074) and is developed on its own from here.
@@ -23,6 +23,18 @@ The game works out which screen it is on. The buttons on the title page (or Sett
 
 The loops are sketched in `art/courses.mjs`; `node art/courses.mjs [id]` turns a sketch into a full course and test-drives its side roads. `src/view/wild.js` holds their scenery and moving parts. Gold rings hang over every jump on all ten courses.
 
+## Grand Prix upgrades (`src/sim/gadgets.js`)
+After every Grand Prix race each player, and each computer driver, picks a gadget. It charges by itself during the next races. Picking it again raises its level (three at most), two can be carried, and a swap keeps the level. Turn it off on the Grand Prix page.
+| Gadget | Does | Beaten by |
+| --- | --- | --- |
+| Sticky Hand | yanks back the racer in front | a hop, a bubble, the bin lid |
+| Bin Lid Shield | bounces shots back at whoever fired them | oil, waiting it out |
+| Oil Slick | takes away grip for a few seconds | a hop, pogo springs |
+| Pogo Springs | leaps over trouble, lands with a boost | bad timing before a bend |
+| Super Vacuum | takes the nearest racer's item and coins | the bin lid, a bubble |
+
+`node art/balance.mjs [races] [level]` races them all against each other; `node art/balance.mjs 500 sets` compares ways to spend four picks. Aim: average places within about half a place. `?track=surf&gear=hook2,oil` tries gadgets in a single race.
+
 ## Play it on the Xbox
 1. Open **Microsoft Edge** on the console and go to the game's web address.
 2. Press **A**. The game asks for full screen and for raw controller input by itself.
@@ -35,10 +47,11 @@ The loops are sketched in `art/courses.mjs`; `node art/courses.mjs [id]` turns a
 | LT | Brake, reverse |
 | RB / LB | Hop; hold while steering to drift, release for a boost; tap in the air for a trick |
 | X | Use item |
+| LB (Grand Prix with upgrades) | Fire your gadget; Y + LB fires the second one |
 | Y | Look behind (Y + X shoots backwards; stick up + X lobs a banana ahead) |
 | Menu | Pause |
 
-Keyboard: W A S D + Space + E, or arrows + right Shift + Enter.
+Keyboard: W A S D + Space + E, gadgets R and F; or arrows + right Shift + Enter, gadgets `.` and `,`.
 
 **Driving help** is set per player in the garage: *Off*, *Helper* (nudges you away from edges) or *Little Driver*
 (the kart goes by itself, steering is optional, any button uses items).
@@ -54,8 +67,8 @@ npm run check    # tests + production build into dist/
 ```
 - `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses (`branches` are shortcuts and second routes).
 - `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
-- `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3` and `cast2.mp3` hold the drivers' voices and item sounds; `soundbank.js` maps the clips).
+- `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3`, `cast2.mp3` and `gear.mp3` hold the drivers' voices, item and gadget sounds; `soundbank.js` maps the clips).
 - `art/` holds the drivers and karts as Blender scripts (`kit.py` tools, `drivers.py`, `karts.py`). `pip install bpy`, then `python3 art/build.py` (or `python3 art/build.py mowgli truck` for some of them, keeping the rest) rebuilds `src/assets/models.bin`. Each model has named parts with colour, finish and contact shade baked in, and a light far-away version.
-- `src/view/models3d.js` loads those parts; `src/view/characters.js` rigs and animates the fifteen drivers.
+- `src/view/models3d.js` loads those parts; `src/view/characters.js` rigs and animates the sixteen drivers.
 - `tests/` runs full ten-kart races on every course and speed, plus the assists, items, start timing and lap counting.
 - Test links: `?track=surf&players=2`, `&mode=trial`, `&mode=watch`, `&cls=0..2`, `&laps=1`.

@@ -21,6 +21,7 @@ export function think(race, k, inp, dt, quiet = false) {
   if (per.coin && k.coins < 10) { let best = 40; for (const c of T.coins) if (c.off <= 0 && here(c)) { const g = R.delta(rs - look, c.s); if (g > 3 && g < best) { best = g; lat = c.lat; } } }
   if (R === T) for (const h of T.hazards) { const g = T.delta(rs - look, h.s); if (g > 1 && g < see + 6) dodge(h, T.hazardLat(h, race.time + g / Math.max(12, k.v)), h.r + 2.4); }
   for (const g of race.drops) if (here(g)) dodge(g, g.lat, 2.6);
+  for (const g of race.slicks) if (here(g) && (g.id * 7 + k.id) % 5 < 2) dodge(g, g.lat, g.r + 1.4); // only some spot the oil in time
   inp.wait = false;
   if (R === T && P === T) { // course features
     const eta = (g) => race.time + g / Math.max(12, k.v);
@@ -31,7 +32,7 @@ export function think(race, k, inp, dt, quiet = false) {
   }
   lat = clamp(lat, -R.hw + 1.6, R.hw - 1.6);
   const p = R.point(rs, lat, (k._p ??= {})), want = Math.atan2(p.x - k.x, p.z - k.z), err = -wrapAngle(want - k.a); // + = steer right
-  inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false;
+  inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false; inp.g1P = inp.g2P = false;
   if (Math.abs(err) > 0.9 && k.v > 14) inp.gas = 0.4; if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
   if (quiet) { inp.drift = false; return; }
 
