@@ -11,6 +11,8 @@
 #include <thread>
 #include <vector>
 #if defined(_WIN32)
+#    undef NTDDI_VERSION
+#    define NTDDI_VERSION 0x0A000005 // with newer settings the header looks XAudio2 up by name at run time, which fails silently on the console
 #    define WIN32_LEAN_AND_MEAN
 #    include <windows.h>
 #    include <xaudio2.h>
@@ -43,7 +45,8 @@ void mix(float* o, int n) {
 static IXAudio2* X2 = nullptr; static IXAudio2MasteringVoice* MV = nullptr; static IXAudio2SourceVoice* SV = nullptr; static float ring[4][960];
 struct CB : IXAudio2VoiceCallback { int at = 0; void push() { mix(ring[at], 480); XAUDIO2_BUFFER b{}; b.AudioBytes = 480 * 8; b.pAudioData = reinterpret_cast<const BYTE*>(ring[at]); at = (at + 1) & 3; SV->SubmitSourceBuffer(&b); } void STDMETHODCALLTYPE OnBufferEnd(void*) override { push(); } void STDMETHODCALLTYPE OnVoiceProcessingPassStart(UINT32) override {} void STDMETHODCALLTYPE OnVoiceProcessingPassEnd() override {} void STDMETHODCALLTYPE OnStreamEnd() override {} void STDMETHODCALLTYPE OnBufferStart(void*) override {} void STDMETHODCALLTYPE OnLoopEnd(void*) override {} void STDMETHODCALLTYPE OnVoiceError(void*, HRESULT) override {} };
 static CB cb;
-void init(void (*log)(const char*)) { L = log; CoInitializeEx(nullptr, COINIT_MULTITHREADED); if (FAILED(XAudio2Create(&X2, 0, XAUDIO2_DEFAULT_PROCESSOR)) || FAILED(X2->CreateMasteringVoice(&MV, 2, 48000))) { log("no speakers"); X2 = nullptr; return; } WAVEFORMATEX f{}; f.wFormatTag = WAVE_FORMAT_IEEE_FLOAT; f.nChannels = 2; f.nSamplesPerSec = 48000; f.wBitsPerSample = 32; f.nBlockAlign = 8; f.nAvgBytesPerSec = 384000; if (FAILED(X2->CreateSourceVoice(&SV, &f, 0, 2, &cb))) { SV = nullptr; return; } for (int i = 0; i < 3; i++) cb.push(); SV->Start(); }
+void init(void (*log)(const char*)) { L = log; CoInitializeEx(nullptr, COINIT_MULTITHREADED); if (FAILED(XAudio2Create(&X2, 0, XAUDIO2_DEFAULT_PROCESSOR)) || FAILED(X2->CreateMasteringVoice(&MV, 2, 48000))) { log("no speakers"); X2 = nullptr; return; }
+    log("sound ready"); WAVEFORMATEX f{}; f.wFormatTag = WAVE_FORMAT_IEEE_FLOAT; f.nChannels = 2; f.nSamplesPerSec = 48000; f.wBitsPerSample = 32; f.nBlockAlign = 8; f.nAvgBytesPerSec = 384000; if (FAILED(X2->CreateSourceVoice(&SV, &f, 0, 2, &cb))) { SV = nullptr; return; } for (int i = 0; i < 3; i++) cb.push(); SV->Start(); }
 void pause(bool on) { if (X2) { if (on) X2->StopEngine(); else X2->StartEngine(); } }
 void stop() { if (X2) { X2->StopEngine(); if (SV) SV->DestroyVoice(); if (MV) MV->DestroyVoice(); X2->Release(); X2 = nullptr; } for (auto& t : T) t.join(); T.clear(); }
 #else
