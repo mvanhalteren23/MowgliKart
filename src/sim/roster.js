@@ -1,39 +1,75 @@
-// Stats run roughly 0.94..1.06 so every kart can win; `weight` decides who gets shoved.
+// Everything about how a kart drives is five numbers that always add up to 60: [speed, pickup, corners, grip, weight], 12 being average.
+// Karts start at 60; drivers and parts only move points around, so no combination has more than any other. `drive` turns points into handling.
+export const STATS = [['speed', 'Speed', 'How fast it goes flat out'], ['accel', 'Pickup', 'Gets going quickly, and boosts last longer'], ['turn', 'Corners', 'Turns sharply and drifts faster'], ['grip', 'Grip', 'Holds speed while steering, on grass, oil and syrup'], ['weight', 'Weight', 'Shoves others and shakes off hits']], TOTAL = 60;
 export const KARTS = [
-  { id: 'cart', name: 'Grocery Rocket', speed: 1.00, accel: 1.00, turn: 1.00, weight: 1.0, color: '#e8432e' },
-  { id: 'coop', name: 'Chicken Coop', speed: 1.03, accel: 0.90, turn: 0.95, weight: 1.35, color: '#b4622a' },
-  { id: 'tub', name: 'Bubble Tub', speed: 0.98, accel: 1.08, turn: 1.04, weight: 0.9, color: '#8fd3e8' },
-  { id: 'dog', name: 'Hot Dog', speed: 1.02, accel: 0.97, turn: 0.98, weight: 1.1, color: '#e79a3c' },
-  { id: 'barrel', name: 'Pirate Barrel', speed: 1.04, accel: 0.86, turn: 0.93, weight: 1.45, color: '#7a4b28' },
-  { id: 'jet', name: 'Cardboard Jet', speed: 1.01, accel: 1.02, turn: 1.01, weight: 0.8, color: '#d3a263' },
-  { id: 'skate', name: 'Roller Skate', speed: 0.97, accel: 1.10, turn: 1.07, weight: 0.75, color: '#f06ba8' },
-  { id: 'taco', name: 'Taco Truck', speed: 1.00, accel: 0.98, turn: 1.02, weight: 1.15, color: '#f2bf3a' },
-  { id: 'truck', name: 'Fire Engine', speed: 1.03, accel: 0.93, turn: 0.96, weight: 1.3, color: '#d8262c' },
-  { id: 'sub', name: 'Tin Submarine', speed: 0.99, accel: 1.04, turn: 1.03, weight: 0.95, color: '#f0a81f' },
+  { id: 'cart', name: 'Grocery Rocket', pts: [12, 12, 12, 12, 12], color: '#e8432e' },
+  { id: 'coop', name: 'Chicken Coop', pts: [14, 10, 10, 11, 15], color: '#b4622a' },
+  { id: 'tub', name: 'Bubble Tub', pts: [11, 14, 14, 11, 10], color: '#8fd3e8' },
+  { id: 'dog', name: 'Hot Dog', pts: [13, 11, 11, 12, 13], color: '#e79a3c' },
+  { id: 'barrel', name: 'Pirate Barrel', pts: [15, 9, 9, 11, 16], color: '#7a4b28' },
+  { id: 'jet', name: 'Cardboard Jet', pts: [13, 12, 13, 12, 10], color: '#d3a263' },
+  { id: 'skate', name: 'Roller Skate', pts: [10, 15, 15, 11, 9], color: '#f06ba8' },
+  { id: 'taco', name: 'Taco Truck', pts: [12, 11, 13, 11, 13], color: '#f2bf3a' },
+  { id: 'truck', name: 'Fire Engine', pts: [14, 10, 10, 12, 14], color: '#d8262c' },
+  { id: 'sub', name: 'Tin Submarine', pts: [11, 13, 13, 12, 11], color: '#f0a81f' },
 ];
-// st = small nudges to the kart's stats (heavy drivers shove, light ones get away quickly). ai = how they race when the computer drives:
+// Three slots of parts. Every row adds up to nothing: what one stat gains, others give.
+export const PARTS = {
+  wheels: { name: 'Wheels', list: [
+    { id: 'stock', name: 'Own Wheels', note: 'The ones it came with', pts: [0, 0, 0, 0, 0] },
+    { id: 'donut', name: 'Doughnuts', note: 'Light, springy and freshly iced', pts: [0, 2, 0, -1, -1] },
+    { id: 'paw', name: 'Monster Paws', note: 'Claws dig in anywhere', pts: [0, -1, -1, 2, 0] },
+    { id: 'vinyl', name: 'Vinyl Records', note: 'Smooth, fast and a bit slippery', pts: [2, 0, 0, -2, 0] },
+    { id: 'cutter', name: 'Pizza Cutters', note: 'Slices through corners', pts: [0, 0, 2, -1, -1] },
+    { id: 'cheese', name: 'Cheese Wheels', note: 'Big, heavy and hard to stop', pts: [1, -2, -1, 0, 2] },
+  ] },
+  engine: { name: 'Engine', list: [
+    { id: 'stock', name: 'Own Engine', note: 'Nothing fancy', pts: [0, 0, 0, 0, 0] },
+    { id: 'popcorn', name: 'Popcorn Popper', note: 'Pops off the line', pts: [-1, 2, 0, 0, -1] },
+    { id: 'hamster', name: 'Hamster Power', note: 'Small, nimble, runs on seeds', pts: [0, 1, 1, 0, -2] },
+    { id: 'kettle', name: 'Rocket Kettle', note: 'Slow to boil, then hang on', pts: [2, -2, 0, 0, 0] },
+    { id: 'volcano', name: 'Pocket Volcano', note: 'Hot, heavy and not keen on corners', pts: [1, 0, -2, 0, 1] },
+    { id: 'fan', name: 'Swamp Fan', note: 'Blows you round bends and through mud', pts: [-2, 0, 1, 1, 0] },
+  ] },
+  extra: { name: 'Extra', list: [
+    { id: 'stock', name: 'Nothing', note: 'Keep it simple', pts: [0, 0, 0, 0, 0] },
+    { id: 'fin', name: 'Shark Fin', note: 'Cuts the air. Scares the ducks', pts: [1, 0, 1, -1, -1] },
+    { id: 'duck', name: 'Lucky Duck', note: 'Floats over the rough stuff', pts: [-1, 1, 0, 1, -1] },
+    { id: 'anvil', name: 'Anvil', note: 'Nobody will push you about', pts: [0, -2, -1, 0, 3] },
+    { id: 'plunger', name: 'Plungers', note: 'Suction. Lots of suction', pts: [-2, -1, 1, 2, 0] },
+    { id: 'balloon', name: 'Balloons', note: 'So light it nearly takes off', pts: [0, 2, 1, 0, -3] },
+  ] },
+};
+export const SLOTS = Object.keys(PARTS), partOf = (slot, id) => PARTS[slot].list.find((p) => p.id === id) ?? PARTS[slot].list[0];
+// st = points a driver moves about, in the same order as a kart's (heavy drivers shove, light ones get away quickly). catch = what they say on the character select. ai = how they race when the computer drives:
 // short/split = chance of taking a shortcut or second route, wob = weaving, drift = how eagerly they slide (1 = normal), bully = leans on neighbours,
 // block = moves in front of whoever is behind, tail = hunts slipstreams, coin = goes for coins, hold = how long items are kept, dodge = how early they see trouble.
 export const DRIVERS = [
-  { id: 'mowgli', voice: 'mowgli', name: 'Mowgli', trait: 'Explorer. Loves the side roads', helmet: '#f5b81f', skin: '#f6cfa8', st: {}, ai: { split: 0.75, short: 0.5 } },
-  { id: 'mads', voice: 'mads', name: 'Mads', trait: 'Daredevil. Never misses a shortcut', helmet: '#e8752c', skin: '#fbd9bd', st: { accel: 0.04, turn: 0.02, speed: -0.022, weight: -0.2 }, ai: { short: 0.85, split: 0.4, drift: 1.2, hold: 0.7 } },
-  { id: 'luna', voice: 'dog', name: 'Luna', trait: 'Chaser. Sticks to your tail', helmet: '#5d5a5e', skin: '#3a3638', st: { accel: 0.06, turn: 0.02, speed: -0.015, weight: -0.25 }, ai: { tail: 1, short: 0.35, split: 0.3 } },
-  { id: 'robot', voice: 'robot', name: 'Robot', trait: 'Precise. Drives the perfect line', helmet: '#9fb0c2', skin: '#c9d2dc', st: { speed: 0.008, accel: -0.02, weight: 0.15 }, ai: { wob: 0, short: 0.6, split: 0.2, dodge: 1.4 } },
-  { id: 'trex', voice: 'rex', name: 'T Rex', trait: 'Bully. Shoves anyone alongside', helmet: '#2f9a4a', skin: '#5fa83e', st: { speed: 0.018, accel: -0.07, turn: -0.025, weight: 0.5 }, ai: { bully: 1, short: 0.3, split: 0.3, hold: 0.6, dodge: 0.7 } },
-  { id: 'chicken', voice: 'hen', name: 'Chicken', trait: 'Panicker. Weaves all over the road', helmet: '#fff3d6', skin: '#fffaf0', st: { accel: 0.08, turn: 0.03, speed: -0.006, weight: -0.3 }, ai: { wob: 2, short: 0.4, split: 0.5, hold: 0.35, dodge: 1.6 } },
-  { id: 'nick', voice: 'nick', name: 'Uncle Nick', trait: 'Fire fighter. Calm, saves items for defence', helmet: '#d8262c', skin: '#eebf98', st: { speed: 0.01, accel: -0.03, weight: 0.25 }, ai: { hold: 2, block: 0.4, short: 0.4, split: 0.3, dodge: 1.5 } },
-  { id: 'patrick', voice: 'patrick', name: 'Uncle Patrick', trait: 'Wild card. Nobody knows what’s next', helmet: '#8a5cf0', skin: '#f0c8a4', st: { turn: 0.02, weight: 0.05 }, ai: { wild: 1, wob: 1.8, short: 0.7, split: 0.7, hold: 0.2, drift: 1.35 } },
-  { id: 'adam', voice: 'adam', name: 'Uncle Adam', trait: 'Muscle. Hard to pass, harder to move', helmet: '#ff5f4a', skin: '#e2a878', st: { speed: 0.022, accel: -0.08, turn: -0.02, weight: 0.6 }, ai: { block: 1, short: 0.2, split: 0.3, drift: 0.8 } },
-  { id: 'bluejay', voice: 'fish', name: 'Blue Jay', trait: 'Drifter. Slides through every bend', helmet: '#2f6df0', skin: '#2f6df0', st: { turn: 0.04, accel: 0.02, speed: -0.01, weight: -0.2 }, ai: { drift: 1.7, short: 0.5, split: 0.5 } },
-  { id: 'bear', voice: 'bear', name: 'Bear', trait: 'Collector. Can’t resist a coin', helmet: '#a8703c', skin: '#b67c45', st: { weight: 0.15, accel: -0.01 }, ai: { coin: 1, short: 0.25, split: 0.55, hold: 1.4 } },
-  { id: 'sarah', voice: 'sarah', name: 'Auntie Sarah', trait: 'The boss. Leads and won’t let you by', helmet: '#e0418c', skin: '#f7d2b4', st: { speed: 0.012, turn: 0.01, accel: -0.01, weight: 0.05 }, ai: { block: 0.8, hold: 1.3, short: 0.4, split: 0.3, wob: 0.5 } },
-  { id: 'naomi', voice: 'naomi', name: 'Naomi', trait: 'Witch. Finds every portal and shortcut', helmet: '#7a3fd0', skin: '#f3cdb0', st: { turn: 0.035, accel: 0.02, speed: -0.012, weight: -0.1 }, ai: { short: 0.9, split: 0.5, drift: 1.2, hold: 0.8 } },
-  { id: 'horse', voice: 'horse', name: 'Jet', trait: 'Black horse. Unbeatable flat out', helmet: '#23222b', skin: '#26232c', st: { speed: 0.026, accel: -0.07, turn: -0.015, weight: 0.4 }, ai: { tail: 1, drift: 0.9, short: 0.25, split: 0.35, dodge: 1.3 } },
-  { id: 'grandpa', voice: 'grandpa', name: 'Grandpa', trait: 'Completely bonkers. Stand well back', helmet: '#22a7a0', skin: '#f2c3a0', st: { accel: 0.05, turn: 0.015, speed: -0.006 }, ai: { wild: 1, wob: 1.7, hold: 0.3, short: 0.6, split: 0.6, drift: 1.4 } },
-  { id: 'matt', voice: 'matt', name: 'Matt', trait: 'Chill thrill seeker. If it’s steep, he’s sending it', helmet: '#ff8a2a', skin: '#eebb90', st: { turn: 0.025, accel: 0.015, speed: -0.004, weight: 0.05 }, ai: { short: 0.8, split: 0.6, drift: 1.45, hold: 1.2, wob: 0.6 } },
+  { id: 'mowgli', voice: 'mowgli', name: 'Mowgli', trait: 'Explorer. Loves the side roads', helmet: '#f5b81f', skin: '#f6cfa8', catch: 'Follow me! I know a shortcut!', st: [0, 0, 0, 0, 0], ai: { split: 0.75, short: 0.5 } },
+  { id: 'mads', voice: 'mads', name: 'Mads', trait: 'Daredevil. Never misses a shortcut', helmet: '#e8752c', skin: '#fbd9bd', catch: 'Blink and you’ll miss me!', st: [-2, 1, 1, 1, -1], ai: { short: 0.85, split: 0.4, drift: 1.2, hold: 0.7 } },
+  { id: 'luna', voice: 'dog', name: 'Luna', trait: 'Chaser. Sticks to your tail', helmet: '#5d5a5e', skin: '#3a3638', catch: 'Woof! (Throw the stick!)', st: [-1, 1, 1, 1, -2], ai: { tail: 1, short: 0.35, split: 0.3 } },
+  { id: 'robot', voice: 'robot', name: 'Robot', trait: 'Precise. Drives the perfect line', helmet: '#9fb0c2', skin: '#c9d2dc', catch: 'Calculating… You lose. Beep boop.', st: [1, -1, 0, -1, 1], ai: { wob: 0, short: 0.6, split: 0.2, dodge: 1.4 } },
+  { id: 'trex', voice: 'rex', name: 'T Rex', trait: 'Bully. Shoves anyone alongside', helmet: '#2f9a4a', skin: '#5fa83e', catch: 'RAAAWR! (Little arms, big plans)', st: [1, -2, -1, 0, 2], ai: { bully: 1, short: 0.3, split: 0.3, hold: 0.6, dodge: 0.7 } },
+  { id: 'chicken', voice: 'hen', name: 'Chicken', trait: 'Panicker. Weaves all over the road', helmet: '#fff3d6', skin: '#fffaf0', catch: 'Bawk! (I meant to do that)', st: [-1, 2, 1, 0, -2], ai: { wob: 2, short: 0.4, split: 0.5, hold: 0.35, dodge: 1.6 } },
+  { id: 'nick', voice: 'nick', name: 'Uncle Nick', trait: 'Fire fighter. Calm, saves items for defence', helmet: '#d8262c', skin: '#eebf98', catch: 'Stand back! I’m coming in hot!', st: [0, -1, -1, 1, 1], ai: { hold: 2, block: 0.4, short: 0.4, split: 0.3, dodge: 1.5 } },
+  { id: 'patrick', voice: 'patrick', name: 'Uncle Patrick', trait: 'Wild card. Nobody knows what’s next', helmet: '#8a5cf0', skin: '#f0c8a4', catch: 'Guten Tag! Uncle Patrick is here!', st: [0, 0, 1, -1, 0], ai: { wild: 1, wob: 1.8, short: 0.7, split: 0.7, hold: 0.2, drift: 1.35 } },
+  { id: 'adam', voice: 'adam', name: 'Uncle Adam', trait: 'Muscle. Hard to pass, harder to move', helmet: '#ff5f4a', skin: '#e2a878', catch: 'Never skip leg day!', st: [2, -2, -1, -1, 2], ai: { block: 1, short: 0.2, split: 0.3, drift: 0.8 } },
+  { id: 'bluejay', voice: 'fish', name: 'Blue Jay', trait: 'Drifter. Slides through every bend', helmet: '#2f6df0', skin: '#2f6df0', catch: 'Blub blub! (Let’s make waves)', st: [-1, 0, 2, 0, -1], ai: { drift: 1.7, short: 0.5, split: 0.5 } },
+  { id: 'bear', voice: 'bear', name: 'Bear', trait: 'Collector. Can’t resist a coin', helmet: '#a8703c', skin: '#b67c45', catch: 'Who wants a bear hug?', st: [-1, 0, 0, 0, 1], ai: { coin: 1, short: 0.25, split: 0.55, hold: 1.4 } },
+  { id: 'sarah', voice: 'sarah', name: 'Auntie Sarah', trait: 'The boss. Leads and won’t let you by', helmet: '#e0418c', skin: '#f7d2b4', catch: 'I’m the boss here!', st: [1, 0, 0, -1, 0], ai: { block: 0.8, hold: 1.3, short: 0.4, split: 0.3, wob: 0.5 } },
+  { id: 'naomi', voice: 'naomi', name: 'Naomi', trait: 'Witch. Finds every portal and shortcut', helmet: '#7a3fd0', skin: '#f3cdb0', catch: 'Fancy a little magic?', st: [-1, 1, 1, 0, -1], ai: { short: 0.9, split: 0.5, drift: 1.2, hold: 0.8 } },
+  { id: 'horse', voice: 'horse', name: 'Jet', trait: 'Black horse. Unbeatable flat out', helmet: '#23222b', skin: '#26232c', catch: 'Neigh! (Eat my dust)', st: [2, -2, -1, 0, 1], ai: { tail: 1, drift: 0.9, short: 0.25, split: 0.35, dodge: 1.3 } },
+  { id: 'grandpa', voice: 'grandpa', name: 'Grandpa', trait: 'Completely bonkers. Stand well back', helmet: '#22a7a0', skin: '#f2c3a0', catch: 'Hold my dentures!', st: [0, 1, 0, -1, 0], ai: { wild: 1, wob: 1.7, hold: 0.3, short: 0.6, split: 0.6, drift: 1.4 } },
+  { id: 'matt', voice: 'matt', name: 'Matt', trait: 'Chill thrill seeker. If it’s steep, he’s sending it', helmet: '#ff8a2a', skin: '#eebb90', catch: 'Hey. Let’s send it.', st: [-1, 0, 1, 1, -1], ai: { short: 0.8, split: 0.6, drift: 1.45, hold: 1.2, wob: 0.6 } },
 ];
-/** A kart's numbers once its driver has climbed in. */
-export const combine = (k, d) => Object.fromEntries(['speed', 'accel', 'turn', 'weight'].map((q) => [q, k[q] + (d.st?.[q] ?? 0)]));
+/** Points for a kart with its driver and parts aboard: always 60 in all. */
+export const points = (kart, driver, parts = {}) => kart.pts.map((p, i) => p + (driver.st?.[i] ?? 0) + SLOTS.reduce((a, q) => a + partOf(q, parts[q]).pts[i], 0));
+/** What one point is worth. Worked out with `node art/balance.mjs stats` so that a point is worth the same whichever stat it goes to. */
+export const WORTH = { speed: 0.0044, accel: 0.04, turn: 0.018, grip: 1, weight: 0.13 };
+/** Points into handling, 1 = average. Far from average each further point does a little less. */
+export function combine(kart, driver, parts) { const p = points(kart, driver, parts), o = {}; STATS.forEach(([id], i) => { const d = 9 * Math.tanh((p[i] - 12) / 9); o[id] = id === 'grip' ? d * WORTH.grip : 1 + d * WORTH[id]; }); o.weight = Math.max(0.3, o.weight); return o; }
+/** A computer driver's choice of parts. */
+export const randomParts = (rnd = Math.random) => Object.fromEntries(SLOTS.map((q) => [q, PARTS[q].list[Math.floor(rnd() * PARTS[q].list.length)].id]));
 export const CLASSES = [
   { id: 'chill', name: 'Chill', note: 'Gentle speed, easygoing rivals', speed: 24, ai: 0.885, band: [0.1, 0.02], ease: 700 },
   { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 30, ai: 0.94, band: [0.13, 0.03], ease: 480 },

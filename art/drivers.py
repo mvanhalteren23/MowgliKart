@@ -464,6 +464,48 @@ def wheelpart():
     for a in (0, 2.3, -2.3): p.add(tube([(0, 0, 0), (sin(a) * .1, -cos(a) * .1, -.01), (sin(a) * .19, -cos(a) * .19, 0)], [.03, .022, .026], 7, 5, .4), '#b9c0cc', 'chrome')
     for a in (.35, 1.2, 1.94, 2.79): p.add(torus(.195, .034, arc=.3, r=(0, 0, a), seg=60, m=8), '#e8432e', 'leather')
     return p
+# ---- standing versions for the character select: the seated legs come off, a hip and one leg + one foot (mirrored in the game) go on
+def shoe(col, sole, big=1):
+    p = Part(); p.add(fuse([ball((.078 * big, .07, .09), (0, .005, 0)), ball((.088 * big, .062 * big, .12 * big), (0, -.022, .1))], 300, .016, 3), col, 'leather').add(box(.175 * big, .032, .31 * big, (0, -.078, .06), b=.014), sole, 'rubber')
+    for q in range(2): p.add(tube([(-.045, .03 - q * .014, .05 + q * .04), (0, .05 - q * .014, .06 + q * .04), (.045, .03 - q * .014, .05 + q * .04)], .008, 5, 4), sole, 'cloth')
+    return p
+def trouser(col, r=.105, fin='cloth', cuff=None):  # unit length along +z, hip to ankle
+    p = Part().add(tube([(0, 0, -.06), (0, .012, .45), (0, 0, 1)], [r * 1.18, r * 1.02, r * 1.0], 12, 7), col, fin); p.add(torus(r * .97, .018, (0, 0, .95), seg=18, m=6), cuff or col, fin); return p
+def shorts(col, skin, sock='#ffffff', r=.12):
+    return Part().add(tube([(0, 0, -.06), (0, .01, .25), (0, 0, .52)], [r * 1.12, r * 1.12, r * 1.18], 12, 6), col, 'cloth').add(torus(r * 1.12, .014, (0, 0, .51), seg=18, m=5), col, 'cloth').add(tube([(0, 0, .4), (0, .02, .7), (0, 0, 1)], [.072, .078, .058], 11, 6), skin, 'skin').add(tube([(0, 0, .8), (0, 0, 1)], [.068, .068], 11, 3), sock, 'cloth').add(torus(.068, .012, (0, 0, .8), seg=16, m=5), sock, 'cloth')
+def beast(col, r, fin='fur', c2=None, r1=None): return Part().add(tube([(0, 0, -.08), (0, .01, .45), (0, 0, 1)], [r * 1.25, r, r1 or r * .82], 12, 7), col, fin, c2=c2)
+def pawfoot(col, pad, w=.1, fin='fur', nails=None):
+    p = Part().add(fuse([ball((w, .07, w * 1.3), (0, -.015, .04))] + [ball((w * .42, .045, w * .5), ((q - 1) * w * .62, -.035, .04 + w * 1.15)) for q in range(3)], 420, .016, 3), col, fin)
+    if nails: p.add([cyl(.002, .028, .07, ((q - 1) * w * .66, -.045, .05 + w * 1.75), (H, 0, 0), 7) for q in range(3)], nails, 'wet')
+    return p
+def under(n):
+    """(hip part or None, leg, foot, extra parts)"""
+    hip = lambda c, w=.235, fin='cloth': Part().add(ball((w, .15, .195), (0, -.03, 0), seg=20), c, fin); q = {}
+    if n == 'mowgli': r = hip('#b98d57'), trouser('#b98d57', cuff='#fff3d6'), shoe('#7a4b28', '#fff3d6')
+    elif n == 'mads': r = hip('#3d6fb0', .25), trouser('#3d6fb0', .112, cuff='#2f9e8f'), shoe('#e2561c', '#fff3d6')
+    elif n == 'nick': t = trouser('#b98f45', .125); t.add(torus(.124, .034, (0, 0, .62), seg=18, m=6, sc=(1, 1, 1.4)), '#e8ff5a', 'cloth').add(torus(.138, .013, (0, 0, .62), seg=18, m=5, sc=(1, 1, 1.4)), '#dfe5ea', 'steel'); r = hip('#b98f45', .27), t, shoe('#22252e', '#f5c81f', 1.2)
+    elif n == 'patrick': t = trouser('#8a6a3a', .11); t.add(lathe([(.1, .5), (.115, .7), (.165, 1.0), (.15, 1.0), (.1, .72)], (0, 0, 0), (H, 0, 0), 20), '#8a6a3a', 'cloth'); r = hip('#8a6a3a'), t, shoe('#5a3a20', '#d9b98a', 1.1)
+    elif n == 'adam': f = Part(); f.join(CAST['adam']()['feet'][0], (0, .02, .02), (H, 0, 0), sc=(.92, .92, .92)); r = hip('#2b3a55', .26), trouser('#2b3a55', .14, cuff='#fff3d6'), f
+    elif n == 'sarah': r = hip('#b82c6e', .225), trouser('#b82c6e', .098), shoe('#1d1f28', '#e0418c', .95)
+    elif n == 'naomi': t = trouser('#2a1a4e', .092); t.add([torus(.098, .014, (0, 0, .5 + k * .16), seg=16, m=5) for k in range(3)], '#8fe04a', 'cloth'); r = hip('#2a1a4e', .22), t, shoe('#1d1630', '#8fe04a')
+    elif n == 'grandpa': r = hip('#c9a26a', .275), shorts('#c9a26a', '#f2c3a0'), shoe('#8a4a3a', '#5a2a20', 1.15)
+    elif n == 'matt':
+        r = hip('#e8702a', .25), shorts('#e8702a', '#eebb90'), shoe('#f4f1ea', '#22303c', 1.18); r[1].add([ball((.02, .012, .02), (sin(a) * .125, cos(a) * .125, .3), seg=6) for a in (0, 1.2, 2.4, 3.6, 4.8)], '#fff3d6', 'cloth')
+        bd = Part(); m = 15; end = lambda t: [(cos(a) * .15, t * .62 + sin(a) * .15) for a in [pi * k / (m - 1) + (0 if t > 0 else pi) for k in range(m)]]; bd.add(plate(end(1) + end(-1), .04, b=.012), '#ff8a2a', 'paint').add(plate([(x * .8, y * .95) for x, y in end(1) + end(-1)], .012, (0, 0, -.02), b=.004), '#ffb347', 'paint').add([box(.22, .13, .03, (0, y, -.03), b=.012) for y in (-.27, .27)], '#22303c', 'plastic').add(star(.07, .016, (0, 0, -.03)), '#ffffff', 'paint'); b2 = Part(); b2.join(bd, (0, .03, 0), (H, 0, H)); q['board'] = b2
+    elif n == 'luna': r = None, beast('#39343a', .1, c2='#454043'), pawfoot('#5f585d', None, .088)
+    elif n == 'bear': r = None, beast('#b67c45', .135, c2='#c48a52'), pawfoot('#c48a52', None, .125)
+    elif n == 'trex': r = None, beast('#5fa83e', .15, 'skin', '#6cb848', .11), pawfoot('#5fa83e', None, .125, 'skin', '#fffaf0')
+    elif n == 'chicken':
+        t = Part().add(tube([(0, 0, -.1), (0, 0, .2), (0, 0, .42)], [.12, .11, .05], 10, 5), '#fffaf0', 'fur').add(tube([(0, 0, .3), (0, .01, .7), (0, 0, 1)], [.032, .028, .03], 8, 5), '#f0962a', 'skin'); f = Part().add([tube([(0, .0, 0), (sin(a) * .09, -.055, cos(a) * .09), (sin(a) * .19, -.08, cos(a) * .19)], [.034, .032, .01], 7, 5) for a in (-.6, 0, .6, pi)], '#f0962a', 'skin'); r = None, t, f
+    elif n == 'horse':
+        t = beast('#23202a', .115, 'paint', '#3d3846', .075); t.add(tube([(0, 0, .78), (0, 0, 1.0)], [.078, .105], 11, 3), '#f4f1ea', 'fur'); r = None, t, Part().add(cyl(.09, .125, .13, (0, -.03, .02), seg=18, b=.02), '#e8b93a', 'brass')
+    elif n == 'robot':
+        t = Part().add([torus(.075, .024, (0, 0, k / 8), seg=16, m=6) for k in range(9)], '#3a4452', 'rubber').add(cyl(.05, .05, 1, (0, 0, .5), (H, 0, 0), 10), '#22252e', 'rubber'); f = Part().add(box(.2, .11, .3, (0, -.01, .05), b=.035), '#e8432e', 'paint').add(box(.21, .035, .32, (0, -.075, .05), b=.01), '#22252e', 'rubber').add([ball((.018, .018, .012), (x, .0, .2), seg=7) for x in (-.06, .06)], '#7d8896', 'steel'); r = None, t, f
+    elif n == 'bluejay':
+        f = Part()
+        for k in range(5): a = (k - 2) * .34; f.add(tube([(0, .02, 0), (sin(a) * .1, -.05, .07), (sin(a) * .26, -.09, .1 + cos(a) * .16)], [.03, .055, .014], 7, 7, .16), ['#2f6df0', '#7a4ff0', '#6fc4ff'][k % 3], 'wet')
+        r = None, beast('#1f49c0', .1, 'wet', '#2f6df0', .035), f
+    return (*r, q)
 CAST = dict(mowgli=mowgli, mads=mads, luna=luna, robot=robot, trex=trex, chicken=chicken, nick=nick, patrick=patrick, adam=adam, bluejay=bluejay, bear=bear, sarah=sarah, naomi=naomi, horse=horse, grandpa=grandpa, matt=matt)
 # proportions, shared with the game's rig
 SIZE = dict(mowgli=(1, 1), mads=(.9, .84), luna=(.88, .86), robot=(1.02, .98), trex=(1.12, 1.08), chicken=(1.12, .86), nick=(1.12, 1.1), patrick=(1, 1.14), adam=(1.28, 1.06), bluejay=(.92, .94), bear=(1.12, .92), sarah=(.95, 1.02), naomi=(.94, 1), horse=(1.08, 1.02), grandpa=(1.06, .96), matt=(1.0, 1.09))

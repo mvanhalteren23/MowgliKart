@@ -76,7 +76,7 @@ export function stepGadgets(race, dt) {
   for (const o of race.slicks) { o.life -= dt; o.arm -= dt; for (const k of race.karts) {
     if ((k === o.by && o.arm > 0) || k.air || k.done || k.safe > 0 || k.comet > 0 || k.slick > 0 || (k.hop > 0 && k.human >= 0) || Math.abs(k.y - o.y) > 2 || Math.hypot(k.x - o.x, k.z - o.z) > o.r + 0.3) continue;
     if (k.bubble > 0) { k.bubble = 0; k.safe = 1; race.emit('pop', k); continue; }
-    k.slick = k.assist === 'little' ? 0.7 : o.slide; k.safe = k.slick + 0.5; k.swing = race.rnd() < 0.5 ? -1 : 1; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.trail = false; o.life = Math.min(o.life, 9); race.emit('oiled', k, { by: o.by }); if (o.by !== k && !o.by.done) { o.by.coins = Math.min(10, o.by.coins + 1); if (!o.by.spin && !o.by.slick) race.boost(o.by, 0.4, 1.25); } // a catch pays, like any other hit
+    k.slick = (k.assist === 'little' ? 0.7 : o.slide) * clamp(1 - 0.06 * k.stat.grip, 0.6, 1.4); k.safe = k.slick + 0.5; k.swing = race.rnd() < 0.5 ? -1 : 1; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.trail = false; o.life = Math.min(o.life, 9); race.emit('oiled', k, { by: o.by }); if (o.by !== k && !o.by.done) { o.by.coins = Math.min(10, o.by.coins + 1); if (!o.by.spin && !o.by.slick) race.boost(o.by, 0.4, 1.25); } // a catch pays, like any other hit
       } }
   race.slicks = race.slicks.filter((o) => o.life > 0);
 }

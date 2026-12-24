@@ -53,6 +53,13 @@ After every Grand Prix race each player, and each computer driver, picks a gadge
 
 Keyboard: W A S D + Space + E, gadgets R and F; or arrows + right Shift + Enter, gadgets `.` and `,`.
 
+## Racers and karts
+Choosing a racer shows them on their feet with their own move and catchphrase (`src/view/moves.js`; bodies in `src/assets/stand.bin`, built with `python3 art/build.py stand [names]`). Then you build the kart: ten bodies, six sets of wheels, six engines, six extras (`PARTS` in `src/sim/roster.js`, models in `art/parts.py`, rebuilt with `python3 art/build.py parts`).
+
+Speed, Pickup, Corners, Grip and Weight always add up to 60. Karts start at 60; every driver and part only moves points about, and a test checks all 34,560 combinations. `node art/balance.mjs 600 stats` checks that a point is worth about the same in each stat, `parts` and `builds` check parts and the most lopsided karts.
+
+**Phone drifting** is gentler: the slide waits for the thumb to settle on a side, builds up over half a second, and early on can be steered the other way (`soft` in `src/sim/race.js`).
+
 **Driving help** is set per player in the garage: *Off*, *Helper* (nudges you away from edges) or *Little Driver*
 (the kart goes by itself, steering is optional, any button uses items).
 
@@ -71,4 +78,4 @@ npm run check    # tests + production build into dist/
 - `art/` holds the drivers and karts as Blender scripts (`kit.py` tools, `drivers.py`, `karts.py`). `pip install bpy`, then `python3 art/build.py` (or `python3 art/build.py mowgli truck` for some of them, keeping the rest) rebuilds `src/assets/models.bin`. Each model has named parts with colour, finish and contact shade baked in, and a light far-away version.
 - `src/view/models3d.js` loads those parts; `src/view/characters.js` rigs and animates the sixteen drivers.
 - `tests/` runs full ten-kart races on every course and speed, plus the assists, items, start timing and lap counting.
-- Test links: `?track=surf&players=2`, `&mode=trial`, `&mode=watch`, `&cls=0..2`, `&laps=1`.
+- Test links: `?track=surf&players=2`, `&mode=trial`, `&mode=watch`, `&cls=0..2`, `&laps=1`, `&parts=donut,kettle,duck`.

@@ -4,11 +4,12 @@ import { think } from './ai.js';
 import { gear, stepGadgets, reflect, rebound, START } from './gadgets.js';
 
 export const STEP = 1 / 60;
+const GRIP = 0.0085; // how much of a bend's speed one point of grip is worth
 const GRAV = 28, R = 1.25; // kart radius for bumps
 export const TIERS = [{ t: 0.7, boost: 0.75 }, { t: 1.5, boost: 1.3 }, { t: 2.6, boost: 2.1 }];
 /** Drift turning: `hold` with the stick centred, plus or minus `play`. Close it right up or run wide with the stick. */
 export const SLIDE = { hold: 1.0, play: 0.86 };
-export const blank = () => ({ steer: 0, gas: 0, brake: 0, drift: false, driftP: false, item: false, itemP: false, back: false, fwd: false, g1P: false, g2P: false, one: false });
+export const blank = () => ({ steer: 0, gas: 0, brake: 0, drift: false, driftP: false, item: false, itemP: false, back: false, fwd: false, g1P: false, g2P: false, one: false, soft: false });
 
 const b_mouth = (P) => P.z0 * 0.8;
 /** Small seeded generator so races can be replayed exactly in tests. */
@@ -26,11 +27,11 @@ export class Race {
     this.karts = entries.map((e, i) => {
       const s = -7 - i * 3.3, lat = (i % 2 ? 1 : -1) * 3.6, p = this.track.point(s, lat);
       const k = {
-        id: i, ...e, stat: combine(e.kart, e.driver), human: e.human ?? -1, assist: e.assist ?? 'off', in: blank(),
+        id: i, ...e, stat: combine(e.kart, e.driver, e.parts), human: e.human ?? -1, assist: e.assist ?? 'off', in: blank(),
         x: p.x, y: p.y, z: p.z, a: p.a, v: 0, vy: 0, kx: 0, kz: 0, loc: { i: this.track.I(Math.round(s / this.track.ds)), s: this.track.wrap(s), lat, a: p.a }, path: this.track, ms: this.track.wrap(s), prog: s, st: 0,
         air: false, airT: 0, trick: 0, hop: 0, drift: 0, driftT: 0, tier: 0, lean: 0,
         boost: 0, boostMul: 1, trail: false, help: 1, spin: 0, safe: 0, crest: 0, bubble: 0, slow: 0, comet: 0, draft: 0, pad: 0,
-        lid: 0, slick: 0, tug: 0, vacT: 0, ga: p.a, gear: (e.gear ?? []).map((g) => ({ id: g.id, lv: g.lv, c: START })),
+        sure: 0, slideT: 9, deep: 1, lid: 0, slick: 0, tug: 0, vacT: 0, ga: p.a, gear: (e.gear ?? []).map((g) => ({ id: g.id, lv: g.lv, c: START })),
         coins: 0, item: null, uses: 0, roll: 0, rank: i + 1, lap: 0, lapStart: 0, lapTimes: [], done: false, finish: 0, revT: 0, wrong: 0, off: false, wall: 0, stuck: 0,
         ai: { off: (this.rnd() - 0.5) * 5, wob: this.rnd() * 9, skill: cls.ai * (1.012 - 0.0065 * this.rnd() * i), use: 0, take: null, ask: {}, ...{ per: e.driver.ai ?? {} } },
       };
@@ -82,12 +83,12 @@ export class Race {
     this.finishers.forEach((k, i) => (k.rank = i + 1));
   }
 
-  boost(k, dur, mul = 1.35) { k.boost = Math.max(k.boost, dur); k.boostMul = k.boost > dur ? Math.max(k.boostMul, mul) : mul; if (k.spin <= 0) k.v = Math.max(k.v, Math.min(k.v + 5, this.cls.speed * k.stat.speed * 1.12)); }
+  boost(k, dur, mul = 1.35) { dur *= 1 + 1.1 * (k.stat.accel - 1); /* good pickup makes the most of every boost */ k.boost = Math.max(k.boost, dur); k.boostMul = k.boost > dur ? Math.max(k.boostMul, mul) : mul; if (k.spin <= 0) k.v = Math.max(k.v, Math.min(k.v + 5, this.cls.speed * k.stat.speed * 1.12)); }
   hit(k, by, why = 'hit') {
     if (k.safe > 0 || k.comet > 0 || k.done) return false;
     if (k.lid > 0 && by && by !== k && why !== 'comet') { rebound(this, k, by, why); return false; }
     if (k.bubble > 0) { k.bubble = 0; k.safe = 0.6; this.emit('pop', k); return false; }
-    k.spin = k.assist === 'little' ? 0.7 : why === 'stone' ? 0.75 : 1.0; k.trail = false; k.safe = 2.6; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.v *= 0.3; k.coins = Math.max(0, k.coins - 2);
+    k.spin = k.assist === 'little' ? 0.7 : why === 'stone' ? 0.75 : 1.0; k.trail = false; k.spin *= clamp(1 - 0.6 * (k.stat.weight - 1), 0.55, 1.5); k.safe = 2.6; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.v *= 0.3; k.coins = Math.max(0, k.coins - 2);
     if (by && by !== k && !by.done) { by.coins = Math.min(10, by.coins + 2); if (why !== 'banana' && !by.spin) this.boost(by, 0.7, 1.27); } // landing a hit pays: two coins and a nudge forward
     this.emit('spin', k, { by, why }); return true;
   }
@@ -106,8 +107,9 @@ export class Race {
     let max = base * (1 + 0.006 * k.coins);
     if (k.human < 0 || k.done) max *= k.ai.skill * k.ai.band; else if (k.assist === 'little') max *= k.help;
     if (k.slow > 0) max *= this.time < 1.5 ? 0.15 : 0.6;
-    if (k.comet > 0) max *= 1.38; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= 0.58; else if (k.path.belt && !k.alsoOn && !k.air) max *= k.assist === 'little' ? 0.85 : k.path.belt; else if (k.rough) max *= 0.96;
-    k.goo = !k.air && k.path === T && T.goo.some((g) => { const d = T.delta(g.s, k.loc.s); return d > 0 && d < g.len; }); if (k.goo) max *= 0.5; // syrup
+    if (k.comet > 0) max *= 1.38; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= 0.58 + 0.022 * k.stat.grip; else if (k.path.belt && !k.alsoOn && !k.air) max *= k.assist === 'little' ? 0.85 : k.path.belt; else if (k.rough) max *= 0.96 + 0.004 * k.stat.grip;
+    k.goo = !k.air && k.path === T && T.goo.some((g) => { const d = T.delta(g.s, k.loc.s); return d > 0 && d < g.len; }); if (k.goo) max *= 0.5 + 0.022 * k.stat.grip; // syrup
+    if (!k.air) max *= 1 + (k.drift ? 0.46 * (k.stat.turn - 1) : GRIP * k.stat.grip * Math.min(1, Math.abs(k.st) * 1.4)); // good tyres hold speed while steering, a nimble kart holds it while sliding
     if (k.done) max *= 0.7; if (k.tug > 0) max *= 0.62; if (k.slick > 0) max *= 0.8;
     const acc = 21 * k.stat.accel * (boosting ? 3.4 : 1);
     if (k.spin > 0) k.v *= Math.exp(-1.2 * dt);
@@ -126,23 +128,27 @@ export class Race {
       if (k.air) { if (!k.trick && k.airT > 0.02) { k.trick = 1; this.emit('trick', k); } }
       else if (!k.drift && k.hop <= 0) { k.hop = 0.24; this.emit('hop', k); }
     }
-    if (inp.drift && !k.drift && !k.air && !k.slick && k.hop <= 0.06 && Math.abs(st) > 0.25 && k.v > this.cls.speed * 0.42 && !k.spin && !k.off) { k.drift = Math.sign(st); k.driftT = 0; k.slide = 1; k.tier = 0; this.emit('drift', k); }
+    // Phones and tilting (`soft`): a thumb wanders as DRIFT is pressed, so the slide waits until the steering has clearly settled on a side, builds up gently,
+    // and early on can still be steered out of and into the other direction. Pads and keys commit at once, as before.
+    if (!inp.soft || !inp.drift || k.drift) k.sure = 0; else k.sure = k.sure * st < 0 ? 0 : k.sure + st * dt;
+    if (k.drift && inp.soft && k.slideT < 0.6 && st * k.drift < -0.35) { k.drift = 0; k.driftT = 0; k.tier = 0; k.sure = 0; }
+    if (inp.drift && !k.drift && !k.air && !k.slick && k.hop <= 0.06 && Math.abs(st) > (inp.soft ? 0.35 : 0.25) && (!inp.soft || Math.abs(k.sure) > 0.11) && k.v > this.cls.speed * 0.42 && !k.spin && !k.off) { k.drift = Math.sign(st); k.driftT = 0; k.slideT = 0; k.slide = inp.soft ? 0.3 : 1; k.tier = 0; this.emit('drift', k); }
     if (k.drift) {
-      if (!k.air) k.driftT += dt * (0.7 + 0.6 * Math.max(0, st * k.drift));
+      if (!k.air) k.driftT += dt * (1 + 2 * (k.stat.turn - 1)) * (0.7 + 0.6 * Math.max(0, st * k.drift));
       const t = TIERS.filter((q) => k.driftT >= q.t).length; if (t > k.tier) { k.tier = t; this.emit('tier', k, { tier: t }); }
       if (!inp.drift || k.v < this.cls.speed * 0.3 || k.off && k.boost <= 0) {
         if (k.tier && !k.off) { const perfect = k.driftT - TIERS[k.tier - 1].t < 0.24; this.boost(k, TIERS[k.tier - 1].boost * (perfect ? 1.35 : 1), perfect ? 1.36 : 1.3); this.emit('mini', k, { tier: k.tier, perfect }); /* let go just as the sparks change colour for a bigger kick */ }
         k.drift = 0; k.tier = 0; k.driftT = 0;
       }
     }
-    let turn;
-    if (k.drift) turn = k.drift * SLIDE.hold + st * SLIDE.play;
-    else { turn = st * lerp(2.3, 1.3, clamp(sp, 0, 1)) * clamp(sp * 5, 0, 1); if (!k.air && !boosting && sp > 0.8 && Math.abs(st) > 0.75) k.v -= 2.4 * dt; } // full lock scrubs a little speed: long bends are for drifting
+    let turn = 0; k.slideT += dt; const deep = k.drift && inp.soft ? clamp(0.15 + k.slideT / 0.6, 0, 1) : 1; k.deep = deep;
+    if (k.drift) turn = inp.soft ? k.drift * 0.86 + st * 0.94 : k.drift * SLIDE.hold + st * SLIDE.play;
+    if (!k.drift) { turn = st * lerp(2.3, 1.3, clamp(sp, 0, 1)) * clamp(sp * 5, 0, 1); if (!k.air && !boosting && sp > 0.8 && Math.abs(st) > 0.75) k.v -= 2.4 * dt; } else if (deep < 1) turn = lerp(st * lerp(2.3, 1.3, clamp(sp, 0, 1)), turn, deep); // full lock scrubs a little speed: long bends are for drifting
     turn *= k.stat.turn * Math.sqrt(this.cls.speed / 30) * (k.air ? (this.grav < 20 ? 0.8 : 0.5) : 1);
     if (k.slick > 0) turn = turn * 0.55 + k.swing * Math.sin((k.slick + 0.4) * 5.2) * 0.9; // on oil the wheel does little and the back end swings about
     k.a = wrapAngle(k.a - turn * dt * (k.v < 0 ? -1 : 1));
     if (k.slick > 0) k.slid = 0.5; if (k.slid > 0) { k.slid -= dt; k.ga += wrapAngle(k.a - k.ga) * Math.min(1, (k.slick > 0 ? 1.5 : 7) * dt); } else k.ga = k.a; // no grip: the kart keeps going the way it was, whatever way it points
-    k.lean += ((k.drift ? k.drift * 0.5 + st * 0.16 : st * 0.10 * Math.min(1, sp)) - k.lean) * Math.min(1, 9 * dt);
+    k.lean += ((k.drift ? k.drift * 0.5 * deep + st * 0.16 : st * 0.10 * Math.min(1, sp)) - k.lean) * Math.min(1, 9 * dt);
 
     /* move, then snap to the course */
     const px = k.x, pz = k.z;
