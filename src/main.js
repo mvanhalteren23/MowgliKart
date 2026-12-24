@@ -93,7 +93,7 @@ function courses() {
 function aiGrid(humans) { const usedD = new Set(humans.map((h) => h.driver.id)), usedK = new Set(humans.map((h) => h.kart.id)), sh = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((v) => v[1]), ds = sh(DRIVERS.filter((d) => !usedD.has(d.id))), ks = [...sh(KARTS.filter((k) => !usedK.has(k.id))), ...sh(KARTS)]; return [...ds.slice(0, 8 - humans.length).map((driver, i) => ({ kart: ks[i], driver, human: -1 })), ...humans]; }
 function startSim(race, follow) { G.race = race; G.acc = 0; G.paused = false; G.attract = view.attract = view.paused = false; view.load(race, follow); G.ghost = null; }
 function loadRace() {
-  const def = G.mode === 'cup' ? TRACKS[G.cup.i] : TRACKS[G.track]; page('loading', `<div class="ld ${def.theme}">${thumb(def)}<h2>${def.name}</h2><p>${def.place} · ${CLASSES[G.cls].name}</p></div>`); hud.clear(); audio.song(-1); audio.engines([]);
+  const def = G.mode === 'cup' ? TRACKS[G.cup.i] : TRACKS[G.track]; page('loading', `<div class="ld ${def.theme}">${thumb(def)}<h2>${def.name}</h2><p>${def.place} · ${CLASSES[G.cls].name}</p></div>`); hud.clear(); audio.song(-1); if (audio.c) audio.load(def.id); audio.engines([]);
   setTimeout(() => {
     const humans = G.players.map((p, i) => ({ kart: KARTS[p.kart], driver: DRIVERS[p.driver], human: i, assist: ASSISTS[p.assist].id })); let entries = G.mode === 'trial' ? humans : G.cup?.grid && G.mode === 'cup' ? G.cup.grid : aiGrid(humans); if (G.mode === 'cup') G.cup.grid = entries;
     const race = new Race({ def, cls: CLASSES[G.cls], entries, mode: G.mode === 'trial' ? 'trial' : 'race', mirror: G.mirror, seed: (Math.random() * 1e9) | 0, laps: +Q.get('laps') || undefined }), follow = G.players.map((_, i) => race.karts.find((k) => k.human === i).id); startSim(race, follow);
@@ -111,11 +111,13 @@ function pause(why) {
 function events(race) {
   for (const e of race.events) {
     view.onEvent(e); const k = e.k, me = k && k.human >= 0 && !G.attract, dev = me && G.players[k.human]?.dev; if (G.attract) continue;
-    if (e.type === 'count') { hud.count(e.n); audio.play('count'); } else if (e.type === 'go') { hud.count('GO!'); audio.play('go'); audio.song(race.track.def.music); }
+    if (e.type === 'count') { hud.count(e.n); if (!audio.announce(e.n)) audio.play('count'); } else if (e.type === 'go') { hud.count('GO!'); audio.announce('go'); audio.play('go'); audio.song(race.track.def.music); }
     if (e.type === 'use' && (me || e.item === 'roar')) audio.play(e.item === 'juice3' ? 'juice' : e.item, e); else if (me && !['use', 'jump', 'drift', 'finish', 'lap', 'roared'].includes(e.type)) audio.play(e.type, e);
+    if (e.type === 'spin' && e.by?.human >= 0 && e.by !== k) audio.shout(e.by.driver, 'gotcha');
     if (!me) continue; const R = { spin: [1, 0.8, 380], wall: [0.6, 0.3, 140], bump: [0.4, 0.3, 90], land: [0.35, 0.2, 90], mini: [0.2, 0.7, 220], pad: [0.2, 0.7, 260], tier: [0, 0.35, 70], roared: [0.8, 0.8, 500], launch: [0.3, 0.8, 350] }[e.type]; if (R) input.rumble(dev, ...R);
-    if (e.type === 'lap') { const fin = e.lap === race.laps; hud.say(k.id, fin ? 'Final lap!' : `Lap ${e.lap}`); audio.play(fin ? 'final' : 'lap'); if (fin) { audio.cur = null; audio.song(race.track.def.music, 1.14); } }
-    if (e.type === 'launch') hud.say(k.id, 'Rocket start!'); if (e.type === 'stall') hud.say(k.id, 'Too early!'); if (e.type === 'roared') hud.say(k.id, 'ROAR!'); if (e.type === 'finish') { hud.say(k.id, race.mode === 'trial' ? 'Finish!' : `${e.rank}${ord(e.rank)} place!`, 6000); audio.play(e.rank <= 3 ? 'win' : 'lose'); }
+    if (e.type === 'lap') { const fin = e.lap === race.laps; hud.say(k.id, fin ? 'Final lap!' : `Lap ${e.lap}`); if (!fin || !audio.announce('final')) audio.play(fin ? 'final' : 'lap'); if (fin) audio.song(race.track.def.music, 1.1); }
+    if (e.type === 'launch') hud.say(k.id, 'Rocket start!'); if (e.type === 'stall') hud.say(k.id, 'Too early!'); if (e.type === 'roared') hud.say(k.id, 'ROAR!'); if (e.type === 'finish') { hud.say(k.id, race.mode === 'trial' ? 'Finish!' : `${e.rank}${ord(e.rank)} place!`, 6000); audio.play(e.rank <= 3 ? 'win' : 'lose'); audio.play('cheer'); audio.announce(e.rank === 1 ? 'win' : 'great'); if (e.rank <= 3) setTimeout(() => audio.shout(k.driver, 'didit'), 1300); }
+    const line = { launch: ['woohoo', 1], mini: ['woohoo', e.tier === 3 ? 0.8 : 0.15], trick: ['yeah', 0.6], spin: ['ohno', 0.9], jump: ['whoa', 0.35], roared: ['whoa', 0.8] }[e.type]; if (line) audio.shout(k.driver, ...line);
     if (e.type === 'item' && e.item) hud.say(k.id, ITEMS[e.item].name, 900);
   }
   race.events.length = 0;
@@ -138,7 +140,7 @@ function standings(tbl, order) {
 let last = performance.now();
 function handle(e) {
   if (e.name === 'gone') { if (G.screen === 'race' && G.players.some((p) => p.dev === e.dev)) pause('Controller disconnected'); return; }
-  if (G.screen === 'title') { if (['ok', 'menu', 'x'].includes(e.name)) { audio.wake(); audio.play('ok'); home(e.dev === 'kb' ? 'kb1' : e.dev); } }
+  if (G.screen === 'title') { if (['ok', 'menu', 'x'].includes(e.name)) { audio.wake(); audio.play('ok'); setTimeout(() => audio.announce('title'), 350); home(e.dev === 'kb' ? 'kb1' : e.dev); } }
   else if (G.screen === 'garage') garageKey(e); else if (G.screen === 'race') { if (e.name === 'menu' || (e.dev === 'kb' && e.name === 'back')) pause(); }
   else { if (menu?.across) e = { ...e, name: { left: 'up', right: 'down' }[e.name] ?? e.name }; if (e.name === 'menu') e = { ...e, name: G.screen === 'pause' ? 'back' : 'ok' }; navigate(e); }
 }

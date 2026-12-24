@@ -10,14 +10,14 @@ export const KARTS = [
   { id: 'taco', name: 'Taco Truck', speed: 1.00, accel: 0.98, turn: 1.02, weight: 1.15, color: '#f2bf3a' },
 ];
 export const DRIVERS = [
-  { id: 'mowgli', name: 'Mowgli', helmet: '#f5b81f', suit: '#138a7d', hair: '#f0d28a', skin: '#f6cfa8' },
-  { id: 'zoe', name: 'Zoe', helmet: '#e8432e', suit: '#7b3fb5', hair: '#2b1a12', skin: '#8d5a3a' },
-  { id: 'finn', name: 'Finn', helmet: '#2f7de0', suit: '#e8662e', hair: '#c4521e', skin: '#f6cfa8' },
-  { id: 'rosa', name: 'Rosa', helmet: '#f06ba8', suit: '#2f4fc0', hair: '#3a2014', skin: '#d49a6a' },
-  { id: 'gus', name: 'Gus', helmet: '#59b33c', suit: '#d8a22a', hair: '#8a5a2b', skin: '#f2c49a' },
-  { id: 'luna', name: 'Luna', helmet: '#8a5cf0', suit: '#1f9fb8', hair: '#14141c', skin: '#e8b98a' },
-  { id: 'dex', name: 'Dex', helmet: '#24313f', suit: '#c73535', hair: '#1a120c', skin: '#6b4128' },
-  { id: 'pip', name: 'Pip', helmet: '#fff3d6', suit: '#e0568a', hair: '#e07a2a', skin: '#fad7b8' },
+  { id: 'mowgli', voice: 'kidA', pitch: 1.06, name: 'Mowgli', helmet: '#f5b81f', suit: '#138a7d', hair: '#f0d28a', skin: '#f6cfa8' },
+  { id: 'zoe', voice: 'kidB', pitch: 1, name: 'Zoe', helmet: '#e8432e', suit: '#7b3fb5', hair: '#2b1a12', skin: '#8d5a3a' },
+  { id: 'finn', voice: 'kidC', pitch: 1, name: 'Finn', helmet: '#2f7de0', suit: '#e8662e', hair: '#c4521e', skin: '#f6cfa8' },
+  { id: 'rosa', voice: 'kidB', pitch: 0.93, name: 'Rosa', helmet: '#f06ba8', suit: '#2f4fc0', hair: '#3a2014', skin: '#d49a6a' },
+  { id: 'gus', voice: 'kidA', pitch: 0.92, name: 'Gus', helmet: '#59b33c', suit: '#d8a22a', hair: '#8a5a2b', skin: '#f2c49a' },
+  { id: 'luna', voice: 'kidB', pitch: 1.09, name: 'Luna', helmet: '#8a5cf0', suit: '#1f9fb8', hair: '#14141c', skin: '#e8b98a' },
+  { id: 'dex', voice: 'kidC', pitch: 0.92, name: 'Dex', helmet: '#24313f', suit: '#c73535', hair: '#1a120c', skin: '#6b4128' },
+  { id: 'pip', voice: 'kidC', pitch: 1.12, name: 'Pip', helmet: '#fff3d6', suit: '#e0568a', hair: '#e07a2a', skin: '#fad7b8' },
 ];
 export const CLASSES = [
   { id: 'chill', name: 'Chill', note: 'Gentle speed, easygoing rivals', speed: 24, ai: 0.90 },

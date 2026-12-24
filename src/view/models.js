@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Kit } from './kit.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Kit, MAT } from './kit.js';
 const H = Math.PI / 2;
 
 function wheel(r, w, hub = '#f4ead2') { const k = new Kit(); k.cyl('#1d1f26', r, r, w, [0, 0, 0], [0, 0, H], undefined, 18).cyl(hub, r * 0.58, r * 0.58, w + 0.04, [0, 0, 0], [0, 0, H], undefined, 12); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; k.box('#c9b98e', w + 0.06, 0.07, r * 0.8, [0, Math.sin(a) * r * 0.25, Math.cos(a) * r * 0.25], [-a, 0, 0]); } return k; }
@@ -57,8 +58,8 @@ const BODIES = {
 };
 const SEAT = { cart: 0.72, coop: 0.72, tub: 0.62, dog: 1.0, barrel: 1.12, jet: 0.82, skate: 0.78, taco: 0.85 };
 
-export function driver(d) {
-  const g = new THREE.Group(), b = new Kit(), h = new Kit();
+export function driver(d, lo = false) {
+  const g = new THREE.Group(), b = new Kit('toy', lo), h = new Kit('toy', lo);
   b.ball(d.suit, 0.3, [0, 0.3, 0], [1, 1.15, 0.8]).ball('#fff3d6', 0.12, [0, 0.36, 0.17], [1, 1, 0.5]); for (const s of [-1, 1]) b.cyl(d.suit, 0.085, 0.095, 0.5, [s * 0.27, 0.34, 0.24], [1.15, 0, -s * 0.25]).ball('#fff3d6', 0.105, [s * 0.2, 0.26, 0.48]);
   b.torus('#22252e', 0.21, 0.035, [0, 0.27, 0.56], [-0.5, 0, 0]);
   h.ball(d.skin, 0.31, [0, 0.02, 0.02], [1, 1, 1], undefined, 20).ball(d.helmet, 0.375, [0, 0.09, -0.05], [1, 1, 1.02], undefined, 22); h.ball(d.skin, 0.27, [0, -0.01, 0.16], [1, 0.95, 0.8], undefined, 18);
@@ -76,7 +77,11 @@ export function kartModel(def, drv) {
   const fl = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.3, 10, 1, true).rotateX(-H).translate(0, 0, -0.65), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })), flames = new THREE.Group();
   for (const s of [-1, 1]) { const f = fl.clone(); f.position.set(s * 0.35, 0.62, -1.15); flames.add(f); } flames.visible = false; flames.userData.mat = fl.material; root.add(flames);
   const bub = new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 16), new THREE.MeshStandardMaterial({ color: '#9fe8ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false })); bub.position.y = 0.95; bub.visible = false; root.add(bub);
-  return { root, body, driver: d, head: d.userData.head, front, rear, flames, bub, r };
+  // far version: everything baked into one mesh, a single draw call
+  const lk = new Kit('toy', true); BODIES[def.id](lk, def.color); for (const l of Object.values(lk.parts)) for (const g of l) if (g.attributes.uv) g.deleteAttribute('uv'); const parts = Object.values(lk.parts).flat(), ld = driver(drv, true); ld.position.copy(d.position); ld.scale.copy(d.scale); ld.updateMatrixWorld(true); ld.traverse((o) => { if (o.isMesh) parts.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
+  for (const s of [-1, 1]) for (const z of [-0.86, 0.86]) { const t = new Kit('toy', true); t.cyl('#1d1f26', r, r, 0.32, [s * x, r, z], [0, 0, H]); parts.push(t.geometry()); }
+  const far = new THREE.Mesh(mergeGeometries(parts), MAT.toy); far.castShadow = true; far.visible = false; root.add(far); const near = [body, rear, ...front];
+  return { root, far, near, body, driver: d, head: d.userData.head, front, rear, flames, bub, r };
 }
 
 export const hen = () => { const k = new Kit(); k.ball('#fffaf0', 0.5, [0, 0.6, 0], [0.85, 0.9, 1.15]).ball('#fffaf0', 0.27, [0, 1.15, 0.42]).ball('#fffaf0', 0.3, [0, 0.85, -0.55], [0.6, 1, 0.7]); for (let i = -1; i <= 1; i++) k.ball('#e8432e', 0.09, [0, 1.42 - Math.abs(i) * 0.05, 0.42 + i * 0.11]); k.cyl('#f5b81f', 0.001, 0.1, 0.26, [0, 1.12, 0.76], [H, 0, 0]).torus('#22252e', 0.2, 0.05, [0, 1.2, 0.5], [0, 0, 0]); for (const s of [-1, 1]) k.ball('#7ce0ff', 0.09, [s * 0.1, 1.2, 0.62]).ball('#f0e6d0', 0.35, [s * 0.42, 0.65, -0.02], [0.3, 0.7, 1.1]).cyl('#f07a1f', 0.04, 0.04, 0.35, [s * 0.16, 0.14, 0]); k.cyl('#c93b2c', 0.13, 0.16, 0.6, [0, 0.95, -0.5], [H, 0, 0]); return k.build(); };
