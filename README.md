@@ -24,6 +24,19 @@ Keyboard: W A S D + Space + E, or arrows + right Shift + Enter.
 **Driving help** is set per player in the garage: *Off*, *Helper* (nudges you away from edges) or *Little Driver*
 (the kart goes by itself, steering is optional, any button uses items).
 
+## The native Xbox app (`native/`)
+The same game as a real Xbox app: C++ on Diligent Engine (DirectX 12) in place of the browser. The rules in `src/sim/` are shared, so both versions race the same way.
+
+**Install it** (needs the console in Developer Mode, see Microsoft's "Xbox Developer Mode activation" page)
+1. In Dev Home on the console, turn on *Treat UWP apps as games by default* before installing. Without it the game gets less memory and graphics power.
+2. In Dev Home turn on Remote Access and open the address it shows in a browser on the same Wi-Fi.
+3. Choose **Add**, give it `MowgliKart_….msix`, and `Microsoft.VCLibs.x64.14.00.appx` as the dependency. Start it from Dev Home.
+4. If it does not start, fetch `boot.log` from the app's LocalState folder in the same browser page.
+
+**Build it**: every push to `xbox-native` runs `.github/workflows/xbox.yml`, which makes the package (`MowgliKart-Xbox`), installs and starts it on Windows, and plays the script in `native/tools/ci.txt` on DirectX 12 (`shots`). The package is signed with a throwaway certificate made for each build.
+
+**Work on it**: `node native/tools/bundle.mjs` bundles `native/js` into `native/assets/game.js`; `native/tools/bake.py` exports the courses from the web version; the `karttest` target runs scripts without a window on Linux or Windows.
+
 ## Modes
 Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (five races, trophies per speed), Quick Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
 
