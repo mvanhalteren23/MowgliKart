@@ -23,7 +23,7 @@ export class Race {
     this.time = 0; this.clock = -3.6; this.state = 'count'; this.events = []; this.shots = []; this.drops = []; this.finishers = []; this.uid = 1; this.countN = 4;
     if (mode === 'trial') { this.track.boxes = []; this.track.rows = []; }
     this.karts = entries.map((e, i) => {
-      const s = -7 - i * 4.2, lat = (i % 2 ? 1 : -1) * 3.6, p = this.track.point(s, lat);
+      const s = -7 - i * 3.3, lat = (i % 2 ? 1 : -1) * 3.6, p = this.track.point(s, lat);
       const k = {
         id: i, ...e, stat: combine(e.kart, e.driver), human: e.human ?? -1, assist: e.assist ?? 'off', in: blank(),
         x: p.x, y: p.y, z: p.z, a: p.a, v: 0, vy: 0, kx: 0, kz: 0, loc: { i: this.track.I(Math.round(s / this.track.ds)), s: this.track.wrap(s), lat, a: p.a }, path: this.track, ms: this.track.wrap(s), prog: s, st: 0,
@@ -66,7 +66,7 @@ export class Race {
     const hum = this.karts.filter((k) => k.human >= 0), all = this.karts.every((k) => k.done);
     if (all) return true;
     if (hum.length && hum.every((k) => k.done)) return this.time > Math.max(...hum.map((k) => k.finish)) + 3;
-    return this.finishers.length >= 1 && this.time > this.finishers[0].finish + 75; // nobody waits forever
+    return this.finishers.length >= 1 && this.time > this.finishers[0].finish + (this.patience ?? 75); // nobody waits forever
   }
   /** Give everyone still driving a believable time in their current order. */
   closeOut() {

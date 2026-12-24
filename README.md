@@ -1,6 +1,6 @@
 # Mowgli Kart (Xbox edition)
 
-Lap-based kart racing for 1-4 players on one TV, built from scratch for the Xbox Series X. It runs in the console's
+Lap-based kart racing for 1-4 players on one TV, always with ten karts on the track, built from scratch for the Xbox Series X. It runs in the console's
 Microsoft Edge browser, so there is nothing to install. It also runs on any computer or phone browser.
 (The earlier VR / downhill version lives on its own branch and is not used here.)
 
@@ -25,7 +25,7 @@ Keyboard: W A S D + Space + E, or arrows + right Shift + Enter.
 (the kart goes by itself, steering is optional, any button uses items).
 
 ## Modes
-Grand Prix (five races, trophies per speed), Quick Race, Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
+Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (five races, trophies per speed), Quick Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
 
 ## Work on it
 ```
@@ -36,6 +36,7 @@ npm run check    # tests + production build into dist/
 - `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses (`branches` are shortcuts and second routes).
 - `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
 - `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3` holds the drivers' voices and item sounds; `soundbank.js` maps the clips).
-- `src/view/characters.js` holds the eleven drivers and their animation.
-- `tests/` runs full eight-kart races on every course and speed, plus the assists, items, start timing and lap counting.
-- Test links: `?track=surf&players=2`, `&mode=trial`, `&cls=0..2`, `&laps=1`.
+- `art/` holds the drivers and karts as Blender scripts (`kit.py` tools, `drivers.py`, `karts.py`). `pip install bpy`, then `python3 art/build.py` (or `python3 art/build.py mowgli truck` for some of them) rebuilds `src/assets/models.bin`. Each model has named parts with colour, finish and contact shade baked in, and a light far-away version.
+- `src/view/models3d.js` loads those parts; `src/view/characters.js` rigs and animates the eleven drivers.
+- `tests/` runs full ten-kart races on every course and speed, plus the assists, items, start timing and lap counting.
+- Test links: `?track=surf&players=2`, `&mode=trial`, `&mode=watch`, `&cls=0..2`, `&laps=1`.

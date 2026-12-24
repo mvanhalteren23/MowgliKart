@@ -8,6 +8,8 @@ export const KARTS = [
   { id: 'jet', name: 'Cardboard Jet', speed: 1.01, accel: 1.02, turn: 1.01, weight: 0.8, color: '#d3a263' },
   { id: 'skate', name: 'Roller Skate', speed: 0.97, accel: 1.10, turn: 1.07, weight: 0.75, color: '#f06ba8' },
   { id: 'taco', name: 'Taco Truck', speed: 1.00, accel: 0.98, turn: 1.02, weight: 1.15, color: '#f2bf3a' },
+  { id: 'truck', name: 'Fire Engine', speed: 1.03, accel: 0.93, turn: 0.96, weight: 1.3, color: '#d8262c' },
+  { id: 'sub', name: 'Tin Submarine', speed: 0.99, accel: 1.04, turn: 1.03, weight: 0.95, color: '#f0a81f' },
 ];
 // st = small nudges to the kart's stats (heavy drivers shove, light ones get away quickly). ai = how they race when the computer drives:
 // short/split = chance of taking a shortcut or second route, wob = weaving, drift = how eagerly they slide (1 = normal), bully = leans on neighbours,
@@ -29,7 +31,7 @@ export const DRIVERS = [
 export const combine = (k, d) => Object.fromEntries(['speed', 'accel', 'turn', 'weight'].map((q) => [q, k[q] + (d.st?.[q] ?? 0)]));
 export const CLASSES = [
   { id: 'chill', name: 'Chill', note: 'Gentle speed, easygoing rivals', speed: 24, ai: 0.885, band: [0.1, 0.02], ease: 700 },
-  { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 30, ai: 0.95, band: [0.13, 0.03], ease: 480 },
+  { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 30, ai: 0.94, band: [0.13, 0.03], ease: 480 },
   { id: 'wild', name: 'Wild', note: 'Very fast, rivals play to win', speed: 35.5, ai: 0.975, band: [0.08, 0.04], ease: 800 },
 ];
 export const ASSISTS = [
@@ -37,7 +39,7 @@ export const ASSISTS = [
   { id: 'smart', name: 'Helper', note: 'Nudges you away from the edges' },
   { id: 'little', name: 'Little Driver', note: 'Drives itself and keeps up. Steer if you like, any button uses items' },
 ];
-export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
+export const POINTS = [15, 12, 10, 8, 7, 6, 5, 4, 3, 2];
 // w = how likely each is for the leader, the middle of the pack and last place
 export const ITEMS = {
   soda: { name: 'Soda Can', note: 'Shake, open, whoosh', w: [2, 6, 6] },

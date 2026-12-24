@@ -5,6 +5,7 @@ import { Race, STEP } from './sim/race.js';
 import { TRACKS, trackById } from './sim/tracks.js';
 import { KARTS, DRIVERS, CLASSES, ASSISTS, POINTS, ITEMS, combine } from './sim/roster.js';
 import { View, Garage } from './view/view.js';
+import { loadModels } from './view/models3d.js';
 import { Input, isXbox, deviceName } from './input.js';
 import { Audio } from './audio.js';
 import { Hud, fmt, ord, PCOL } from './hud.js';
@@ -48,7 +49,7 @@ function title() {
 }
 function home(dev) {
   ui.onclick = null; if (dev) G.players = [mk(dev)]; attract(); audio.song(4);
-  const items = [['Grand Prix', 'All five courses, one trophy', () => garageScreen('cup')], ['Quick Race', 'Pick a course and go', () => garageScreen('single')], ['Time Trial', 'Just you, the clock and your ghost', () => garageScreen('trial')], ['How to Play', '', how], ['Settings', '', () => settings(home)]];
+  const items = [['Grand Prix', 'All five courses, one trophy', () => garageScreen('cup')], ['Quick Race', 'Pick a course and go', () => garageScreen('single')], ['Watch a Race', 'Ten computer racers. Sit back and enjoy', () => { G.mode = 'watch'; courses(); }], ['Time Trial', 'Just you, the clock and your ghost', () => garageScreen('trial')], ['How to Play', '', how], ['Settings', '', () => settings(home)]];
   page('home', `<h1 class="logo sm"><span>Mowgli</span><span>Kart</span></h1><nav class="list">${items.map(([a, b]) => `<button class="row big" data-row><b>${a}</b>${b ? `<small>${b}</small>` : ''}</button>`).join('')}</nav><aside class="cups"><h2>Trophies</h2>${CLASSES.map((c) => { const t = save.trophies[c.id]; return `<div class="cup t${t ?? 0}">${ICON.cup}<b>${c.name}</b><small>${t ? `${t}${ord(t)}` : 'Not won yet'}</small></div>`; }).join('')}</aside>${hints(['A', 'Choose'])}`);
   rows(items.map((i) => ({ go: i[2] })), { back: title });
 }
@@ -64,7 +65,7 @@ function settings(ret) {
 }
 
 /* ---------- garage: each player drives their own column */
-function mk(dev) { const i = G.players.length, l = save.last[i] ?? {}, free = (list, k, d) => (G.players.some((p) => p[k] === d) ? mod(d + 1 + i, list.length) : d); return { dev, driver: free(DRIVERS, 'driver', l.driver ?? i), kart: l.kart ?? mod(i * 2, 8), assist: l.assist ?? 0, row: 0, ready: false }; }
+function mk(dev) { const i = G.players.length, l = save.last[i] ?? {}, free = (list, k, d) => (G.players.some((p) => p[k] === d) ? mod(d + 1 + i, list.length) : d); return { dev, driver: free(DRIVERS, 'driver', l.driver ?? i), kart: l.kart ?? mod(i * 2, KARTS.length), assist: l.assist ?? 0, row: 0, ready: false }; }
 function garageScreen(mode) { G.mode = mode; G.players.forEach((p) => { p.ready = false; p.row = 0; }); if (mode === 'trial') G.players = G.players.slice(0, 1); page('garage', ''); drawGarage(); }
 function drawGarage() {
   const max = G.mode === 'trial' ? 1 : 4, bar = (v, a, b) => `<i class="bar"><u style="width:${Math.round(15 + (85 * (v - a)) / (b - a))}%"></u></i>`;
@@ -86,36 +87,44 @@ function courses() {
   const cup = G.mode === 'cup'; let at = 0;
   const draw = () => { const def = TRACKS[G.track], c = CLASSES[G.cls], b = save.best[def.id + c.id]; page('courses', `<h2 class="hd">${cup ? 'Grand Prix' : 'Pick a course'}</h2><div class="cards">${TRACKS.map((t, i) => `<div class="tc ${t.theme} ${!cup && i === G.track ? 'sel' : ''} ${cup ? 'sel' : ''}" data-t="${i}">${thumb(t)}<b>${t.name}</b><small>${cup ? `Race ${i + 1}` : t.place}</small></div>`).join('')}</div><p class="blurb">${cup ? 'Five races. Most points takes the trophy.' : def.blurb}${!cup && b ? ` <b>Best ${fmt(b)}</b>` : ''}</p><nav class="list">${cup ? '' : pick('Course', def.name)}${pick('Speed', c.name, c.note)}${pick('Mirror', G.mirror ? 'On' : 'Off', G.mirror ? 'Every bend goes the other way' : '')}<button class="row go" data-row><b>Start</b></button></nav>${hints(['A', 'Choose'], ['B', 'Back'])}`);
     const re = (f) => (d) => { f(d); at = menu.i; draw(); }, go = () => { if (cup) G.cup = { i: 0, pts: new Map(), grid: null }; loadRace(); };
-    const l = [...(cup ? [] : [{ change: re((d) => (G.track = mod(G.track + d, TRACKS.length))), go: () => focus(menu.list.length - 1) }]), { change: re((d) => (G.cls = mod(G.cls + d, 3))) }, { change: re(() => (G.mirror = !G.mirror)) }, { go }]; rows(l, { back: () => garageScreen(G.mode), at: Math.min(at, l.length - 1) });
+    const l = [...(cup ? [] : [{ change: re((d) => (G.track = mod(G.track + d, TRACKS.length))), go: () => focus(menu.list.length - 1) }]), { change: re((d) => (G.cls = mod(G.cls + d, 3))) }, { change: re(() => (G.mirror = !G.mirror)) }, { go }]; rows(l, { back: () => (G.mode === 'watch' ? home() : garageScreen(G.mode)), at: Math.min(at, l.length - 1) });
     if (!cup) ui.querySelectorAll('.tc').forEach((e) => (e.onclick = () => { G.track = +e.dataset.t; draw(); })); }; at = cup ? 2 : 0; draw();
 }
 
 /* ---------- racing */
-function aiGrid(humans) { const usedD = new Set(humans.map((h) => h.driver.id)), usedK = new Set(humans.map((h) => h.kart.id)), sh = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((v) => v[1]), ds = sh(DRIVERS.filter((d) => !usedD.has(d.id))), ks = [...sh(KARTS.filter((k) => !usedK.has(k.id))), ...sh(KARTS)]; return [...ds.slice(0, 8 - humans.length).map((driver, i) => ({ kart: ks[i], driver, human: -1 })), ...humans]; }
+function aiGrid(humans) { const usedD = new Set(humans.map((h) => h.driver.id)), usedK = new Set(humans.map((h) => h.kart.id)), sh = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((v) => v[1]), ds = sh(DRIVERS.filter((d) => !usedD.has(d.id))), ks = [...sh(KARTS.filter((k) => !usedK.has(k.id))), ...sh(KARTS)]; return [...ds.slice(0, 10 - humans.length).map((driver, i) => ({ kart: ks[i], driver, human: -1 })), ...humans]; }
 function startSim(race, follow) { audio.duck(false); G.race = race; G.acc = 0; G.paused = false; G.attract = view.attract = view.paused = false; view.load(race, follow); G.ghost = null; }
 function loadRace() {
   const def = G.mode === 'cup' ? TRACKS[G.cup.i] : TRACKS[G.track]; page('loading', `<div class="ld ${def.theme}">${thumb(def)}<h2>${def.name}</h2><p>${def.place} · ${CLASSES[G.cls].name}</p></div>`); hud.clear(); audio.song(-1); if (audio.c) audio.load(def.id); audio.engines([]);
   setTimeout(() => {
-    const humans = G.players.map((p, i) => ({ kart: KARTS[p.kart], driver: DRIVERS[p.driver], human: i, assist: ASSISTS[p.assist].id })); let entries = G.mode === 'trial' ? humans : G.cup?.grid && G.mode === 'cup' ? G.cup.grid : aiGrid(humans); if (G.mode === 'cup') G.cup.grid = entries;
-    const race = new Race({ def, cls: CLASSES[G.cls], entries, mode: G.mode === 'trial' ? 'trial' : 'race', mirror: G.mirror, seed: (Math.random() * 1e9) | 0, laps: +Q.get('laps') || undefined }), follow = G.players.map((_, i) => race.karts.find((k) => k.human === i).id); startSim(race, follow);
+    const watch = G.mode === 'watch', humans = watch ? [] : G.players.map((p, i) => ({ kart: KARTS[p.kart], driver: DRIVERS[p.driver], human: i, assist: ASSISTS[p.assist].id })); let entries = G.mode === 'trial' ? humans : G.cup?.grid && G.mode === 'cup' ? G.cup.grid : aiGrid(humans); if (G.mode === 'cup') G.cup.grid = entries;
+    const race = new Race({ def, cls: CLASSES[G.cls], entries, mode: G.mode === 'trial' ? 'trial' : 'race', mirror: G.mirror, seed: (Math.random() * 1e9) | 0, laps: +Q.get('laps') || undefined }), follow = watch ? [race.karts[0].id] : G.players.map((_, i) => race.karts.find((k) => k.human === i).id); if (watch) race.patience = 14; G.auto = true; G.cut = 0; startSim(race, follow);
     if (G.mode === 'trial') { G.rec = []; const g = save.ghosts[ghostKey()]; if (g) { G.ghost = g; view.addGhost(KARTS.find((k) => k.id === g.kart), DRIVERS.find((d) => d.id === g.driver)); } }
-    page('race', ''); buildHud(); if (G.players.some((p) => p.dev === 'touch')) input.enableTouch(document.body); document.body.classList.toggle('touching', G.players.some((p) => p.dev === 'touch')); if (!small) G.players.forEach((p, i) => ASSISTS[p.assist].id === 'little' || hud.say(follow[i], p.dev.startsWith('kb') ? 'W go · Space drift · E item' : `${btn('RT')} go&ensp;${btn('RB')} drift&ensp;${btn('X')} item`, 3000));
+    racePage(); buildHud(); if (watch) return; if (G.players.some((p) => p.dev === 'touch')) input.enableTouch(document.body); document.body.classList.toggle('touching', G.players.some((p) => p.dev === 'touch')); if (!small) G.players.forEach((p, i) => ASSISTS[p.assist].id === 'little' || hud.say(follow[i], p.dev.startsWith('kb') ? 'W go · Space drift · E item' : `${btn('RT')} go&ensp;${btn('RB')} drift&ensp;${btn('X')} item`, 3000));
   }, 60);
 }
 const ghostKey = () => TRACKS[G.track].id + CLASSES[G.cls].id + (G.mirror ? 'm' : '');
 function buildHud() { if (!G.race || G.attract) return; hud.build(G.race, view.cams.map((c) => c.id), view.rects(view.cams.length), save.safe); }
 addEventListener('resize', () => buildHud());
+/* Watch a Race: the camera follows the best fight by itself until someone picks a racer */
+function racePage() { page('race', G.mode === 'watch' && !G.attract ? `<div class="watch"><button data-w="-1">◀</button><b>${G.race.karts[view.cams[0].id].driver.name}</b><button data-w="1">▶</button><button data-w="0">${G.auto ? 'Auto camera' : `${btn('A')} Auto camera`}</button><button data-w="m">${btn('Menu')}</button></div>` : ''); ui.querySelectorAll('[data-w]').forEach((e) => (e.onclick = () => (e.dataset.w === 'm' ? pause() : watchKey(+e.dataset.w)))); }
+function watchKart(k) { if (k.id !== view.cams[0].id) { view.look(k.id); buildHud(); } racePage(); }
+function watchKey(d) { audio.play('move'); G.auto = !d; if (!d) { G.cut = 0; return racePage(); } const l = [...G.race.karts].sort((a, b) => a.rank - b.rank), i = l.findIndex((k) => k.id === view.cams[0].id); watchKart(l[mod(i + d, l.length)]); }
+function direct(now) {
+  const l = [...G.race.karts].sort((a, b) => a.rank - b.rank); if (!G.auto || now < G.cut || G.race.state !== 'race') return; G.cut = now + 7000 + Math.random() * 4000; const lead = l[0], left = G.race.laps * G.race.track.length - lead.prog; if (left < 260) { G.cut = now + 15000; return watchKart(lead); }
+  let best = lead, top = -1; for (let i = 1; i < l.length; i++) { const v = (l[i].id === view.cams[0].id ? 0.3 : 1) * (12 / (6 + l[i - 1].prog - l[i].prog)) * (1.4 - i * 0.07) * (0.6 + Math.random()); if (v > top) { top = v; best = l[i]; } } watchKart(best);
+}
 function pause(why) {
-  if (G.screen !== 'race' || !G.race || G.race.state === 'over') return; G.paused = view.paused = true; audio.engines([]); audio.duck(true); const back = () => { page('race', ''); G.paused = view.paused = false; audio.duck(false); last = performance.now(); };
-  const l = [['Keep racing', back], ['Restart', loadRace], ['Settings', () => settings(() => pause())], ['Quit to menu', () => { G.race = null; home(); }]]; const at = 0; page('pause', `<div class="panel"><h2>${why ?? 'Paused'}</h2><nav class="list">${l.map((x) => `<button class="row" data-row><b>${x[0]}</b></button>`).join('')}</nav></div>`); G.screen = 'pause'; rows(l.map((x) => ({ go: x[1] })), { back, at });
+  if (G.screen !== 'race' || !G.race || G.race.state === 'over') return; G.paused = view.paused = true; audio.engines([]); audio.duck(true); const back = () => { racePage(); G.paused = view.paused = false; audio.duck(false); last = performance.now(); };
+  const l = [[G.mode === 'watch' ? 'Keep watching' : 'Keep racing', back], ['Restart', loadRace], ['Settings', () => settings(() => pause())], ['Quit to menu', () => { G.race = null; home(); }]]; const at = 0; page('pause', `<div class="panel"><h2>${why ?? 'Paused'}</h2><nav class="list">${l.map((x) => `<button class="row" data-row><b>${x[0]}</b></button>`).join('')}</nav></div>`); G.screen = 'pause'; rows(l.map((x) => ({ go: x[1] })), { back, at });
 }
 function events(race) {
   for (const e of race.events) {
-    view.onEvent(e); const k = e.k, me = k && k.human >= 0 && !G.attract, dev = me && G.players[k.human]?.dev; if (G.attract) continue;
+    view.onEvent(e); const k = e.k, me = k && !G.attract && (k.human >= 0 || (G.mode === 'watch' && k.id === view.cams[0].id)), dev = me && G.players[k.human]?.dev; if (G.attract) continue;
     if (e.type === 'count') { hud.count(e.n); if (!audio.announce(e.n)) audio.play('count'); } else if (e.type === 'go') { hud.count('GO!'); audio.announce('go'); audio.play('go'); audio.song(race.track.def.music); }
     if (e.type === 'use' && (me || e.item === 'roar')) audio.play(e.item.replace('3', ''), e); else if (me && !['use', 'jump', 'drift', 'finish', 'lap', 'roared'].includes(e.type)) audio.play(e.type, e);
     if (e.type === 'spin' && e.by?.human >= 0 && e.by !== k) audio.shout(e.by.driver, 'gotcha');
-    if (!me) continue; const R = { spin: [1, 0.8, 380], wall: [0.6, 0.3, 140], bump: [0.4, 0.3, 90], land: [0.35, 0.2, 90], mini: [0.2, 0.7, 220], pad: [0.2, 0.7, 260], tier: [0, 0.35, 70], roared: [0.8, 0.8, 500], launch: [0.3, 0.8, 350] }[e.type]; if (R) input.rumble(dev, ...R);
+    if (!me) continue; const R = { spin: [1, 0.8, 380], wall: [0.6, 0.3, 140], bump: [0.4, 0.3, 90], land: [0.35, 0.2, 90], mini: [0.2, 0.7, 220], pad: [0.2, 0.7, 260], tier: [0, 0.35, 70], roared: [0.8, 0.8, 500], launch: [0.3, 0.8, 350] }[e.type]; if (R && dev) input.rumble(dev, ...R);
     if (e.type === 'lap') { const fin = e.lap === race.laps; hud.say(k.id, fin ? 'Final lap!' : `Lap ${e.lap}`); if (!fin || !audio.announce('final')) audio.play(fin ? 'final' : 'lap'); if (fin) audio.song(race.track.def.music, 1.1); }
     if (e.type === 'dodge') hud.say(k.id, 'Dodged!', 900); if (e.type === 'block') hud.say(k.id, 'Blocked!', 900); if (e.perfect) hud.say(k.id, 'Perfect!', 800); if (e.type === 'side') hud.say(k.id, k.path.belt ? 'Conveyor! Boost!' : e.kind === 'short' ? 'Shortcut!' : 'High road!', 900); if (e.type === 'launch') hud.say(k.id, 'Rocket start!'); if (e.type === 'stall') hud.say(k.id, 'Too early!'); if (e.type === 'roared') hud.say(k.id, 'ROAR!'); if (e.type === 'finish') { hud.say(k.id, race.mode === 'trial' ? 'Finish!' : `${e.rank}${ord(e.rank)} place!`, 6000); audio.play(e.rank <= 3 ? 'win' : 'lose'); audio.play('cheer'); audio.announce(e.rank === 1 ? 'win' : 'great'); if (e.rank <= 3) setTimeout(() => audio.shout(k.driver, 'didit'), 1300); }
     const line = { launch: ['woohoo', 1], mini: ['woohoo', e.tier === 3 ? 0.8 : 0.15], trick: ['yeah', 0.6], spin: ['ohno', 0.9], jump: ['whoa', 0.35], roared: ['whoa', 0.8] }[e.type]; if (line) audio.shout(k.driver, ...line);
@@ -142,7 +151,7 @@ let last = performance.now();
 function handle(e) {
   if (e.name === 'gone') { if (G.screen === 'race' && G.players.some((p) => p.dev === e.dev)) pause('Controller disconnected'); return; }
   if (G.screen === 'title') { if (['ok', 'menu', 'x'].includes(e.name)) { audio.wake(); audio.play('ok'); setTimeout(() => audio.announce('title'), 350); home(e.dev === 'kb' ? 'kb1' : e.dev); } }
-  else if (G.screen === 'garage') garageKey(e); else if (G.screen === 'race') { if (e.name === 'menu' || (e.dev === 'kb' && e.name === 'back')) pause(); }
+  else if (G.screen === 'garage') garageKey(e); else if (G.screen === 'race') { if (e.name === 'menu' || (e.dev === 'kb' && e.name === 'back')) pause(); else if (G.mode === 'watch' && G.race?.state !== 'over') { const d = { left: -1, right: 1, ok: 0 }[e.name]; if (d !== undefined) watchKey(d); } }
   else { if (menu?.across) e = { ...e, name: { left: 'up', right: 'down' }[e.name] ?? e.name }; if (e.name === 'menu') e = { ...e, name: G.screen === 'pause' ? 'back' : 'ok' }; navigate(e); }
 }
 // frame-rate readout: average, worst frame, script time, picture scale and drawing load over the last second
@@ -159,7 +168,7 @@ function frame(now) {
       if (Q.has('auto') && !G.attract) race.karts.forEach((k) => { if (k.human >= 0 && !k._was) { k._was = 1; k.assist = 'little'; } });
       const was = race.state; race.step(ins); events(race); if (G.mode === 'trial' && !G.attract && race.state === 'race') { const n = Math.round(race.time / STEP), k = race.karts[0]; if (n % 6 === 0 && !k.done) G.rec.push([+k.x.toFixed(1), +k.y.toFixed(1), +k.z.toFixed(1), +k.a.toFixed(2)]); if (G.ghost) view.moveGhost(G.ghost.p, race.time / (STEP * 6)); } if (race.state === 'over' && was !== 'over' && !G.attract) { G.overAt = now; } }
     if (race.state === 'over' && G.screen === 'race' && now - G.overAt > 900) results();
-    if (!G.attract) { hud.update(now); audio.engines(G.screen === 'race' ? view.cams.map((c) => { const k = race.karts[c.id]; return { v: Math.abs(k.v) / race.cls.speed, gas: k.in.gas > 0.1, drift: !!k.drift, off: k.off }; }) : []); }
+    if (G.mode === 'watch' && !G.attract && G.screen === 'race') direct(now); if (!G.attract) { hud.update(now); audio.engines(G.screen === 'race' ? view.cams.map((c) => { const k = race.karts[c.id]; return { v: Math.abs(k.v) / race.cls.speed, gas: k.in.gas > 0.1, drift: !!k.drift, off: k.off }; }) : []); }
   }
   view.over = G.screen === 'garage' ? () => garage.draw([...ui.querySelectorAll('.slot')].map((s) => { const b = $('.stage', s)?.getBoundingClientRect(); return b && { x: b.left, y: b.top, w: b.width, h: b.height }; }), dt) : null;
   if (race) view.render(G.paused ? 1 : G.acc / STEP, G.paused ? 0 : dt);
@@ -181,6 +190,7 @@ function reopen() {
   if (n > 3) { cover.innerHTML = '<h2>The picture keeps stopping</h2><p>Close the other browser tabs, or restart Edge, then open the game again.</p>'; store.set(null); return; }
   location.reload();
 }
+cover.innerHTML = '<h2>Getting the karts ready…</h2>'; cover.hidden = false; try { await loadModels(); cover.hidden = true; } catch { cover.innerHTML = '<h2>The karts did not load</h2><p>Check the connection, then reload the page.</p>'; await new Promise(() => {}); }
 const kept = store.get(), back = kept && Date.now() - kept.at < 60000 ? kept : null; if (!back) store.set(null); else { view.lighter(); store.set({ n: back.n, at: back.at }); setTimeout(() => store.set(null), 60000); } // resume once; keep the count for a minute in case it happens again
 if (back?.go) {
   Object.assign(G, { mode: back.mode, track: back.track, cls: back.cls, mirror: back.mirror, players: back.players }); if (back.cup) G.cup = { i: back.cup.i, pts: new Map(back.cup.pts), grid: back.cup.grid?.map(([k, d, human, assist]) => ({ kart: KARTS.find((q) => q.id === k), driver: DRIVERS.find((q) => q.id === d), human, assist })) ?? null };

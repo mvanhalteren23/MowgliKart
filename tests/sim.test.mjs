@@ -17,10 +17,10 @@ for (const def of TRACKS) for (const mirror of [false, true]) test(`${def.id}${m
   for (const r of T.ramps) for (let d = -5; d < 45; d += 5) assert.ok(Math.abs(T.sample(T.k, r.s + d)) < 0.017, `ramp at ${(r.s / T.length).toFixed(3)} lands in a bend (${T.sample(T.k, r.s + d).toFixed(3)} at +${d})`);
 });
 
-for (const def of TRACKS) for (const cls of CLASSES) test(`${def.id} ${cls.id}: eight computer drivers finish a clean race`, () => {
-  const race = new Race({ def, cls, entries: grid(8), seed: 5 }), seen = run(race);
-  assert.equal(race.finishers.length, 8); assert.ok(race.karts.filter((k) => !k.est).length === 8, 'someone never made it round');
-  const t = race.finishers.map((k) => k.finish); console.log(`   ${def.id}/${cls.id} ${race.track.length.toFixed(0)} m, first ${t[0].toFixed(1)} s, last ${t[7].toFixed(1)} s, spins ${seen.spin}, wall ${seen.wall ?? 0}, minis ${seen.mini ?? 0}, jumps ${seen.jump}, tricks ${seen.trickBoost}`);
+for (const def of TRACKS) for (const cls of CLASSES) test(`${def.id} ${cls.id}: ten computer drivers finish a clean race`, () => {
+  const race = new Race({ def, cls, entries: grid(10), seed: 5 }), seen = run(race);
+  assert.equal(race.finishers.length, 10); assert.ok(race.karts.filter((k) => !k.est).length === 10, 'someone never made it round');
+  const t = race.finishers.map((k) => k.finish); console.log(`   ${def.id}/${cls.id} ${race.track.length.toFixed(0)} m, first ${t[0].toFixed(1)} s, last ${t[9].toFixed(1)} s, spins ${seen.spin}, wall ${seen.wall ?? 0}, minis ${seen.mini ?? 0}, jumps ${seen.jump}, tricks ${seen.trickBoost}`);
   assert.ok(seen.mini > 5 && seen.jump > 5 && seen.use > 10);
 });
 
@@ -69,9 +69,11 @@ for (const def of TRACKS) for (const mirror of [false, true]) test(`${def.id}${m
 });
 
 test('every driver can win, and no two race alike', () => {
-  const wins = {}, places = {}; for (let n = 0; n < 33; n++) { const ds = DRIVERS.map((d, i) => DRIVERS[(i + n) % DRIVERS.length]).slice(0, 8), r = new Race({ def: TRACKS[n % 5], cls: CLASSES[1], seed: n * 7 + 1, laps: 1, entries: ds.map((driver, i) => ({ driver, kart: KARTS[(i * 3 + n) % 8], human: -1 })).sort((a, b) => ((a.driver.id.length * 31 + n * 17) % 13) - ((b.driver.id.length * 31 + n * 17) % 13)) }); run(r); r.finishers.forEach((k, i) => (places[k.driver.id] ??= []).push(i + 1)); }
-  const avg = Object.fromEntries(Object.entries(places).map(([k, v]) => [k, +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)])); console.log('   average place', JSON.stringify(avg)); assert.equal(Object.keys(avg).length, 11); assert.ok(Object.values(avg).every((v) => v > 2.3 && v < 6.7), JSON.stringify(avg));
+  const wins = {}, places = {}; for (let n = 0; n < 33; n++) { const ds = DRIVERS.map((d, i) => DRIVERS[(i + n) % DRIVERS.length]).slice(0, 10), r = new Race({ def: TRACKS[n % 5], cls: CLASSES[1], seed: n * 7 + 1, laps: 1, entries: ds.map((driver, i) => ({ driver, kart: KARTS[(i * 3 + n) % 10], human: -1 })).sort((a, b) => ((a.driver.id.length * 31 + n * 17) % 13) - ((b.driver.id.length * 31 + n * 17) % 13)) }); run(r); r.finishers.forEach((k, i) => (places[k.driver.id] ??= []).push(i + 1)); }
+  const avg = Object.fromEntries(Object.entries(places).map(([k, v]) => [k, +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)])); console.log('   average place', JSON.stringify(avg)); assert.equal(Object.keys(avg).length, 11); assert.ok(Object.values(avg).every((v) => v > 2.8 && v < 8.2), JSON.stringify(avg));
 });
+
+test('points: ten scoring places, each worth more than the next', async () => { const { POINTS } = await import('../src/sim/roster.js'); assert.equal(POINTS.length, 10); assert.equal(KARTS.length, 10); POINTS.forEach((p, i) => assert.ok(!i || p < POINTS[i - 1])); });
 
 test('sounds: every clip the game asks for exists', async () => {
   const { BANK } = await import('../src/soundbank.js'), { ITEMS } = await import('../src/sim/roster.js'), all = { ...BANK.sprite, ...BANK.cast }, miss = [];
@@ -88,7 +90,7 @@ test('skill moves: hopping dodges a missile, a held banana blocks one, and perfe
   const release = (t) => { const [r, k, b] = solo(null); k.drift = 1; k.driftT = t; k.tier = 1; k.hop = 0; r.step([{ ...b, drift: false }]); return k.boost; }; assert.ok(release(0.72) > release(1.3) * 1.2);
 });
 test('Little Driver keeps up at every speed without running away with it, and good driving still wins', () => {
-  const places = (cls, assist, act) => { let sum = 0, n = 0; for (let t = 0; t < TRACKS.length; t++) for (const seed of [2, 9]) { const r = new Race({ def: TRACKS[t], cls, seed: seed + t, laps: 1, entries: Array.from({ length: 8 }, (_, i) => ({ kart: KARTS[(i * 3 + seed) % 8], driver: DRIVERS[(i + seed + t) % 11], human: i === 7 ? 0 : -1, assist: i === 7 ? assist : 'off' })) }), k = r.karts[7], g = blank(); while (r.state !== 'over' && r.time < 300) { r.step([act(r, k, g)]); r.events.length = 0; } sum += k.rank; n++; } return sum / n; };
-  const out = CLASSES.map((c) => places(c, 'little', () => blank())); console.log('   Little Driver average place', out.map((v) => v.toFixed(1)).join(' / ')); for (const v of out) assert.ok(v > 1.8 && v < 5.6, String(out));
-  const pro = places(CLASSES[1], 'off', (r, k, g) => { k.ai.per = { wob: 0, short: 0.7, split: 0.2 }; think(r, k, g, STEP); return { ...g }; }); console.log('   good driver average place', pro.toFixed(1)); assert.ok(pro < Math.min(3.2, out[1]), String(pro));
+  const places = (cls, assist, act) => { let sum = 0, n = 0; for (let t = 0; t < TRACKS.length; t++) for (const seed of [2, 9]) { const r = new Race({ def: TRACKS[t], cls, seed: seed + t, laps: 2, entries: Array.from({ length: 10 }, (_, i) => ({ kart: KARTS[(i * 3 + seed) % 10], driver: DRIVERS[(i + seed + t) % 11], human: i === 9 ? 0 : -1, assist: i === 9 ? assist : 'off' })) }), k = r.karts[9], g = blank(); while (r.state !== 'over' && r.time < 300) { r.step([act(r, k, g)]); r.events.length = 0; } sum += k.rank; n++; } return sum / n; };
+  const out = CLASSES.map((c) => places(c, 'little', () => blank())); console.log('   Little Driver average place', out.map((v) => v.toFixed(1)).join(' / ')); for (const v of out) assert.ok(v > 1.8 && v < 6.5, String(out));
+  const pro = places(CLASSES[1], 'off', (r, k, g) => { k.ai.per = { wob: 0, short: 0.7, split: 0.2 }; think(r, k, g, STEP); return { ...g }; }); console.log('   good driver average place', pro.toFixed(1)); assert.ok(pro < Math.min(3.6, out[1]), String(pro));
 });

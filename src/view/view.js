@@ -4,13 +4,14 @@ import { World } from './world.js';
 import { MAT } from './kit.js';
 import { Fx } from './fx.js';
 import { Post } from './post.js';
+import { MODEL, GHOST } from './models3d.js';
 import { kartModel, hen, snowball, banana, stone, missile } from './models.js';
 const SHOT = { hen, snow: snowball, stone, missile };
 import { pose } from './characters.js';
 import { KARTS, DRIVERS } from '../sim/roster.js';
 import { clamp, lerp, wrapAngle } from '../sim/track.js';
 export const TIER_COLOR = ['#ffffff', '#3fd0ff', '#ff9d1f', '#ff4fc3'];
-const V = THREE.Vector3, GHOST = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, opacity: 0.24 });
+const V = THREE.Vector3;
 
 /** Owns the renderer. One Stage per loaded race; 1-4 cameras drawn with scissor rectangles. */
 export class View {
@@ -35,6 +36,8 @@ export class View {
   }
   rects(n) { const { W, H } = this; if (n <= 1) return [[0, 0, W, H]]; if (n === 2) return W / H > 1.2 ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W, H / 2], [0, H / 2, W, H / 2]]; return [[0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2], [0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2]].slice(0, n); }
 
+  /** Point the first camera at another racer (Watch a Race). */
+  look(id) { const c = this.cams[0], k = this.race.karts[id]; this.follow = [id]; Object.assign(c, { id, a: k.a, y: null, shake: 0, roll: 0 }); }
   load(race, follow) {
     this.unload(); this.race = race; this.scene = new THREE.Scene(); this.scene.environment = this.env; this.scene.environmentIntensity = race.track.def.theme === 'night' ? 0.45 : 0.6;
     this.world = new World(this.scene, race.track, this.quality === 'fast' ? 'low' : 'high'); this.fx = new Fx(this.scene);
@@ -120,10 +123,10 @@ export class View {
     if (!this.race || this.lost) return; this.time += dt; const race = this.race, r = this.r; race.karts.forEach((k, i) => this.poseKart(k, this.karts[i], al, dt)); if (!this.paused) { this.syncPools(dt); this.world.update(race.time, dt, this.fx); this.ambient(); this.fx.update(dt); }
     const n = this.attract ? 1 : this.cams.length, rs = this.rects(n), pr = this.pr; r.info.reset(); this.post.size(this.W * pr, this.H * pr); r.setRenderTarget(this.post.main); r.setScissorTest(false); r.setClearColor('#0d3b45'); r.clear(); r.setScissorTest(true); const sh = n <= 2 || (this.scale > 0.9 && this.quality !== 'fast'); this.world.sun.castShadow = sh; this.blobMat.opacity = sh ? 0.18 : 0.34;
     for (let i = 0; i < n; i++) { const c = this.cams[i], [x, y, w, h] = rs[i]; this.aim(c, rs[i], dt); const fwd = (this._fw ??= new V()); c.cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); if (sh) { this.world.aimSun(this.attract ? c.cam.position : this.karts[c.id].pos, fwd); r.shadowMap.needsUpdate = true; } this.fx.mat.uniforms.h.value = h * this.pr; // karts beyond this camera's detail range switch to the one-piece version
-      const lim = n > 1 ? 14 : 24; for (const m of this.karts) { 
+      const lim = n > 2 ? 8.5 : n > 1 ? 13 : 24; for (const m of this.karts) { 
         const own = m === this.karts[c.id] && !this.attract, dx = m.pos.x - c.cam.position.x, dy = m.pos.y + 0.8 - c.cam.position.y, dz = m.pos.z - c.cam.position.z, dist = Math.hypot(dx, dy, dz); let mode = dist * (c.cam.fov / 62) > lim ? 1 : 0;
         if (!own && !this.attract && dist < 9) { const t = this.karts[c.id].pos, ax = t.x - c.cam.position.x, ay = t.y + 0.8 - c.cam.position.y, az = t.z - c.cam.position.z, L = Math.hypot(ax, ay, az), f = (dx * ax + dy * ay + dz * az) / L, off = Math.sqrt(Math.max(0, dist * dist - f * f)); if (dist < 4.8 || (f > 0 && f < L - 1.4 && off < 2.3)) mode = 2; } // someone is blocking the view: show them as a ghost
-        if (m.mode !== mode) { m.mode = mode; m.isFar = mode === 1; m.far.visible = mode > 0; m.far.material = mode === 2 ? GHOST : MAT.toy; m.far.castShadow = mode !== 2; for (const o of m.near) o.visible = mode === 0; } }
+        if (m.mode !== mode) { m.mode = mode; m.isFar = mode === 1; m.far.visible = mode > 0; m.far.material = mode === 2 ? GHOST : MODEL; m.far.castShadow = mode !== 2; for (const o of m.near) o.visible = mode === 0; } }
       { const t = this.post.main; const fx = this.post.w / this.W, fy = this.post.h / this.H, x0 = Math.round(x * fx), y0 = Math.round((this.H - y - h) * fy); t.viewport.set(x0, y0, Math.round((x + w) * fx) - x0, Math.round((this.H - y) * fy) - y0); /* whole pixels, so no gap at the edges */ t.scissor.copy(t.viewport); t.scissorTest = true; r.setRenderTarget(t); }
       r.render(this.scene, c.cam); }
     { this.post.main.scissorTest = false; this.post.main.viewport.set(0, 0, this.post.w, this.post.h); this.post.finish(n === 1 ? 1 : n === 2 && this.W / this.H <= 1.2 ? 1 : 2, n > 2 || (n === 2 && this.W / this.H <= 1.2) ? 2 : 1, this.glow(), this.over); } r.setScissorTest(false); r.setRenderTarget(null);
@@ -133,7 +136,7 @@ export class View {
 
 /** Little turntable used on the garage screen: one kart + driver per player, drawn over the menu. */
 export class Garage {
-  constructor(view) { this.v = view; view.garage = this; this.slots = []; this.scene = new THREE.Scene(); this.scene.environment = view.env; this.scene.environmentIntensity = 0.7; const s = new THREE.DirectionalLight('#fff3d6', 2.6); s.position.set(3, 6, 5); this.scene.add(s, new THREE.HemisphereLight('#e8fbff', '#c98a5a', 1.4)); const k = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.3, 0.3, 40), new THREE.MeshStandardMaterial({ color: '#f5b81f', roughness: 0.5 })); k.position.y = -0.15; this.base = k; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); this.cam.position.set(0, 2.5, 7.4); this.cam.lookAt(0, 1.22, 0); this.scene.add(k); this.t = 0; }
+  constructor(view) { this.v = view; view.garage = this; this.slots = []; this.scene = new THREE.Scene(); this.scene.environment = view.env; this.scene.environmentIntensity = 0.7; const s = new THREE.DirectionalLight('#fff3d6', 2.6); s.position.set(3, 6, 5); this.scene.add(s, new THREE.HemisphereLight('#e8fbff', '#c98a5a', 1.4)); const k = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.3, 0.3, 40), new THREE.MeshStandardMaterial({ color: '#f5b81f', roughness: 0.5 })); k.position.y = -0.15; this.base = k; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); this.cam.position.set(0, 2.5, 6.9); this.cam.lookAt(0, 1.2, 0); this.scene.add(k); this.t = 0; }
   set(i, kart, drv) { const key = kart.id + drv.id; if (this.slots[i]?.key === key) return; if (this.slots[i]) { const o = this.slots[i].m.root; this.scene.remove(o); o.traverse((q) => q.geometry?.dispose()); } /* hand the old model's memory back */ const m = kartModel(kart, drv); m.root.visible = false; this.scene.add(m.root); this.slots[i] = { key, m, pop: 1 }; }
   draw(rects, dt) { this.t += dt; const r = this.v.r, t = this.v.post.main, fx = this.v.post.w / this.v.W, fy = this.v.post.h / this.v.H; r.shadowMap.needsUpdate = false; r.setScissorTest(true); rects.forEach((b, i) => { const s = this.slots[i]; if (!b || !s) return; this.slots.forEach((q) => q && (q.m.root.visible = false)); s.m.root.visible = true; s.pop = Math.max(0, s.pop - dt * 3); s.m.root.rotation.y = Math.sin(this.t * 0.5 + i) * 0.95 + 0.15; s.m.root.position.y = Math.sin(s.pop * Math.PI) * 0.5; s.m.flames.visible = s.m.bub.visible = false; pose(s.m.rig, { idle: true }, dt, this.t + i * 2.3); this.cam.aspect = b.w / b.h; this.cam.fov = this.cam.aspect < 1.2 ? 30 * Math.min(1.7, 1.2 / this.cam.aspect) : 30; this.cam.updateProjectionMatrix(); t.viewport.set(Math.round(b.x * fx), Math.round((this.v.H - b.y - b.h) * fy), Math.round(b.w * fx), Math.round(b.h * fy)); t.scissor.copy(t.viewport); t.scissorTest = true; r.setRenderTarget(t); r.clearDepth(); r.render(this.scene, this.cam); }); t.scissorTest = false; t.viewport.set(0, 0, this.v.post.w, this.v.post.h); }
 }
