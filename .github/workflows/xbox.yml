@@ -4,7 +4,9 @@ on:
   push:
     branches: [xbox-native]
     paths: ['native/**', 'src/**', '.github/workflows/xbox.yml']
-concurrency: { group: xbox-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: xbox-native
+  cancel-in-progress: true
 permissions: { contents: read }
 jobs:
   package:
