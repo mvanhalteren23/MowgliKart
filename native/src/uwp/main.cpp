@@ -1,4 +1,8 @@
 // The Xbox shell: window, 4K output, controllers, suspend and resume. Everything else lives in src/core.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <unknwn.h>
+#undef GetCurrentTime
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.ApplicationModel.h>
