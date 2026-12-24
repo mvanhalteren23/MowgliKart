@@ -78,3 +78,6 @@ int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     init_apartment(); try { auto p = to_string(Windows_Storage_AppData::Current().LocalFolder().Path()) + "\\boot.log"; g_log = fopen(p.c_str(), "w"); } catch (...) {} say("start");
     try { CoreApplication::Run(make<View>()); } catch (hresult_error const& e) { say(to_string(e.message()).c_str()); } catch (std::exception const& e) { say(e.what()); } return 0;
 }
+
+// The engine's headers mention this helper object from a desktop-only library. Nothing uses it at run time, so an empty one satisfies the linker.
+namespace ATL { class CAtlBaseModule { public: alignas(16) unsigned char room[512]; }; CAtlBaseModule _AtlBaseModule{}; }
