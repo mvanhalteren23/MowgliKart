@@ -1,5 +1,5 @@
 # Plays the game on DirectX 12 (software graphics on the build machine) and takes pictures.
-size 1920 1080
+size 1600 900
 pad 0
 run 0.5
 shot title
@@ -8,40 +8,42 @@ run 0.1
 pad 0
 run 0.4
 shot home
-pad 0 A
-run 0.1
-pad 0
-run 0.5
+js T.G.players=[T.mk(0)];T.garage("single");T.skip(.6)
+run 0.05
 shot garage
-pad 0 A
-run 0.1
-pad 0
-run 0.8
-shot courses
-js T.quick("jungle");T.skip(14)
-shot jungle
-js T.quick("surf");T.skip(26)
-shot surf
-js T.quick("yeti");T.skip(20)
-shot yeti
-js T.quick("dragon");T.skip(17)
-shot night
-js T.quick("robot");T.skip(4)
-wav race 5
-shot robot
+js T.quick("jungle",{sky:"rain",time:"day"});T.skip(15)
+run 0.05
+shot rain
+js T.quick("surf",{sky:"clear",time:"sunset"});T.skip(20)
+run 0.05
+shot sunset
+js T.quick("yeti",{sky:"storm",time:"day"});T.skip(24)
+wav storm 4
+shot blizzard
+js T.quick("robot",{sky:"power"});T.skip(19)
+run 0.05
+shot dark
+js T.quick("jungle",{sky:"clear",bot:0});T.skip(6);T.stray();T.skip(1);T.G.race.karts.find(k=>k.human===0).meter=1;T.skip(0.85)
+run 0.05
+shot caught
+js T.skip(3);N.log("back on the road "+!T.G.race.karts.find(k=>k.human===0).out)
+js T.quick("arenaB",{mode:"battle",hat:"pirate",time:"sunset",sky:"clear"});T.skip(16)
+run 0.05
+shot battle
+js T.quick("dragon",{mode:"boss",hat:"viking",time:"night",sky:"clear"});T.skip(14)
+run 0.05
+shot boss
 pad 1
 pad 2
 pad 3
-js T.quick("dragon",{players:4});T.skip(14)
+js T.quick("dragon",{players:4,sky:"storm",time:"night"});T.skip(14);for(const k of T.G.race.karts){k.boost=1.5;k.bubble=3}T.skip(0.3)
+run 0.05
 shot four
-js T.quick("surf",{mirror:1,mode:"watch"});T.skip(20)
-shot mirror
-# flames and bubbles must still be flames and bubbles after several courses have come and gone
-js T.quick("dragon",{players:4});T.skip(12);for(const k of T.G.race.karts){k.boost=1.5;k.bubble=3}T.skip(0.3)
-shot boost
-# every course twice more, to catch memory that is not handed back
-js for(let q=0;q<2;q++)for(const t of ["yeti","surf","jungle","dragon","robot"]){T.quick(t,{players:q?2:1});T.skip(8)}
-js T.quick("robot",{mode:"cup",laps:1});T.skip(80)
-js N.log("cup screen "+T.G.screen)
+# every course and arena more than once, to catch memory that is not handed back
+js for(let q=0;q<2;q++)for(const t of ["yeti","surf","jungle","dragon","robot"]){T.quick(t,{players:q?2:1,sky:q?"storm":"clear"});T.skip(8)}
+js for(const t of ["arenaS","arenaB","arenaR"]){T.quick(t,{mode:"battle"});T.skip(20)}
+run 0.05
+shot arena
+js T.quick("robot",{mode:"cup",laps:1});T.skip(80);N.log("cup screen "+T.G.screen)
 run 0.3
 shot results

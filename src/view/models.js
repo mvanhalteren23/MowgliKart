@@ -8,7 +8,7 @@ const H = Math.PI / 2;
 
 
 /** Seat height, wheel style, wheel radius and half track width of each kart; the shapes come from art/karts.py. */
-const RIDE = { cart: [0.72, 'sport'], coop: [0.92, 'wood'], tub: [0.62, 'sport'], dog: [1.0, 'sport'], barrel: [1.12, 'wood'], jet: [0.82, 'sport'], skate: [0.78, 'skate'], taco: [0.85, 'sport'], truck: [0.84, 'truck'], sub: [0.86, 'sport'] };
+const RIDE = { cart: [0.72, 'sport'], coop: [0.92, 'wood'], tub: [0.62, 'sport'], dog: [1.0, 'sport'], barrel: [1.12, 'wood'], jet: [0.82, 'sport'], skate: [0.78, 'skate'], taco: [0.85, 'sport'], truck: [0.84, 'truck'], sub: [0.86, 'sport'], mine: [0.84, 'wood'], ufo: [0.86, 'sport'] };
 const flameGeo = new THREE.ConeGeometry(0.2, 1.3, 10, 1, true).rotateX(-H).translate(0, 0, -0.65), bubGeo = new THREE.SphereGeometry(1.75, 24, 16), bubMat = new THREE.MeshStandardMaterial({ color: '#9fe8ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false }); for (const g of [flameGeo, bubGeo]) g.userData.shared = true;
 export function kartModel(def, drv) {
   const [seat, kind] = RIDE[def.id], big = kind === 'wood', r = big ? 0.42 : 0.36, x = big ? 0.92 : 0.8, root = new THREE.Group(), body = new THREE.Group(), d = character(drv), h = d.userData.rig.c.h; body.add(mesh(def.id + '.body'), d); root.add(body);

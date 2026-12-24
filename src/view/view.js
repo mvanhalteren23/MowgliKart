@@ -101,7 +101,7 @@ export class View {
     const f = this.fx, sn = Math.sin(a - lean), cs = Math.cos(a - lean), back = (side, d = 1.05) => [x - sn * d - cs * side, y + 0.15, z - cs * d + sn * side];
     if (k.drift && !k.air) for (const s2 of [-0.8, 0.8]) { const q = back(s2); if (k.tier || Math.random() < 0.4) f.puff(...q, { color: TIER_COLOR[k.tier], glow: k.tier ? 3 : 1, size: 0.16 + k.tier * 0.07, life: 0.28, spread: 3.2, vy: 2.4, g: 8 }); if (Math.random() < 0.35) f.puff(...q, { color: this.dust(), size: 0.6, life: 0.4, vy: 0.8, spread: 0.6, grow: 1.4, a: 0.4 }); }
     if (k.off && k.v > 6 && Math.random() < 0.6) f.puff(...back((Math.random() - 0.5) * 1.6), { color: this.dust(), size: 0.7, life: 0.5, vy: 2.2, spread: 1.4, g: 4, grow: 1, a: 0.7 });
-    if (b) f.puff(...back((Math.random() - 0.5) * 0.8, 1.8), { color: k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff', '#7fe04a'][(Math.random() * 4) | 0] : Math.random() < 0.5 ? '#ffcf4a' : '#ff7a2e', glow: 2, size: k.comet > 0 ? 0.9 : 0.45, life: 0.35, spread: 1.2, vy: 0.6 });
+    if (b) f.puff(...back((Math.random() - 0.5) * 0.8, 1.8), { color: k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff', '#7fe04a'][(Math.random() * 4) | 0] : k.trailC ? k.trailC[(Math.random() * k.trailC.length) | 0] : Math.random() < 0.5 ? '#ffcf4a' : '#ff7a2e', glow: 2, size: k.comet > 0 ? 0.9 : 0.45, life: 0.35, spread: 1.2, vy: 0.6 });
     if (k.slow > 0 && this.race.time < 2 && Math.random() < 0.3) f.puff(...back(0, 1.4), { color: '#555a66', size: 0.8, life: 0.8, vy: 1.6, spread: 0.6, grow: 1.5, a: 0.6 });
   }
   syncPools(dt) {

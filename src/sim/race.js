@@ -63,6 +63,7 @@ export class Race {
     if (this.state === 'race' && this.isOver()) { this.state = 'over'; this.closeOut(); this.emit('over'); }
   }
   isOver() {
+    if (this.extra) return false;
     const hum = this.karts.filter((k) => k.human >= 0), all = this.karts.every((k) => k.done);
     if (all) return true;
     if (hum.length && hum.every((k) => k.done)) return this.time > Math.max(...hum.map((k) => k.finish)) + 3;
@@ -79,6 +80,7 @@ export class Race {
 
   boost(k, dur, mul = 1.35) { k.boost = Math.max(k.boost, dur); k.boostMul = k.boost > dur ? Math.max(k.boostMul, mul) : mul; if (k.spin <= 0) k.v = Math.max(k.v, Math.min(k.v + 5, this.cls.speed * k.stat.speed * 1.12)); }
   hit(k, by, why = 'hit', at = null) {
+    if (this.extra?.boss && by && by !== k) return false; // on the same side
     if (k.held || k.fall > 0 || k.safe > 0 || k.comet > 0 || k.done) return false;
     if (k.bubble > 0) { k.bubble = 0; k.safe = 0.6; this.emit('pop', k); return false; }
     k.spin = k.assist === 'little' ? 0.7 : why === 'stone' ? 0.75 : 1.0; k.trail = false; k.safe = 2.6; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.v *= 0.3; k.coins = Math.max(0, k.coins - 2);
@@ -89,8 +91,8 @@ export class Race {
 
   drive(k, raw, dt) {
     const T = this.track, inp = k.in, base = this.cls.speed * k.stat.speed;
-    if (raw) Object.assign(inp, raw); else think(this, k, inp, dt);
-    if (k.comet > 0) { think(this, k, inp, dt); inp.gas = 1; }
+    const mind = this.mind ?? think; if (raw) Object.assign(inp, raw); else mind(this, k, inp, dt);
+    if (k.comet > 0) { mind(this, k, inp, dt); inp.gas = 1; }
     else if (raw && k.assist !== 'off') this.assist(k, inp, dt);
     for (const f of ['spin', 'safe', 'slow', 'boost', 'pad', 'wall', 'bubble', 'comet', 'hop', 'crest']) if (k[f] > 0) k[f] = Math.max(0, k[f] - dt);
     if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) this.giveItem(k); }
@@ -208,7 +210,7 @@ export class Race {
     if (little) for (const b of T.branches) { if (b.shut) continue; // pushing the stick towards a side road just before it is how a small child picks the way
       const g = T.delta(k.ms, b.from); if (k.path === T && g < 26 && g > -b.z0 * b.ds * 0.45 && Math.abs(inp.steer) > 0.3) ai.take = Math.sign(inp.steer) === b.side ? b : ai.take === b ? null : ai.take;
     }
-    const g = k._auto ?? (k._auto = blank()); think(this, k, g, dt, true);
+    const g = k._auto ?? (k._auto = blank()); (this.mind ?? think)(this, k, g, dt, true);
     const edge = (from, span) => { // how soon the kart would leave the road on its present heading, 0..1
       const P = k.path, ahead = k.loc.lat - Math.sin(wrapAngle(k.a - k.loc.a)) * Math.max(0, k.v) * 0.7 - P.sample(P.k, k.loc.s + 10) * 45;
       return clamp((Math.abs(ahead) - P.hw * from) / (P.hw * span), 0, 1);
@@ -225,7 +227,7 @@ export class Race {
     const ks = this.karts;
     for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
       const a = ks[i], b = ks[j], dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
-      if (d2 > 4 * R * R || Math.abs(a.y - b.y) > 2 || d2 < 1e-6 || a.held || b.held) continue;
+      if (d2 > 4 * R * R || Math.abs(a.y - b.y) > 2 || d2 < 1e-6 || a.held || b.held || a.out2 || b.out2) continue;
       const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, wa = a.stat.weight, wb = b.stat.weight, pa = wb / (wa + wb), pb = 1 - pa, o = 2 * R - d;
       a.x -= nx * o * pa; a.z -= nz * o * pa; b.x += nx * o * pb; b.z += nz * o * pb;
       const rel = (Math.sin(a.a) * a.v - Math.sin(b.a) * b.v) * nx + (Math.cos(a.a) * a.v - Math.cos(b.a) * b.v) * nz, q = clamp(rel, 0, 12) * 0.55 + 1.5;
@@ -238,7 +240,7 @@ export class Race {
   pickups(dt) {
     const T = this.track;
     for (const b of T.boxes) if (b.off > 0) b.off -= dt; else for (const k of this.karts) {
-      const dx = k.x - b.x, dz = k.z - b.z; if (dx * dx + dz * dz > 5.5 || Math.abs(k.y - b.y) > 3) continue;
+      if (k.out2) continue; const dx = k.x - b.x, dz = k.z - b.z; if (dx * dx + dz * dz > 5.5 || Math.abs(k.y - b.y) > 3) continue;
       b.off = 2.2; this.emit('box', k, { x: b.x, y: b.y, z: b.z }); if (!k.item && k.roll <= 0 && !k.done) k.roll = k.human >= 0 ? 1.1 : 0.6; break;
     }
     for (const c of T.coins) if (c.off > 0) c.off -= dt; else for (const k of this.karts) {
@@ -247,7 +249,7 @@ export class Race {
     }
   }
   giveItem(k) {
-    k.roll = 0; const n = this.karts.length, f = n > 1 ? (k.rank - 1) / (n - 1) : 0.5; // 0 = leading, 1 = last
+    k.roll = 0; if (this.extra?.pick) { k.item = this.extra.pick(k); k.uses = ITEMS[k.item].uses ?? 1; k.ai.use = 0.4 + this.rnd() * 1.6; this.emit('item', k, { item: k.item }); return; } const n = this.karts.length, f = n > 1 ? (k.rank - 1) / (n - 1) : 0.5; // 0 = leading, 1 = last
     const w = ITEM_IDS.map((id) => { const a = ITEMS[id].w; return f < 0.5 ? lerp(a[0], a[1], f * 2) : lerp(a[1], a[2], f * 2 - 1); });
     let r = this.rnd() * w.reduce((a, b) => a + b, 0), i = 0; while ((r -= w[i]) > 0) i++;
     k.item = ITEM_IDS[i]; k.uses = ITEMS[k.item].uses ?? 1; k.ai.use = (0.8 + this.rnd() * 3) * (k.ai.per.hold ?? 1); this.emit('item', k, { item: k.item });
@@ -274,17 +276,17 @@ export class Race {
   useItem(k, back, fwd) {
     const it = k.item; if (!it || k.spin > 0 || k.comet > 0) return;
     if (--k.uses <= 0) k.item = null; this.emit('use', k, { item: it });
-    const shot = (o) => this.shots.push({ id: this.uid++, by: k, life: 6, path: k.path, s: k.loc.s, ms: k.ms, prog: k.prog, lat: k.loc.lat, vl: 0, x: k.x, y: k.y, z: k.z, ...o }), aim = -Math.sin(wrapAngle(k.a - k.loc.a)), rest = this.karts.filter((o) => o !== k && !o.done);
+    const shot = (o) => this.shots.push({ id: this.uid++, by: k, life: 6, path: k.path, s: k.loc.s, ms: k.ms, prog: k.prog, lat: k.loc.lat, vl: 0, x: k.x, y: k.y, z: k.z, ...o }), aim = -Math.sin(wrapAngle(k.a - k.loc.a)), foe = this.extra?.mark, rest = foe ? [foe] : this.karts.filter((o) => o !== k && !o.done);
     switch (it) {
       case 'soda': this.boost(k, 1.5, 1.45); break;
       case 'soda3': this.boost(k, 0.95, 1.4); break; // three smaller cans
       case 'banana': case 'banana3': this.drop(k, fwd); break;
       case 'sling': shot({ kind: 'stone', v: back ? -34 : Math.max(k.v, 10) + 40, vl: back ? 0 : aim * (k.v + 40), life: 1.6, mark: rest.filter((o) => { const g = o.prog - k.prog; return o.path === k.path && (back ? g < -3 && g > -45 : g > 3 && g < 50) && Math.abs(o.loc.lat - k.loc.lat - (back ? 0 : aim * g)) < 3.2; }).sort((a, b) => Math.abs(a.prog - k.prog) - Math.abs(b.prog - k.prog))[0] }); break; // a fair shot curls in slightly; a wild one misses
       case 'snow': shot({ kind: 'snow', v: back ? -18 : Math.max(k.v, 10) + 24, vl: back ? 0 : aim * (k.v + 24) }); break;
-      case 'missile': case 'missile3': shot({ kind: 'missile', v: this.cls.speed * 1.85, tgt: rest.filter((o) => o.rank < k.rank).sort((a, b) => b.rank - a.rank)[0], life: 9 }); break;
+      case 'missile': case 'missile3': shot({ kind: 'missile', v: this.cls.speed * 1.85, tgt: foe ?? rest.filter((o) => o.rank < k.rank).sort((a, b) => b.rank - a.rank)[0], life: 9 }); break;
       case 'hen': shot({ kind: 'hen', v: this.cls.speed * 2.3, tgt: rest.sort((a, b) => a.rank - b.rank)[0], life: 22 }); break;
       case 'bubble': k.bubble = 10; this.boost(k, 0.5, 1.25); break;
-      case 'boom': this.live?.boom(k.x, k.y + 0.5, k.z, 14, 16); this.boost(k, 0.7, 1.28); for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
+      case 'boom': this.live?.boom(k.x, k.y + 0.5, k.z, 14, 16); this.boost(k, 0.7, 1.28); if (foe) { if (Math.hypot(foe.x - k.x, foe.z - k.z) < 17) this.extra.hurt(2, k); break; } for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
       case 'comet': k.comet = 3.4; k.safe = 3.9; k.spin = 0; break;
       case 'roar': for (const o of rest) if (o.rank < k.rank) { if (o.bubble > 0) { o.bubble = 0; this.emit('pop', o); } else if (!o.comet) { o.slow = o.assist === 'little' ? 0.8 : 2.0; o.drift = 0; o.driftT = 0; this.emit('roared', o); } } break;
     }
@@ -297,7 +299,7 @@ export class Race {
     const ms = T.lapS(q.path, q.s); q.prog += T.delta(q.ms, ms); q.ms = ms;
   }
   stepShots(dt) {
-    for (const q of this.shots) {
+    if (this.fly) this.fly(this, dt); else for (const q of this.shots) {
       q.life -= dt; q.age = (q.age ?? 0) + dt; const t = q.kind === 'hen' ? q.tgt : null; if (q.dive && t.done) { q.life = 0; continue; }
       if (t && !t.done && (q.dive || (q.age > 0.4 && t.prog - q.prog < 34 && Math.hypot(t.x - q.x, t.z - q.z) < 60))) { // close enough: she stops following the road and dives straight at the leader
         q.dive = true; const dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz) || 1, m = Math.min(d, q.v * dt); q.x += (dx / d) * m; q.z += (dz / d) * m; q.y += (t.y - q.y) * Math.min(1, 6 * dt); q.up = (q.up ?? 0) * Math.exp(-4 * dt); q.a = Math.atan2(dx, dz); q.prog = t.prog - d;
@@ -309,7 +311,7 @@ export class Race {
       else { q.lat += clamp(P.sample(P.line, q.s) - q.lat, -8 * dt, 8 * dt); q.life = Math.min(q.life, 3); }
       const p = P.point(q.s, q.lat); q.x = p.x; q.y = p.y; q.z = p.z; q.a = p.a;
       const high = q.kind === 'hen' && (!q.tgt || q.tgt.prog - q.prog > 26); q.up = (q.up ?? 0) + ((high ? 4.5 : 0) - (q.up ?? 0)) * Math.min(1, 5 * dt); // the hen flies over everyone until she reaches the leader
-      if (!high) for (const k of this.karts) {
+      if (!high && !this.extra?.boss) for (const k of this.karts) {
         if (q.miss === k || (k === q.by && q.age < (q.kind === 'missile' ? 0.8 : 3)) || (q.kind === 'hen' && k !== q.tgt)) continue; const dx = k.x - q.x, dz = k.z - q.z;
         if (dx * dx + dz * dz < 5.6 && Math.abs(k.y - q.y) < 2.4) {
           if (k.trail && Math.sin(k.a) * dx + Math.cos(k.a) * dz > 0) { k.trail = false; if (--k.uses <= 0) k.item = null; k.safe = Math.max(k.safe, 0.5); q.life = 0; this.emit('block', k); break; } // came from behind, hit the banana
@@ -322,6 +324,7 @@ export class Race {
     this.drops = this.drops.filter((g) => g.life > 0);
   }
   rankKarts() {
+    if (this.extra && this.state === 'over') return;
     const o = [...this.karts].sort((a, b) => (a.done && b.done ? a.finish - b.finish : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
     o.forEach((k, i) => (k.rank = i + 1)); this.order = o;
     const hum = this.karts.filter((k) => k.human >= 0 && !k.done), ref = hum.length ? Math.max(...hum.map((k) => k.prog)) : null;

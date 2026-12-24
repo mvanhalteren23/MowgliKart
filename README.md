@@ -27,6 +27,14 @@ Keyboard: W A S D + Space + E, or arrows + right Shift + Enter.
 ## The native Xbox app (`native/`)
 The same game as a real Xbox app: C++ on Diligent Engine (DirectX 12) in place of the browser. The rules in `src/sim/` are shared, so both versions race the same way.
 
+**What only the native version has**
+- *Living courses*: Jolt physics moves about 230 loose things per course; crates, pots and snowmen smash; big hits tumble karts. Boulders, barrels and a falling tree come down as the pack arrives.
+- *Weather and time of day*: rain, storms, snow, fog and (in Robot Works) power cuts, with a moving sun. Wet and snowy roads slide, and storms shut a side road.
+- *Open land*: gaps in the barrier lead to coins, items and one hidden star per course. Stay out too long and that course's giant throws you back, three coins lighter.
+- *Battle* (three arenas), *Boss Hunt* (five giants), and a *Sticker Book* whose 34 stickers unlock hats, boost trails and two karts.
+
+Little Driver karts ignore slippery weather and spin rather than tumble. Time Trial is always dry daylight (night on Lantern Wall) with nothing in the way, so times stay fair.
+
 **Install it** (needs the console in Developer Mode, see Microsoft's "Xbox Developer Mode activation" page)
 1. In Dev Home on the console, turn on *Treat UWP apps as games by default* before installing. Without it the game gets less memory and graphics power.
 2. In Dev Home turn on Remote Access and open the address it shows in a browser on the same Wi-Fi.
@@ -35,7 +43,7 @@ The same game as a real Xbox app: C++ on Diligent Engine (DirectX 12) in place o
 
 **Build it**: every push to `xbox-native` runs `.github/workflows/xbox.yml`, which makes the package (`MowgliKart-Xbox`), installs and starts it on Windows, and plays the script in `native/tools/ci.txt` on DirectX 12 (`shots`). The package is signed with a throwaway certificate made for each build.
 
-**Work on it**: `node native/tools/bundle.mjs` bundles `native/js` into `native/assets/game.js`; `native/tools/bake.py` exports the courses from the web version; the `karttest` target runs scripts without a window on Linux or Windows.
+**Work on it**: `node native/tools/bundle.mjs` bundles `native/js` into `native/assets/game.js`; `native/tools/bake.py` exports the courses from the web version; the `karttest` target runs scripts without a window on Linux or Windows. `src/sim/live.js` holds the living-course rules, `src/sim/modes.js` battles, bosses and arenas, `native/src/core/phys.cpp` the Jolt side, `native/js/{sky,giants,physics,rewards}.js` the rest. `art/extras.py` models the giants, props, hats and prize karts; `art/stickers.py` photographs them for the book.
 
 ## Modes
 Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (five races, trophies per speed), Quick Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.

@@ -216,7 +216,7 @@ export class World {
       for (let t = 0; t < want * 14 && list.length < want; t++) {
         let x, z; if (r() < 0.7) { const s = r() * T.length, p = T.point(s, (r() < 0.5 ? -1 : 1) * (T.limit + (k.big ? 13 : 4) + r() * r() * 55)); x = p.x; z = p.z; } else { x = c.x + (r() - 0.5) * (c.w + 260); z = c.z + (r() - 0.5) * (c.d + 260); }
         const y = this.land(x, z), sc = k.s[0] + r() * (k.s[1] - k.s[0]); let near = Infinity; for (const [px, pz, , lim] of this.pts) near = Math.min(near, Math.hypot(px - x, pz - z) - lim);
-        if (near < (k.big ? 11 : 3.6) || (this.th.ocean && y < 1.4)) continue; const rad = k.big ? 9 : 3; if (taken.some((o) => Math.hypot(o[0] - x, o[1] - z) < rad + o[2])) continue; taken.push([x, z, k.big ? 6 : 1]);
+        if (near < (k.big ? (T.def.arena ? 19 : 11) : T.def.arena ? 11 : 3.6) || (this.th.ocean && y < 1.4)) continue; const rad = k.big ? 9 : 3; if (taken.some((o) => Math.hypot(o[0] - x, o[1] - z) < rad + o[2])) continue; taken.push([x, z, k.big ? 6 : 1]);
         const face = k.big ? Math.atan2(T.x[0] - x, T.z[0] - z) : r() * 6.28; list.push(M.compose(P.set(x, y - 0.25, z), q.setFromAxisAngle(Y, face), S.setScalar(sc)).clone());
       }
       this.chunks(k.g, list.map((m) => ({ m })), true);
@@ -224,6 +224,7 @@ export class World {
     const p = this.landGeo.attributes.position, col = this.landGeo.attributes.color; for (let i = 0; i < p.count; i++) { let k = 1; const x = p.getX(i), z = p.getZ(i); for (const o of taken) { const d = (o[0] - x) ** 2 + (o[1] - z) ** 2; if (d < 64) k *= 0.8 + 0.2 * (d / 64); } if (k < 1) { k = Math.max(0.55, k); col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); } }
   }
   furniture() { // start arch, line, crowd, balloons
+    if (this.T.def.arena) { const c = this.center(), th = this.th, k = new Kit(), y = this.T.y[0]; k.cyl(th.curb[0], 4.4, 4.9, 0.7, [c.x, y + 0.2, c.z], undefined, undefined, 28).cyl(th.curb[1], 3, 3.5, 0.5, [c.x, y + 0.7, c.z], undefined, undefined, 28).ball('#f5b81f', 1.1, [c.x, y + 1.0, c.z], [1, 0.6, 1], undefined, 20); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; k.ball(i % 2 ? '#f5b81f' : '#fff3d6', 0.34, [c.x + Math.sin(a) * 4, y + 0.68, c.z + Math.cos(a) * 4]); } this.g.add(k.build()); this.crowd = this.inst(new THREE.BoxGeometry(0.01, 0.01, 0.01).toNonIndexed(), 1, MAT.matte, false); this.seats = []; this.balloons = []; return; }
     const T = this.T, th = this.th, k = new Kit(), p = T.point(0, 0), w = T.limit + 0.8, at = (lat, y, f = 0) => { const q = T.point(f, lat); return [q.x, p.y + y, q.z]; };
     for (const s of [-1, 1]) k.cyl('#fff3d6', 0.55, 0.7, 9, at(s * w, 4.5)).ball('#f5b81f', 0.9, at(s * w, 9.4)); k.soft('#e8432e', w * 2, 2.3, 0.7, at(0, 8.1), [0, p.a, 0], undefined, 0.4);
     for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) k.box((i + j) % 2 ? '#1d1f26' : '#ffffff', 1, 0.5, 0.05, at(-w + 1.2 + (i * (w * 2 - 2.4)) / 25, 7.35 + j * 0.5, -0.4), [0, p.a, 0]);

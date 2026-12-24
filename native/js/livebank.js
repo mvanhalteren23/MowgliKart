@@ -1,0 +1,3 @@
+// Generated: where each living-course sound sits in live.mp3 [start, length], and the lengths of the weather loops.
+export const LIVE = {"smash": [0.145, 0.692], "knock": [0.957, 0.397], "thunder": [1.474, 3.113], "rumble": [4.707, 2.492], "timber": [7.319, 1.293], "splash": [8.733, 0.728], "roar_yeti": [9.581, 1.212], "roar_octo": [10.913, 1.504], "roar_gorilla": [12.537, 1.428], "roar_dragon": [14.085, 1.796], "roar_crane": [16.0, 1.473], "fling": [17.593, 0.767], "popped": [18.48, 0.369], "powerdown": [18.969, 1.338], "powerup": [20.427, 0.263]};
+export const LOOPS = {"rain": 7.31, "wind": 7.31}, PAD = 0.2;
