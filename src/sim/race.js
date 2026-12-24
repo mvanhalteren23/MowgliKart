@@ -25,7 +25,7 @@ export class Race {
         id: i, ...e, human: e.human ?? -1, assist: e.assist ?? 'off', in: blank(),
         x: p.x, y: p.y, z: p.z, a: p.a, v: 0, vy: 0, kx: 0, kz: 0, loc: { i: this.track.I(Math.round(s / this.track.ds)), s: this.track.wrap(s), lat, a: p.a }, prog: s,
         air: false, airT: 0, trick: 0, hop: 0, drift: 0, driftT: 0, tier: 0, lean: 0,
-        boost: 0, boostMul: 1, spin: 0, safe: 0, bubble: 0, slow: 0, comet: 0, draft: 0, pad: 0,
+        boost: 0, boostMul: 1, spin: 0, safe: 0, crest: 0, bubble: 0, slow: 0, comet: 0, draft: 0, pad: 0,
         coins: 0, item: null, uses: 0, roll: 0, rank: i + 1, lap: 0, lapStart: 0, lapTimes: [], done: false, finish: 0, revT: 0, wrong: 0, off: false, wall: 0, stuck: 0,
         ai: { off: (this.rnd() - 0.5) * 5, wob: this.rnd() * 9, skill: cls.ai * (1.012 - 0.0065 * this.rnd() * i), hold: 0, use: 0 },
       };
@@ -87,7 +87,7 @@ export class Race {
     if (raw) Object.assign(inp, raw); else think(this, k, inp, dt);
     if (k.comet > 0) { think(this, k, inp, dt); inp.gas = 1; }
     else if (raw && k.assist !== 'off') this.assist(k, inp, dt);
-    for (const f of ['spin', 'safe', 'slow', 'boost', 'pad', 'wall', 'bubble', 'comet', 'hop']) if (k[f] > 0) k[f] = Math.max(0, k[f] - dt);
+    for (const f of ['spin', 'safe', 'slow', 'boost', 'pad', 'wall', 'bubble', 'comet', 'hop', 'crest']) if (k[f] > 0) k[f] = Math.max(0, k[f] - dt);
     if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) this.giveItem(k); }
 
     /* speed */
@@ -153,7 +153,9 @@ export class Race {
     const h = T.height(k.loc.s, k.loc.lat);
     if (!k.air) {
       const next = k.y + k.vy * dt;
-      if (next - h > 0.35 && k.v > 8) { k.air = true; k.airT = 0; k.trick = 0; k.vy = clamp(k.vy, 3, 11); k.y += k.vy * dt; this.emit('jump', k); }
+      const crest = k.v > this.cls.speed * 0.7 && !k.drift && !k.spin ? T.crest(k.loc.s) : 0;
+      if (crest > 0.02 && k.v * k.v * crest > GRAV * 1.12 && k.crest <= 0) { k.crest = 0.9; k.air = true; k.airT = 0; k.trick = 0; k.vy = Math.max(3.4, k.v * ((T.sample(T.y, k.loc.s + 1) - T.sample(T.y, k.loc.s - 1)) / 2) + 3); k.y = h + 0.02; this.emit('jump', k, { crest: true }); }
+      else if (next - h > 0.35 && k.v > 8) { k.air = true; k.airT = 0; k.trick = 0; k.vy = clamp(k.vy, 3, 11); k.y += k.vy * dt; this.emit('jump', k); }
       else { k.vy = lerp(k.vy, (h - k.y) / dt, 0.5); k.vy = clamp(k.vy, -14, 14); k.y = h; }
     } else {
       k.airT += dt; k.vy -= GRAV * dt; k.y += k.vy * dt;

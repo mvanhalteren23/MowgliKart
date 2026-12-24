@@ -36,5 +36,6 @@ npm run check    # tests + production build into dist/
 - `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses.
 - `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
 - `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `soundbank.js` maps the clips).
+- `src/view/characters.js` holds the eight drivers and their animation.
 - `tests/` runs full eight-kart races on every course and speed, plus the assists, items, start timing and lap counting.
 - Test links: `?track=surf&players=2`, `&mode=trial`, `&cls=0..2`, `&laps=1`.

@@ -30,6 +30,9 @@ export class Track {
       this.x[i] = lerp(p[0], q[0], u); this.z[i] = lerp(p[1], q[1], u); this.y[i] = lerp(p[2], q[2], u);
     }
     const I = (i) => ((i % N) + N) % N; this.I = I;
+    for (const w of def.waves ?? []) { // rollers: a run of smooth humps, `n` of them, each `len` metres long and `h` high
+      const s0 = w.t * this.length, L = w.n * w.len; for (let i = 0; i < N; i++) { const d = this.wrap(i * this.ds - s0); if (d < L) this.y[i] += w.h * 0.5 * (1 - Math.cos((d / w.len) * 2 * Math.PI)); }
+    }
     for (let i = 0; i < N; i++) {
       const dx = this.x[I(i + 1)] - this.x[I(i - 1)], dz = this.z[I(i + 1)] - this.z[I(i - 1)], l = Math.hypot(dx, dz);
       this.tx[i] = dx / l; this.tz[i] = dz / l; this.ang[i] = Math.atan2(dx, dz);
@@ -60,6 +63,8 @@ export class Track {
     return 0;
   }
   height(s, lat) { return this.sample(this.y, s) - lat * this.sample(this.bank, s) + this.ramp(s); }
+  /** How sharply the road falls away over a crest at s (1/m); fast karts leave the ground when it is steep enough. */
+  crest(s) { const q = 5, y = this.y; return -(this.sample(y, s + q) + this.sample(y, s - q) - 2 * this.sample(y, s)) / (q * q); }
   point(s, lat, out = {}) {
     const a = this.heading(s); // right of forward (sin a, cos a) is (-cos a, sin a)
     out.x = this.sample(this.x, s) - Math.cos(a) * lat; out.z = this.sample(this.z, s) + Math.sin(a) * lat; out.y = this.height(s, lat); out.a = a;

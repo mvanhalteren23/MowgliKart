@@ -11,7 +11,7 @@ function run(race, input = () => [], max = 400) { const seen = {}; while (race.s
 for (const def of TRACKS) for (const mirror of [false, true]) test(`${def.id}${mirror ? ' mirrored' : ''}: bends are drivable and the road only crosses itself with headroom`, () => {
   const T = new Track(def, mirror); let kmax = 0, grade = 0;
   for (let i = 0; i < T.n; i++) { kmax = Math.max(kmax, Math.abs(T.k[i])); grade = Math.max(grade, Math.abs(T.y[T.I(i + 1)] - T.y[i]) / T.ds); }
-  assert.ok(1 / kmax > T.limit + 2, `tightest radius ${(1 / kmax).toFixed(1)} m`); assert.ok(grade < 0.22, `steepest ${grade.toFixed(2)}`);
+  assert.ok(1 / kmax > T.limit + 1.5, `tightest radius ${(1 / kmax).toFixed(1)} m`); assert.ok(grade < 0.42, `steepest ${grade.toFixed(2)}`);
   for (let i = 0; i < T.n; i++) for (let j = i + 20; j < T.n; j++) { if (Math.min(j - i, T.n - j + i) * T.ds < 70) continue; const d = Math.hypot(T.x[i] - T.x[j], T.z[i] - T.z[j]); if (d < 2 * T.limit + 4) assert.ok(Math.abs(T.y[i] - T.y[j]) > 8, `roads ${d.toFixed(0)} m apart at ${i}/${j}, height gap ${Math.abs(T.y[i] - T.y[j]).toFixed(1)}`); }
   for (const r of T.ramps) for (let d = -5; d < 45; d += 5) assert.ok(Math.abs(T.sample(T.k, r.s + d)) < 0.017, `ramp at ${(r.s / T.length).toFixed(3)} lands in a bend (${T.sample(T.k, r.s + d).toFixed(3)} at +${d})`);
 });

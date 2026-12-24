@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { World } from './world.js';
+import { MAT } from './kit.js';
 import { Fx } from './fx.js';
 import { Post } from './post.js';
-import { kartModel, hen, snowball, goo, driver } from './models.js';
+import { kartModel, hen, snowball, goo } from './models.js';
+import { pose } from './characters.js';
 import { KARTS, DRIVERS } from '../sim/roster.js';
 import { clamp, lerp, wrapAngle } from '../sim/track.js';
 export const TIER_COLOR = ['#ffffff', '#3fd0ff', '#ff9d1f', '#ff4fc3'];
-const V = THREE.Vector3;
+const V = THREE.Vector3, GHOST = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, opacity: 0.24 });
 
 /** Owns the renderer. One Stage per loaded race; 1-4 cameras drawn with scissor rectangles. */
 export class View {
@@ -43,10 +45,11 @@ export class View {
     const f = this.fx, k = e.k, m = k && this.karts[k.id], c = this.cams.filter((q) => q.id === k?.id), shake = (s) => c.forEach((q) => (q.shake = Math.max(q.shake, s)));
     switch (e.type) {
       case 'hop': m.hop = 0.24; break;
+      case 'use': if (['snow', 'hen', 'goo', 'roar'].includes(e.item)) { m.act = 'throw'; m.actT = 0; m.actBack = e.item === 'goo' || !!k.in.back; } break;
       case 'land': m.squash = clamp(e.t * 0.5, 0.08, 0.32); if (e.t > 0.35) { shake(0.25); f.burst(14, k.x, k.y + 0.2, k.z, { color: this.dust(), size: 0.9, life: 0.5, spread: 5, flat: 0.3, drag: 3, a: 0.7 }); } break;
       case 'trick': m.flip = 0.55; m.flipKind = (this.race.uid + k.id) % 2; f.burst(16, k.x, k.y + 1, k.z, { color: ['#ffd21f', '#ffffff', '#3fe0d0'], size: 0.4, life: 0.5, spread: 6 }); break;
       case 'mini': case 'pad': case 'slip': case 'launch': case 'trickBoost': f.burst(10, k.x, k.y + 0.6, k.z, { color: e.tier ? TIER_COLOR[e.tier] : '#ffb52e', size: 0.7, life: 0.4, spread: 5 }); break;
-      case 'spin': m.spin = 1; shake(0.5); f.burst(18, k.x, k.y + 1, k.z, { color: ['#ffffff', '#ffd21f'], size: 0.5, life: 0.6, spread: 7, g: 8, vy: 4 }); break;
+      case 'spin': m.spin = 1; if (e.by && e.by !== k) { const b = this.karts[e.by.id]; b.act = 'cheer'; b.actT = 0; } shake(0.5); f.burst(18, k.x, k.y + 1, k.z, { color: ['#ffffff', '#ffd21f'], size: 0.5, life: 0.6, spread: 7, g: 8, vy: 4 }); break;
       case 'burst': f.burst(24, k.x, k.y + 1, k.z, { color: e.kind === 'snow' ? '#ffffff' : ['#fffaf0', '#f0e0c0', '#e8432e'], size: 0.55, life: 0.8, spread: 7, g: 9, vy: 4 }); break;
       case 'pop': f.burst(18, k.x, k.y + 1, k.z, { color: '#a8f0ff', size: 0.5, life: 0.5, spread: 6 }); break;
       case 'wall': shake(0.3 * e.f + 0.1); f.burst(8, k.x, k.y + 0.5, k.z, { color: '#ffe08a', size: 0.25, life: 0.35, spread: 6 }); break;
@@ -68,7 +71,10 @@ export class View {
     m.squash = Math.max(0, m.squash - dt * 1.4); const s = m.squash * Math.cos(m.squash * 30), bob = Math.sin(this.time * 38 + k.id) * 0.012; m.body.scale.set(1 + s * 0.5, 1 - s + bob, 1 + s * 0.5); m.body.rotation.z += k.in.steer * 0.05 * (k.drift ? 0.4 : 1);
     const sm = k.comet > 0 ? 1.25 : k.slow > 0 && this.race.time > 2 ? 0.72 : 1; g.scale.setScalar(lerp(g.scale.x, sm, Math.min(1, 10 * dt)));
     m.wr = (m.wr ?? 0) + (k.v * dt) / m.r; const st = -k.in.steer * 0.42 + lean * 0.8; for (const w of m.front) w.rotation.set(m.wr, st, 0); m.rear.rotation.x = m.wr;
-    m.head.rotation.y += (-k.in.steer * 0.5 - m.head.rotation.y) * Math.min(1, 8 * dt); if (k.done) { m.driver.position.y += (Math.abs(Math.sin(this.time * 7 + k.id)) * 0.18 + 0.72 - m.driver.position.y) * 0.2; }
+    if (m.act) { m.actT += dt / (m.act === 'throw' ? 0.38 : 1.1); if (m.actT >= 1) m.act = null; }
+    let look = 0; if (!k.drift && k.v > 8) for (const o of this.race.karts) { const g = o.prog - k.prog, l = o.loc.lat - k.loc.lat; if (o !== k && Math.abs(g) < 2.6 && Math.abs(l) < 4.5) look = l > 0 ? -1.1 : 1.1; } // glance at whoever is alongside
+    if (!m.isFar) pose(m.rig, { steer: k.in.steer, speed: k.v / this.race.cls.speed, drift: k.drift, boost: k.boost > 0 || k.comet > 0, air: k.air && k.airT > 0.12, hit: k.spin > 0, act: m.act, u: m.actT, back: m.actBack, look, lookBack: k.lookBack, idle: this.race.state === 'count', done: k.done ? (k.rank <= 3 ? 'win' : k.rank >= 6 ? 'lose' : 'ok') : null }, dt, this.time + k.id * 1.7);
+    m.stars.visible = k.spin > 0; if (k.spin > 0) m.stars.rotation.y -= dt * 7;
     const b = k.boost > 0 || k.comet > 0; m.flames.visible = b; if (b) { m.flames.scale.set(1, 1, 0.8 + Math.random() * 0.7); m.flames.userData.mat.color.set(k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff'][Math.floor(this.time * 12) % 3] : '#ffb52e').multiplyScalar(2.4); }
     m.bub.visible = k.bubble > 0 && (k.bubble > 2 || Math.sin(this.time * 18) > 0); m.root.visible = !(k.safe > 0 && k.spin <= 0 && k.comet <= 0 && Math.sin(this.time * 34) < -0.3);
     const h = T.height(k.loc.s, k.loc.lat); m.blob.position.set(x, h + 0.09, z); m.blob.rotation.set(m.pitch * 0.9, a, m.roll); m.blob.scale.setScalar(clamp(1.1 - (y - h) * 0.12, 0.3, 1.1));
@@ -102,7 +108,10 @@ export class View {
     if (!this.race) return; this.time += dt; const race = this.race, r = this.r; race.karts.forEach((k, i) => this.poseKart(k, this.karts[i], al, dt)); if (!this.paused) { this.syncPools(dt); this.world.update(race.time, dt, this.fx); this.ambient(); this.fx.update(dt); }
     const n = this.attract ? 1 : this.cams.length, rs = this.rects(n), pr = this.pr; r.info.reset(); this.post.size(this.W * pr, this.H * pr); r.setRenderTarget(this.post.main); r.setScissorTest(false); r.setClearColor('#0d3b45'); r.clear(); r.setScissorTest(true); const sh = n <= 2 || (this.scale > 0.9 && this.quality !== 'fast'); this.world.sun.castShadow = sh; this.blobMat.opacity = sh ? 0.18 : 0.34;
     for (let i = 0; i < n; i++) { const c = this.cams[i], [x, y, w, h] = rs[i]; this.aim(c, rs[i], dt); const fwd = (this._fw ??= new V()); c.cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); if (sh) { this.world.aimSun(this.attract ? c.cam.position : this.karts[c.id].pos, fwd); r.shadowMap.needsUpdate = true; } this.fx.mat.uniforms.h.value = h * this.pr; // karts beyond this camera's detail range switch to the one-piece version
-      const lim = n > 1 ? 20 : 34; for (const m of this.karts) { const far = m.pos.distanceTo(c.cam.position) * (c.cam.fov / 62) > lim; if (m.isFar !== far) { m.isFar = far; m.far.visible = far; for (const o of m.near) o.visible = !far; } }
+      const lim = n > 1 ? 14 : 24; for (const m of this.karts) { 
+        const own = m === this.karts[c.id] && !this.attract, dx = m.pos.x - c.cam.position.x, dy = m.pos.y + 0.8 - c.cam.position.y, dz = m.pos.z - c.cam.position.z, dist = Math.hypot(dx, dy, dz); let mode = dist * (c.cam.fov / 62) > lim ? 1 : 0;
+        if (!own && !this.attract && dist < 9) { const t = this.karts[c.id].pos, ax = t.x - c.cam.position.x, ay = t.y + 0.8 - c.cam.position.y, az = t.z - c.cam.position.z, L = Math.hypot(ax, ay, az), f = (dx * ax + dy * ay + dz * az) / L, off = Math.sqrt(Math.max(0, dist * dist - f * f)); if (dist < 4.8 || (f > 0 && f < L - 1.4 && off < 2.3)) mode = 2; } // someone is blocking the view: show them as a ghost
+        if (m.mode !== mode) { m.mode = mode; m.isFar = mode === 1; m.far.visible = mode > 0; m.far.material = mode === 2 ? GHOST : MAT.toy; m.far.castShadow = mode !== 2; for (const o of m.near) o.visible = mode === 0; } }
       { const t = this.post.main; const fx = this.post.w / this.W, fy = this.post.h / this.H, x0 = Math.round(x * fx), y0 = Math.round((this.H - y - h) * fy); t.viewport.set(x0, y0, Math.round((x + w) * fx) - x0, Math.round((this.H - y) * fy) - y0); /* whole pixels, so no gap at the edges */ t.scissor.copy(t.viewport); t.scissorTest = true; r.setRenderTarget(t); }
       r.render(this.scene, c.cam); }
     { this.post.main.scissorTest = false; this.post.main.viewport.set(0, 0, this.post.w, this.post.h); this.post.finish(n === 1 ? 1 : n === 2 && this.W / this.H <= 1.2 ? 1 : 2, n > 2 || (n === 2 && this.W / this.H <= 1.2) ? 2 : 1, this.glow()); } r.setScissorTest(false); r.setRenderTarget(null);
@@ -112,10 +121,10 @@ export class View {
 
 /** Little turntable used on the garage screen: one kart + driver per player, drawn over the menu. */
 export class Garage {
-  constructor(view) { this.v = view; this.slots = []; this.scene = new THREE.Scene(); this.scene.environment = view.env; this.scene.environmentIntensity = 0.7; const s = new THREE.DirectionalLight('#fff3d6', 2.6); s.position.set(3, 6, 5); this.scene.add(s, new THREE.HemisphereLight('#e8fbff', '#c98a5a', 1.4)); const k = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.3, 0.3, 40), new THREE.MeshStandardMaterial({ color: '#f5b81f', roughness: 0.5 })); k.position.y = -0.15; this.base = k; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); this.cam.position.set(0, 2.7, 7.3); this.cam.lookAt(0, 0.95, 0); this.scene.add(k); this.t = 0; }
+  constructor(view) { this.v = view; this.slots = []; this.scene = new THREE.Scene(); this.scene.environment = view.env; this.scene.environmentIntensity = 0.7; const s = new THREE.DirectionalLight('#fff3d6', 2.6); s.position.set(3, 6, 5); this.scene.add(s, new THREE.HemisphereLight('#e8fbff', '#c98a5a', 1.4)); const k = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.3, 0.3, 40), new THREE.MeshStandardMaterial({ color: '#f5b81f', roughness: 0.5 })); k.position.y = -0.15; this.base = k; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); this.cam.position.set(0, 2.5, 7.4); this.cam.lookAt(0, 1.22, 0); this.scene.add(k); this.t = 0; }
   set(i, kart, drv) { const key = kart.id + drv.id; if (this.slots[i]?.key === key) return; if (this.slots[i]) this.scene.remove(this.slots[i].m.root); const m = kartModel(kart, drv); m.root.visible = false; this.scene.add(m.root); this.slots[i] = { key, m, pop: 1 }; }
-  draw(rects, dt) { this.t += dt; const r = this.v.r; r.shadowMap.needsUpdate = false; r.setScissorTest(true); rects.forEach((b, i) => { const s = this.slots[i]; if (!b || !s) return; this.slots.forEach((q) => q && (q.m.root.visible = false)); s.m.root.visible = true; s.pop = Math.max(0, s.pop - dt * 3); s.m.root.rotation.y = this.t * 0.8 + i; s.m.root.position.y = Math.sin(s.pop * Math.PI) * 0.5; s.m.flames.visible = s.m.bub.visible = false; this.cam.aspect = b.w / b.h; this.cam.fov = this.cam.aspect < 1.2 ? 30 * Math.min(1.7, 1.2 / this.cam.aspect) : 30; this.cam.updateProjectionMatrix(); r.setViewport(b.x, this.v.H - b.y - b.h, b.w, b.h); r.setScissor(b.x, this.v.H - b.y - b.h, b.w, b.h); r.clearDepth(); r.render(this.scene, this.cam); }); }
+  draw(rects, dt) { this.t += dt; const r = this.v.r; r.shadowMap.needsUpdate = false; r.setScissorTest(true); rects.forEach((b, i) => { const s = this.slots[i]; if (!b || !s) return; this.slots.forEach((q) => q && (q.m.root.visible = false)); s.m.root.visible = true; s.pop = Math.max(0, s.pop - dt * 3); s.m.root.rotation.y = Math.sin(this.t * 0.5 + i) * 0.95 + 0.15; s.m.root.position.y = Math.sin(s.pop * Math.PI) * 0.5; s.m.flames.visible = s.m.bub.visible = false; pose(s.m.rig, { idle: true }, dt, this.t + i * 2.3); this.cam.aspect = b.w / b.h; this.cam.fov = this.cam.aspect < 1.2 ? 30 * Math.min(1.7, 1.2 / this.cam.aspect) : 30; this.cam.updateProjectionMatrix(); r.setViewport(b.x, this.v.H - b.y - b.h, b.w, b.h); r.setScissor(b.x, this.v.H - b.y - b.h, b.w, b.h); r.clearDepth(); r.render(this.scene, this.cam); }); }
 }
-export { KARTS, DRIVERS, driver };
+export { KARTS, DRIVERS };
 View.prototype.addGhost = function (kart, drv) { const m = kartModel(kart, drv), mat = new THREE.MeshStandardMaterial({ color: '#d8f6ff', transparent: true, opacity: 0.3, depthWrite: false, emissive: '#5fd0ff', emissiveIntensity: 0.35 }); m.root.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } }); m.flames.visible = m.bub.visible = false; this.scene.add(m.root); this.ghost = m.root; };
 View.prototype.moveGhost = function (p, f) { const g = this.ghost; if (!g) return; const i = Math.min(p.length - 2, Math.floor(f)), a = p[i], b = p[i + 1]; if (!b) return; const u = Math.min(1, f - i); g.position.set(lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)); g.rotation.y = a[3] + wrapAngle(b[3] - a[3]) * u; g.visible = f < p.length; };
