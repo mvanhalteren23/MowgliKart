@@ -15,7 +15,7 @@ function look(m) { let k = kinds.get(m); if (k) return k; const c = m.color ? [m
 function send(g, k) {
   const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, N8 = new Int8Array(p.count * 4), T = new Uint8Array(p.count * 4), na = n?.array, ca = c?.array; const cut = k.kind === K.flame ? new Float32Array(p.count) : null;
   for (let i = 0; i < p.count; i++) { if (na) { N8[i * 4] = na[i * 3] * 127; N8[i * 4 + 1] = na[i * 3 + 1] * 127; N8[i * 4 + 2] = na[i * 3 + 2] * 127; } for (let j = 0; j < 3; j++) T[i * 4 + j] = ca ? Math.sqrt(Math.min(1, ca[i * 3 + j])) * 255 : 255; T[i * 4 + 3] = (k.rough ?? 0.5) * 255; if (cut) cut[i] = p.array[i * 3 + 2] / 1.3; }
-  let ix = g.index ? new Uint32Array(g.index.array) : null; if (!ix) { ix = new Uint32Array(p.count); for (let i = 0; i < p.count; i++) ix[i] = i; } return (g.gid = N.mesh(p.array, N8, T, null, ix, null, cut, k.metal ?? 0, 0));
+  let ix = g.index ? new Uint32Array(g.index.array) : null; if (!ix) { ix = new Uint32Array(p.count); for (let i = 0; i < p.count; i++) ix[i] = i; } if (marked) late.push(g); return (g.gid = N.mesh(p.array, N8, T, null, ix, null, cut, k.metal ?? 0, 0));
 }
 
 // ---------- moving things are written into one flat list: mesh, flags, 3x4 matrix, tint, kind and extras
@@ -40,12 +40,12 @@ export class Fx {
 const LOOK = { // how each theme is lit; the shapes and paint stay the same
   snow: { sunI: 2.35, expo: 0.84, wet: 0, mist: 0.08, spec: 0.8, h: [0.5, 0.34] }, beach: { sunI: 2.7, expo: 0.84, wet: 0, mist: 0.02, spec: 0.8, h: [0.5, 0.36] }, jungle: { sunI: 2.9, expo: 0.92, wet: 0, mist: 0.2, spec: 0.7, h: [0.44, 0.36] }, night: { sunI: 1.15, expo: 1.08, wet: 0.9, mist: 0.3, spec: 1, h: [0.36, 0.32] }, robot: { sunI: 1.9, expo: 0.95, wet: 0, mist: 0.12, spec: 1, h: [0.5, 0.36] },
 };
-let boxG, coinG, glassG, marked = false, sea = null; const live = (g, rough, metal) => send(g, { kind: K.lit, rough, metal });
+let boxG, coinG, glassG, marked = false, sea = null; const late = []; /* shapes sent after a course loaded: the next course reuses their slots, so they must be sent again */ const live = (g, rough, metal) => send(g, { kind: K.lit, rough, metal });
 const GREEN = { snow: 0, beach: 1.1, jungle: 2.2, night: 1.3, robot: 0 };
 class Course {
   constructor(track, def, mirror) {
     if (!marked) { marked = true; boxG = live(boxGeometry(), 0.3, 0); coinG = live(coinGeometry(), 0.2, 1); glassG = live(new THREE.BoxGeometry(1.5, 1.5, 1.5), 0.1, 0); for (const h of Object.values(HAZARD)) h().traverse((o) => { if (o.isMesh) o.geometry.gid ?? send(o.geometry, look(o.material)); }); Course.grass = tuft(); N.mark(); }
-    N.reset(); kindsCourse(this, def, mirror); this.T = track; this.th = THEMES[track.def.theme]; this.haz = track.hazards.map((h) => HAZARD[h.kind]()); this.root = new THREE.Group(); this.root.add(...this.haz);
+    N.reset(); for (const g of late) g.gid = undefined; late.length = 0; kindsCourse(this, def, mirror); this.T = track; this.th = THEMES[track.def.theme]; this.haz = track.hazards.map((h) => HAZARD[h.kind]()); this.root = new THREE.Group(); this.root.add(...this.haz);
     const inst = (gid, flags, kind, c, a, em) => ({ instanceMatrix: {}, setMatrixAt: (i, M) => { if (M.elements[0] * M.elements[0] + M.elements[2] * M.elements[2] > 1e-4) put(gid, all + flags, M.elements, c, a, kind, em); } });
     this.boxes = inst(boxG, 3, K.lit, [1, 1, 1], 1, 0.35); this.glass = inst(glassG, 6, K.glass, [0.02, 0.57, 0.48], 0.2, 0.25); this.coins = inst(coinG, 3, K.lit, [1, 1, 1], 1, 0.35); this.crowd = { setMatrixAt() {}, instanceMatrix: {}, frustumCulled: true }; this.seats = []; this.balloons = []; this.padMat = { uniforms: { t: {} } }; this.sun = {}; this.own = [];
   }

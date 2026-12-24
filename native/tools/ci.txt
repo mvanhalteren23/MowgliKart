@@ -36,6 +36,9 @@ js T.quick("dragon",{players:4});T.skip(14)
 shot four
 js T.quick("surf",{mirror:1,mode:"watch"});T.skip(20)
 shot mirror
+# flames and bubbles must still be flames and bubbles after several courses have come and gone
+js T.quick("dragon",{players:4});T.skip(12);for(const k of T.G.race.karts){k.boost=1.5;k.bubble=3}T.skip(0.3)
+shot boost
 # every course twice more, to catch memory that is not handed back
 js for(let q=0;q<2;q++)for(const t of ["yeti","surf","jungle","dragon","robot"]){T.quick(t,{players:q?2:1});T.skip(8)}
 js T.quick("robot",{mode:"cup",laps:1});T.skip(80)
