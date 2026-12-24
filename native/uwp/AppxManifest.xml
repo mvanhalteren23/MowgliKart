@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
+  <Identity Name="MowgliKart" Publisher="CN=MowgliKart" Version="1.0.0.0" ProcessorArchitecture="x64" />
+  <Properties><DisplayName>Mowgli Kart</DisplayName><PublisherDisplayName>Mowgli Kart</PublisherDisplayName><Logo>Logo\store.png</Logo></Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Xbox" MinVersion="10.0.18362.0" MaxVersionTested="10.0.22621.0" />
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.18362.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+  <Resources><Resource Language="en-us" /></Resources>
+  <Applications>
+    <Application Id="App" Executable="MowgliKart.exe" EntryPoint="MowgliKart.App">
+      <uap:VisualElements DisplayName="Mowgli Kart" Description="Kart racing for the whole family" BackgroundColor="#0d3b45" Square150x150Logo="Logo\sq150.png" Square44x44Logo="Logo\sq44.png">
+        <uap:DefaultTile Wide310x150Logo="Logo\wide.png" />
+        <uap:SplashScreen Image="Logo\splash.png" BackgroundColor="#0d3b45" />
+        <uap:InitialRotationPreference><uap:Rotation Preference="landscape" /></uap:InitialRotationPreference>
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+  <Capabilities><rescap:Capability Name="expandedResources" /></Capabilities>
+</Package>

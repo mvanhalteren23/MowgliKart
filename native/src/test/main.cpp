@@ -1,0 +1,52 @@
+// Headless runner: the whole game without a window, for Linux (Vulkan) and Windows (DirectX 12). Writes PNG pictures.
+//   karttest <assets> <outdir> script.txt      each line: "js <code>" | "run <seconds>" | "shot <name>" | "pad <n> <key=value ...>" | "size w h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <chrono>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include "app.h"
+#include "MapHelper.hpp"
+#if defined(_WIN32)
+#    include "EngineFactoryD3D12.h"
+#else
+#    include "EngineFactoryVk.h"
+#endif
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
+using namespace Diligent;
+static void DILIGENT_CALL_TYPE onMsg(DEBUG_MESSAGE_SEVERITY s, const Char* m, const Char*, const Char*, int) { if (s >= DEBUG_MESSAGE_SEVERITY_WARNING) { printf("[gfx%d] %s\n", int(s), m); fflush(stdout); } }
+int main(int argc, char** argv) {
+    if (argc < 4) { puts("karttest <assets> <outdir> <script>"); return 2; }
+    RefCntAutoPtr<IRenderDevice> dev; RefCntAutoPtr<IDeviceContext> ctx;
+#if defined(_WIN32)
+    auto* fac = GetEngineFactoryD3D12(); fac->SetMessageCallback(onMsg); fac->LoadD3D12(); EngineD3D12CreateInfo ci; ci.GraphicsAPIVersion = {11, 0};
+    { Uint32 n = 0; fac->EnumerateAdapters({11, 0}, n, nullptr); std::vector<GraphicsAdapterInfo> a(n); fac->EnumerateAdapters({11, 0}, n, a.data()); for (Uint32 i = 0; i < n; i++) { printf("adapter %u %s\n", i, a[i].Description); ci.AdapterId = i; } }
+#else
+    auto* fac = GetEngineFactoryVk(); fac->SetMessageCallback(onMsg); EngineVkCreateInfo ci;
+#endif
+#if defined(_WIN32)
+    fac->CreateDeviceAndContextsD3D12(ci, &dev, &ctx);
+#else
+    fac->CreateDeviceAndContextsVk(ci, &dev, &ctx);
+#endif
+    if (!dev) { puts("no device"); return 1; }
+    printf("device: %s\n", dev->GetAdapterInfo().Description);
+    Host h; h.assets = argv[1]; h.save = argv[2]; h.log = [](const char* s) { printf("%s\n", s); fflush(stdout); };
+    int W = 1280, Ht = 720; std::ifstream f(argv[3]); std::string line; std::vector<std::string> cmds; while (std::getline(f, line)) if (!line.empty() && line[0] != '#') { if (line.rfind("size ", 0) == 0) sscanf(line.c_str(), "size %d %d", &W, &Ht); else cmds.push_back(line); }
+    h.width = W; h.height = Ht; TextureDesc td; td.Name = "screen"; td.Type = RESOURCE_DIM_TEX_2D; td.Width = W; td.Height = Ht; td.Format = TEX_FORMAT_RGBA8_UNORM; td.BindFlags = BIND_RENDER_TARGET | BIND_SHADER_RESOURCE; RefCntAutoPtr<ITexture> tex; dev->CreateTexture(td, nullptr, &tex);
+    td.Name = "readback"; td.BindFlags = BIND_NONE; td.Usage = USAGE_STAGING; td.CPUAccessFlags = CPU_ACCESS_READ; RefCntAutoPtr<ITexture> rb; dev->CreateTexture(td, nullptr, &rb); auto* rtv = tex->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET);
+    if (!app::init(h, dev, ctx, fac, TEX_FORMAT_RGBA8_UNORM)) return 1;
+    auto t0 = std::chrono::steady_clock::now(); auto since = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }; while (!app::load()) {} printf("loaded in %.2fs\n", since());
+    Pad pads[4]; int frames = 0; auto step = [&] { app::frame(1.0 / 60, pads, rtv); ctx->Flush(); ctx->FinishFrame(); dev->ReleaseStaleResources(); if (++frames % 4 == 0) ctx->WaitForIdle(); };
+    for (auto& c : cmds) {
+        std::istringstream in(c); std::string op; in >> op;
+        if (op == "js") app::eval(c.c_str() + 3);
+        else if (op == "run") { double s; in >> s; t0 = std::chrono::steady_clock::now(); int n = int(s * 60 + .5); for (int i = 0; i < n; i++) step(); printf("run %.1fs: %.1f ms a frame\n", s, since() * 1000 / std::max(1, n)); fflush(stdout); }
+        else if (op == "pad") { int i; in >> i; Pad& p = pads[i & 3]; p = Pad(); p.on = true; std::string kv; while (in >> kv) { auto e = kv.find('='); std::string k = kv.substr(0, e); float v = e == std::string::npos ? 1.f : float(atof(kv.c_str() + e + 1)); if (k == "lx") p.lx = v; else if (k == "ly") p.ly = v; else if (k == "rt") p.rt = v; else if (k == "lt") p.lt = v; else { static const char* N[] = {"A", "B", "X", "Y", "LB", "RB", "View", "Menu", "Up", "Down", "Left", "Right"}; for (int b = 0; b < 12; b++) if (k == N[b]) p.btn |= 1u << b; } } }
+        else if (op == "shot") { std::string n; in >> n; step(); CopyTextureAttribs ca(tex, RESOURCE_STATE_TRANSITION_MODE_TRANSITION, rb, RESOURCE_STATE_TRANSITION_MODE_TRANSITION); ctx->CopyTexture(ca); ctx->WaitForIdle(); MappedTextureSubresource m; ctx->MapTextureSubresource(rb, 0, 0, MAP_READ, MAP_FLAG_DO_NOT_WAIT, nullptr, m); std::vector<uint8_t> px(size_t(W) * Ht * 4); for (int y = 0; y < Ht; y++) memcpy(&px[size_t(y) * W * 4], static_cast<uint8_t*>(m.pData) + y * m.Stride, size_t(W) * 4); ctx->UnmapTextureSubresource(rb, 0, 0); for (size_t i = 3; i < px.size(); i += 4) px[i] = 255; stbi_write_png((std::string(argv[2]) + "/" + n + ".png").c_str(), W, Ht, 4, px.data(), W * 4); printf("shot %s\n", n.c_str()); }
+    }
+    ctx->WaitForIdle(); app::shutdown(); puts("ok"); return 0;
+}

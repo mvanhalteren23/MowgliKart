@@ -1,0 +1,58 @@
+name: Xbox app
+on:
+  workflow_dispatch:
+  push:
+    branches: [xbox-native]
+    paths: ['native/**', 'src/**', '.github/workflows/xbox.yml']
+concurrency: { group: xbox-${{ github.ref }}, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the Windows tools
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $sdk = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          $ver = (Get-ChildItem "$sdk\bin" -Directory | Where-Object { $_.Name -like '10.*' -and (Test-Path "$($_.FullName)\x64\makeappx.exe") } | Sort-Object Name | Select-Object -Last 1).Name
+          "VS=$vs" >> $env:GITHUB_ENV; "SDKVER=$ver" >> $env:GITHUB_ENV; "SDKBIN=$sdk\bin\$ver\x64" >> $env:GITHUB_ENV; "D3DC=$sdk\Redist\D3D\x64\d3dcompiler_47.dll" >> $env:GITHUB_ENV
+          Write-Host "VS $vs SDK $ver"
+      - name: Build the Xbox app
+        shell: cmd
+        run: |
+          call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64 uwp %SDKVER%
+          cmake -S native -B out-uwp -G Ninja -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DCMAKE_BUILD_TYPE=Release || exit /b 1
+          cmake --build out-uwp --target MowgliKart -- -k 0
+      - name: Package and sign
+        shell: pwsh
+        run: |
+          $s = "stage"; New-Item -ItemType Directory -Force $s, dist | Out-Null
+          Copy-Item (Get-ChildItem out-uwp -Recurse -Filter MowgliKart.exe | Select-Object -First 1).FullName $s
+          Copy-Item native\assets $s\assets -Recurse; Copy-Item native\uwp\Logo $s\Logo -Recurse; Copy-Item $env:D3DC $s
+          [xml]$m = Get-Content native\uwp\AppxManifest.xml; $m.Package.Identity.Version = "1.0.${{ github.run_number }}.0"; $m.Save("$PWD\$s\AppxManifest.xml")
+          $pkg = "dist\MowgliKart_1.0.${{ github.run_number }}.0_x64.msix"
+          & "$env:SDKBIN\makeappx.exe" pack /o /d $s /p $pkg; if ($LASTEXITCODE) { exit 1 }
+          $c = New-SelfSignedCertificate -Type Custom -Subject "CN=MowgliKart" -KeyUsage DigitalSignature -FriendlyName "Mowgli Kart" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          & "$env:SDKBIN\signtool.exe" sign /fd SHA256 /sha1 $c.Thumbprint $pkg; if ($LASTEXITCODE) { exit 1 }
+          Export-Certificate -Cert $c -FilePath dist\MowgliKart.cer | Out-Null
+          Get-ChildItem dist | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with: { name: MowgliKart-Xbox, path: dist, if-no-files-found: error }
+  windows-test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and draw with DirectX 12
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cmake -S native -B out -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
+          cmake --build out --target karttest -- -k 0 || exit /b 1
+          mkdir shots
+          out\karttest.exe native\assets\ shots\ native\tools\ci.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots, if-no-files-found: ignore }

@@ -1,0 +1,3 @@
+size 1280 720
+run 0.1
+shot clear
