@@ -1,0 +1,100 @@
+// Scenes: reuses the shared game's posing, cameras and events, and describes the result to the renderer.
+import * as THREE from 'three';
+import { View } from '../../src/view/view.js';
+import { World, THEMES } from '../../src/view/world.js';
+import { MAT } from '../../src/view/kit.js';
+import { kartModel, HAZARD, boxGeometry, coinGeometry } from '../../src/view/models.js';
+import { pose } from '../../src/view/characters.js';
+import { MODEL } from './models3d.js';
+const K = { lit: 0, road: 1, verge: 2, ground: 3, board: 4, belt: 5, cloud: 6, ridge: 7, glow: 8, model: 9, grass: 10, sea: 11, pad: 12, pool: 13, sign: 14, glass: 15, flame: 16, bubble: 17, leaf: 18 };
+const lin = (c) => { const q = new THREE.Color(c); return [q.r, q.g, q.b]; }, all = 256 * 15;
+
+/** Give a script-built shape to the renderer the first time it is drawn. */
+const kinds = new Map();
+function look(m) { let k = kinds.get(m); if (k) return k; const c = m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1]; k = m === MODEL ? { kind: K.model, c, a: 1, cast: 1 } : m === MAT.glow ? { kind: K.glow, c: [1, 1, 1], a: 1 } : m.blending === THREE.AdditiveBlending ? { kind: K.flame, c, a: 1, see: 1, live: m } : m.transparent ? { kind: m.opacity > 0.27 && m.opacity < 0.29 ? K.bubble : K.glass, c, a: m.opacity, see: 1, em: m.emissiveIntensity > 0 && m.emissive?.b > 0.5 ? 0.6 : 0 } : { kind: K.lit, c: m.vertexColors ? [1, 1, 1] : c, a: 1, cast: 1, rough: m.isMeshLambertMaterial ? 0.85 : m.roughness ?? 0.6, metal: m.metalness ?? 0, em: m.emissiveIntensity && m.emissive?.r > 0 ? 0.12 : 0 }; kinds.set(m, k); return k; }
+function send(g, k) {
+  const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, N8 = new Int8Array(p.count * 4), T = new Uint8Array(p.count * 4), na = n?.array, ca = c?.array; const cut = k.kind === K.flame ? new Float32Array(p.count) : null;
+  for (let i = 0; i < p.count; i++) { if (na) { N8[i * 4] = na[i * 3] * 127; N8[i * 4 + 1] = na[i * 3 + 1] * 127; N8[i * 4 + 2] = na[i * 3 + 2] * 127; } for (let j = 0; j < 3; j++) T[i * 4 + j] = ca ? Math.sqrt(Math.min(1, ca[i * 3 + j])) * 255 : 255; T[i * 4 + 3] = (k.rough ?? 0.5) * 255; if (cut) cut[i] = p.array[i * 3 + 2] / 1.3; }
+  let ix = g.index ? new Uint32Array(g.index.array) : null; if (!ix) { ix = new Uint32Array(p.count); for (let i = 0; i < p.count; i++) ix[i] = i; } return (g.gid = N.mesh(p.array, N8, T, null, ix, null, cut, k.metal ?? 0, 0));
+}
+
+// ---------- moving things are written into one flat list: mesh, flags, 3x4 matrix, tint, kind and extras
+const DL = new Float32Array(22 * 6000); let dn = 0;
+function put(gid, flags, e, c, a, kind, em = 0, sp = 0) { const o = dn++ * 22; if (o + 22 > DL.length) { dn--; return; } DL[o] = gid; DL[o + 1] = flags; DL[o + 2] = e[0]; DL[o + 3] = e[4]; DL[o + 4] = e[8]; DL[o + 5] = e[12]; DL[o + 6] = e[1]; DL[o + 7] = e[5]; DL[o + 8] = e[9]; DL[o + 9] = e[13]; DL[o + 10] = e[2]; DL[o + 11] = e[6]; DL[o + 12] = e[10]; DL[o + 13] = e[14]; DL[o + 14] = c[0]; DL[o + 15] = c[1]; DL[o + 16] = c[2]; DL[o + 17] = a; DL[o + 18] = kind; DL[o + 19] = 0; DL[o + 20] = em; DL[o + 21] = sp; }
+function collect(o, mask, ghost, parent) {
+  if (!o.visible) return; o.updateMatrix(); if (parent) o.matrixWorld.multiplyMatrices(parent, o.matrix); else o.matrixWorld.copy(o.matrix);
+  if (o.isMesh && o.geometry.gid !== 0) { const k = look(o.material), gid = o.geometry.gid ?? send(o.geometry, k); if (k.live) { k.c[0] = k.live.color.r; k.c[1] = k.live.color.g; k.c[2] = k.live.color.b; }
+    if (mask) put(gid, mask + (k.see ? 4 : 0) + (k.cast && !k.see ? 1 : 0) + (k.see || k.kind === K.lit ? 2 : 0), o.matrixWorld.elements, k.c, k.a, k.kind, k.em ?? 0); if (ghost && !k.see) put(gid, ghost + 6, o.matrixWorld.elements, [0.75, 0.85, 1], 0.1, K.glass, 0); }
+  const l = o.children; for (let i = 0; i < l.length; i++) collect(l[i], mask, ghost, o.matrixWorld);
+}
+
+// ---------- sparks and smoke: scripts say where, the renderer flies them
+const SP = new Float32Array(18 * 2048); let sn = 0; const tint = new Map(), C = new THREE.Color();
+export class Fx {
+  puff(x, y, z, o) { if (sn >= 2048) return; let c = tint.get(o.color); if (!c) { C.set(o.color); tint.set(o.color, (c = [C.r, C.g, C.b])); } const i = sn++ * 18, g = o.glow ?? 1; SP[i] = x; SP[i + 1] = y; SP[i + 2] = z; SP[i + 3] = c[0] * g; SP[i + 4] = c[1] * g; SP[i + 5] = c[2] * g; SP[i + 6] = o.a ?? 1; SP[i + 7] = o.size; SP[i + 8] = o.life; SP[i + 9] = o.vx ?? 0; SP[i + 10] = o.vy ?? 0; SP[i + 11] = o.vz ?? 0; SP[i + 12] = o.spread ?? 0; SP[i + 13] = o.flat ?? 1; SP[i + 14] = o.g ?? 0; SP[i + 15] = o.drag ?? 0; SP[i + 16] = o.grow ?? 0; SP[i + 17] = o.jit ?? 0; }
+  burst(n, x, y, z, o) { const many = Array.isArray(o.color); for (let i = 0; i < n; i++) this.puff(x, y, z, many ? { ...o, color: o.color[i % o.color.length] } : o); }
+  update() {}
+}
+
+// ---------- the course: scenery comes ready-made from file, only boxes, coins and hazards are alive
+const LOOK = { // how each theme is lit; the shapes and paint stay the same
+  snow: { sunI: 3.4, expo: 1.0, wet: 0, mist: 0.1, spec: 1, h: [0.62, 0.42] }, beach: { sunI: 3.6, expo: 1.0, wet: 0, mist: 0.03, spec: 1, h: [0.62, 0.42] }, jungle: { sunI: 3.3, expo: 1.04, wet: 0, mist: 0.24, spec: 0.9, h: [0.55, 0.42] }, night: { sunI: 1.25, expo: 1.12, wet: 0.9, mist: 0.34, spec: 1, h: [0.42, 0.36] }, robot: { sunI: 2.2, expo: 1.0, wet: 0, mist: 0.14, spec: 1, h: [0.6, 0.4] },
+};
+let boxG, coinG, glassG, marked = false, sea = null; const live = (g, rough, metal) => send(g, { kind: K.lit, rough, metal });
+const GREEN = { snow: 0, beach: 0.55, jungle: 1.5, night: 0.85, robot: 0 };
+class Course {
+  constructor(track, def, mirror) {
+    if (!marked) { marked = true; boxG = live(boxGeometry(), 0.3, 0); coinG = live(coinGeometry(), 0.2, 1); glassG = live(new THREE.BoxGeometry(1.5, 1.5, 1.5), 0.1, 0); for (const h of Object.values(HAZARD)) h().traverse((o) => { if (o.isMesh) o.geometry.gid ?? send(o.geometry, look(o.material)); }); Course.grass = tuft(); N.mark(); }
+    N.reset(); kindsCourse(this, def, mirror); this.T = track; this.th = THEMES[track.def.theme]; this.haz = track.hazards.map((h) => HAZARD[h.kind]()); this.root = new THREE.Group(); this.root.add(...this.haz);
+    const inst = (gid, flags, kind, c, a, em) => ({ instanceMatrix: {}, setMatrixAt: (i, M) => { if (M.elements[0] * M.elements[0] + M.elements[2] * M.elements[2] > 1e-4) put(gid, all + flags, M.elements, c, a, kind, em); } });
+    this.boxes = inst(boxG, 3, K.lit, [1, 1, 1], 1, 0.35); this.glass = inst(glassG, 6, K.glass, [0.02, 0.57, 0.48], 0.2, 0.25); this.coins = inst(coinG, 3, K.lit, [1, 1, 1], 1, 0.35); this.crowd = { setMatrixAt() {}, instanceMatrix: {}, frustumCulled: true }; this.seats = []; this.balloons = []; this.padMat = { uniforms: { t: {} } }; this.sun = {}; this.own = [];
+  }
+  update(t, dt, fx) { World.prototype.update.call(this, t, dt, fx); collect(this.root, all, 0, null); }
+}
+function tuft() { // three bent blades; the shader sways, colours and fades them
+  const P = [], I = [], U = [], n = []; for (let b = 0; b < 5; b++) { const a = b * 1.257 + 0.3, dx = Math.cos(a), dz = Math.sin(a), ox = Math.cos(a * 2.3) * 0.16, oz = Math.sin(a * 2.9) * 0.16, w = 0.055, h = 0.75 + 0.25 * Math.sin(b * 2.1), s = P.length / 3; for (const [q, y, l] of [[w, 0, 0], [w * 0.7, h * 0.5, 0.1], [0, h, 0.32]]) for (const e of q ? [-1, 1] : [0]) { P.push(ox - dz * e * q + dx * l, y, oz + dx * e * q + dz * l); U.push(0, y); n.push(dx * 90, 60, dz * 90, 0); } I.push(s, s + 1, s + 2, s + 2, s + 1, s + 3, s + 2, s + 3, s + 4); }
+  return N.mesh(new Float32Array(P), new Int8Array(n), null, null, new Uint32Array(I), new Float32Array(U), null, 0, 0);
+}
+function kindsCourse(self, def, mirror) {
+  const b = N.read(`course_${def.id}${mirror ? '_m' : ''}.bin`), l = new DataView(b).getUint32(0, true), h = JSON.parse(N.str(b, 4, l)), B = 4 + l, theme = h.theme, th = h.th, L = LOOK[theme], ids = new Map(); const F = ([o, n]) => new Float32Array(b, B + o, n), U8 = ([o, n]) => new Uint8Array(b, B + o, n), U32 = ([o, n]) => new Uint32Array(b, B + o, n), tex = h.texs.map((t) => N.tex(U8(t))), ground = [];
+  for (const it of h.items) {
+    const g = it.g; if (it.kind === 'sea') { sea = self; const n = 150, S = 1500, P = new Float32Array((n + 1) ** 2 * 3), I = new Uint32Array(n * n * 6); let q = 0; const cv = (u) => Math.sign(u) * (Math.abs(u) * 0.25 + 0.75 * u * u); for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) { P[q++] = h.center[0] + cv((x / n) * 2 - 1) * S / 2; P[q++] = 0.6; P[q++] = h.center[1] + cv((z / n) * 2 - 1) * S / 2; } q = 0; for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const a = z * (n + 1) + x; I.set([a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2], q); q += 6; } N.fixed(N.mesh(P, null, null, null, I, null, null, 0, 0), new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), null, K.sea, 0, 0, 0, 1, 1, 1, 4 + 2); continue; }
+    const key = g.p[0]; let id = ids.get(key); if (id === undefined) { id = N.mesh(F(g.p), new Int8Array(b, B + g.n[0], g.n[1]), U8(g.c), null, U32(g.i), g.u ? F(g.u) : null, g.k ? F(g.k) : null, it.metal, 0); ids.set(key, id); } if (it.kind === 'ground') ground.push(g);
+    const many = it.m[1] > 12 && it.kind === 'lit' && it.cast && theme !== 'robot' && !it.ic; let kind = K[it.kind]; if (many) kind = K.leaf; const see = ['pad', 'pool', 'sign'].includes(it.kind), two = see || ['road', 'verge', 'belt', 'grass'].includes(it.kind) || many, cast = it.cast || ['ground', 'board'].includes(it.kind) ? 1 : 0, sp = it.anim === 1 ? 20 + it.av[0] : it.anim === 2 ? 2 : it.anim === 3 ? 3 : 0, wall = it.kind === 'lit' && it.ic;
+    N.fixed(id, F(it.m), it.ic ? U8(it.ic) : null, kind, it.t >= 0 ? tex[it.t] : 0, 0, sp, 1, 1, 1, (cast || wall ? 1 : 0) + (two ? 2 : 0) + (see ? 4 : 0));
+  }
+  const D = GREEN[theme]; if (D) { const pts = []; const T = self.track ?? null; for (const g of ground) N.grass(Course.grass, F(g.p), U8(g.c), U32(g.i), Course.pts, D, theme === 'beach' ? 0.55 : 0.62, 82, theme === 'beach' ? 1 : 0); }
+  N.seal(); self.lamps = h.lamps; const c = (q, k = 1) => lin(q).map((v) => v * k);
+  N.env(new Float32Array([...th.dir, L.sunI, ...c(th.sun), th.night ? 1 : 0, ...c(th.sky[0]), L.expo, ...c(th.sky[1]), th.indoor ? 1 : 0, ...c(th.sky[2]), L.wet, ...c(th.hemi[0], L.h[0] * th.hemi[2]), L.spec, ...c(th.hemi[1], L.h[1] * th.hemi[2]), ['snow', 'beach', 'jungle', 'night', 'robot'].indexOf(theme), ...c(th.fog[0]), th.fog[1], th.fog[2] * 1.25, L.mist, h.center[4] - 2, 0]));
+}
+
+// ---------- the view
+const LB = new Float32Array(8 * 400), VB = new Float32Array(24 * 8); let ln = 0, vn = 0;
+const light = (x, y, z, r, a, b, c, push = 0) => { const o = ln * 8; if (o + 8 > LB.length) return; ln++; LB[o] = x; LB[o + 1] = y; LB[o + 2] = z; LB[o + 3] = r; LB[o + 4] = a; LB[o + 5] = b; LB[o + 6] = c; LB[o + 7] = push; };
+function camera(r, cam, focus, boost, fade, over) { const o = vn++ * 24, e = cam.matrixWorld.elements; VB.set([...r, e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[12], e[13], e[14], cam.fov, cam.aspect, focus.x, focus.y, focus.z, boost, fade, over], o); }
+export class NView {
+  constructor() { this.cams = []; this.W = 1920; this.H = 1080; this.fx = new Fx(); this.stage = []; this.fade = 1; this.r = { info: { reset() {} } }; }
+  load(race, follow) {
+    this.race = race; Course.pts = (() => { const p = []; for (const P of [race.track, ...race.track.branches]) for (let i = 0; i < P.n; i += 2) p.push(P.x[i], P.z[i], P.limit); return new Float32Array(p); })();
+    this.scene = new THREE.Group(); this.world = new Course(race.track, race.track.def, race.mirror); this.karts = race.karts.map((k) => { const m = kartModel(k.kart, k.driver); m.far.visible = false; return { ...m, blob: { position: new THREE.Vector3(), rotation: new THREE.Euler(), scale: new THREE.Vector3() }, prev: this.pose(k), roll: 0, squash: 0, spin: 0, pitch: 0, flip: 0 }; });
+    this.pool = { hen: [], snow: [], stone: [], missile: [] }; this.dropPool = []; this.follow = follow; this.cams = follow.map((id) => ({ id, cam: new THREE.PerspectiveCamera(62, 1, 0.3, 1100), a: race.karts[id]?.a ?? 0, y: null, fov: 62, shake: 0, roll: 0 })); this.time = 0; this.tour = 0; this.ghost = null; this.fade = 1; N.spawn(SP, -1);
+  }
+  unload() { this.race = null; }
+  render(al, dt) {
+    dn = ln = vn = 0; this.fade = Math.max(0, this.fade - dt * 1.8); if (this.race) this.course(al, dt); for (const s of this.stage) this.booth(s, dt); N.draw(DL, dn); N.lights(LB, ln); N.views(VB, vn); N.spawn(SP, sn, this.paused ? 0 : dt); sn = 0; }
+  course(al, dt) {
+    this.time += dt; const race = this.race, night = this.world.th.night, dim = night || this.world.th.indoor; race.karts.forEach((k, i) => this.poseKart(k, this.karts[i], al, dt)); if (!this.paused) { this.syncPools(dt); this.ambient(); } this.world.update(race.time, this.paused ? 0 : dt, this.fx);
+    const n = this.attract ? 1 : this.cams.length, rs = this.rects(n); for (let i = 0; i < n; i++) { const c = this.cams[i], [x, y, w, h] = rs[i], k = race.karts[c.id]; this.aim(c, rs[i], dt); const b = (k.boost > 0 || k.comet > 0) && !k.done && !this.attract ? 1 : 0; c.bz = (c.bz ?? 0) + (b - (c.bz ?? 0)) * Math.min(1, 7 * dt); camera([x / 1920, y / 1080, w / 1920, h / 1080], c.cam, this.karts[c.id].pos, c.bz * 0.8, this.fade, 0); }
+    race.karts.forEach((k, j) => { const m = this.karts[j]; let show = all, ghost = 0; if (!this.attract) for (let i = 0; i < n; i++) { const c = this.cams[i]; if (c.id === j) continue; const p = c.cam.position, t = this.karts[c.id].pos, dx = m.pos.x - p.x, dy = m.pos.y + 0.8 - p.y, dz = m.pos.z - p.z, d = Math.hypot(dx, dy, dz); if (d > 9) continue; const ax = t.x - p.x, ay = t.y + 0.8 - p.y, az = t.z - p.z, L = Math.hypot(ax, ay, az), f = (dx * ax + dy * ay + dz * az) / L, off = Math.sqrt(Math.max(0, d * d - f * f)); if (d < 4.4 || (f > 0 && f < L - 1.4 && off < 2.1)) { show -= 256 << i; ghost += 256 << i; } }
+      collect(m.root, show, ghost, null); const s = Math.sin(m.a), q = Math.cos(m.a), { x, y, z } = m.pos; light(x, y + 0.5, z, 2.6, 0, 0, 0, 1); if (!m.root.visible) return;
+      if (dim) { const e = night ? 1 : 0.45; light(x + s * 5.5, y + 1.3, z + q * 5.5, 11, 5 * e, 4.1 * e, 2.6 * e); light(x - s * 2.2, y + 0.7, z - q * 2.2, 4.5, 2.2 * e, 0.12 * e, 0.08 * e); }
+      if (k.boost > 0 || k.comet > 0) { const f = 0.8 + Math.random() * 0.4, c = k.comet > 0 ? [[8, 1, 5], [8, 6, 1], [1, 6, 9]][Math.floor(this.time * 9) % 3] : [9, 4.2, 0.9]; light(x - s * 2.6, y + 0.8, z - q * 2.6, 9, c[0] * f, c[1] * f, c[2] * f); } else if (k.drift && k.tier) { const c = [0, [0.6, 4, 7], [7, 3, 0.4], [7, 1, 4.5]][k.tier]; light(x - s * 1.3, y + 0.3, z - q * 1.3, 5, ...c); } });
+    if (this.ghost) collect(this.ghost, all, 0, null); for (const o of this.scene.children) collect(o, all, 0, null); const lp = this.world.lamps; for (let i = 0; i < lp.length; i += 3) light(lp[i], lp[i + 1] + 3.2, lp[i + 2], 13, 6.5, 2.5, 0.75);
+    for (const q of race.shots) if (q.kind === 'missile' || q.kind === 'hen') light(q.x, q.y + 1, q.z, 8, 7, 3, 0.7);
+  }
+  /** A kart on a turntable, drawn inside a menu. */
+  booth(s, dt) { if (!s) return; const { m, r, i } = s; s.t = (s.t ?? i * 2.3) + dt; s.pop = Math.max(0, s.pop - dt * 3); m.root.rotation.y = Math.sin(s.t * 0.5) * 0.95 + 0.15; m.root.position.y = Math.sin(s.pop * Math.PI) * 0.5; m.flames.visible = m.bub.visible = m.far.visible = false; pose(m.rig, { idle: true }, dt, s.t); collect(m.root, 256 << (4 + i), 0, null); const c = (s.cam ??= new THREE.PerspectiveCamera()); c.position.set(0, 2.35, 7.2); c.lookAt(0, 1.22, 0); c.aspect = r[2] / r[3]; c.fov = c.aspect < 1.2 ? 30 * Math.min(1.6, 1.2 / c.aspect) : 30; c.updateMatrixWorld(); camera([r[0] / 1920, r[1] / 1080, r[2] / 1920, r[3] / 1080], c, { x: 0, y: 1, z: 0 }, 0, 0, i + 1); }
+  setStage(i, kart, drv, r) { const key = kart.id + drv.id, s = this.stage[i]; if (s?.key === key) { s.r = r; return; } this.stage[i] = { key, m: kartModel(kart, drv), r, i, pop: 1, t: s?.t }; }
+}
+for (const k of ['pose', 'snapshot', 'onEvent', 'dust', 'poseKart', 'syncPools', 'aim', 'ambient', 'rects', 'look', 'addGhost', 'moveGhost']) NView.prototype[k] = View.prototype[k];
+// shared code adds and removes objects through the scene; a plain group with add() is enough

@@ -47,6 +47,7 @@ endif()
 file(GLOB CORE_SRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.cpp)
 add_library(kart STATIC ${CORE_SRC})
 target_include_directories(kart PUBLIC src/core third_party)
+target_compile_features(kart PUBLIC cxx_std_20)
 target_link_libraries(kart PUBLIC Diligent-BuildSettings Diligent-GraphicsEngine Diligent-Common Diligent-GraphicsTools Diligent-GraphicsAccessories qjs_core)
 
 if(WIN32)

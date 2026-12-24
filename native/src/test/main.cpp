@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     auto* fac = GetEngineFactoryD3D12(); fac->SetMessageCallback(onMsg); fac->LoadD3D12(); EngineD3D12CreateInfo ci; ci.GraphicsAPIVersion = {11, 0};
     { Uint32 n = 0; fac->EnumerateAdapters({11, 0}, n, nullptr); std::vector<GraphicsAdapterInfo> a(n); fac->EnumerateAdapters({11, 0}, n, a.data()); for (Uint32 i = 0; i < n; i++) { printf("adapter %u %s\n", i, a[i].Description); ci.AdapterId = i; } }
 #else
-    auto* fac = GetEngineFactoryVk(); fac->SetMessageCallback(onMsg); EngineVkCreateInfo ci;
+    auto* fac = GetEngineFactoryVk(); fac->SetMessageCallback(onMsg); EngineVkCreateInfo ci; ci.DynamicHeapSize = 192 << 20;
 #endif
 #if defined(_WIN32)
     fac->CreateDeviceAndContextsD3D12(ci, &dev, &ctx);

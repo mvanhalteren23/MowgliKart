@@ -7,7 +7,7 @@ struct Inst { float r[12]; float tint[4]; float misc[4]; }; // misc: kind, textu
 struct Mesh { uint32_t base = 0, first = 0, count = 0; float c[3]{}, r = 0; };
 struct Light { float p[4], c[4]; };
 struct Env { float dir[3], sunI, sun[3], night, skyA[3], expo, skyB[3], indoor, skyC[3], wet, hemiA[3], spec, hemiB[3], theme, fog[3], fogN, fogF, mist, mistY, pad; };
-struct ViewDesc { float rect[4]; float cam[12]; float fov, aspect, focus[3], boost, fade, overlay; }; // rect in 0..1; cam = right, up, back, position
+struct ViewDesc { float rect[4]; float cam[12]; float fov, aspect, focus[3], boost, fade, overlay; }; static_assert(sizeof(ViewDesc) == 96, "24 floats"); // rect in 0..1; cam = right, up, back, position
 enum Kind { Lit, Road, Verge, Ground, Board, Belt, Cloud, Ridge, Glow, Model, Grass, Sea, Pad, Pool, Sign, Glass, Flame, Bubble, Leaf };
 bool init(const Host& h, Diligent::IRenderDevice* d, Diligent::IDeviceContext* c, Diligent::IEngineFactory* f, Diligent::TEXTURE_FORMAT out);
 bool step();                          // one piece of start-up work; true when done

@@ -1,0 +1,5 @@
+// Bundles the scripts into assets/game.js, and copies sounds and fonts beside it.
+import { build } from 'esbuild'; import { cpSync, mkdirSync } from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), swap = { name: 'swap', setup(b) { b.onResolve({ filter: /models3d\.js$/ }, () => ({ path: R + '/js/models3d.js' })); b.onResolve({ filter: /BufferGeometryUtils\.js$/ }, (a) => (a.importer.endsWith('merge.js') ? undefined : { path: R + '/js/merge.js' })); b.onResolve({ filter: /RoomEnvironment|\/post\.js$/ }, () => ({ path: R + '/js/none.js' })); } };
+await build({ entryPoints: [R + '/js/main.js'], bundle: true, format: 'iife', target: 'es2022', outfile: R + '/assets/game.js', plugins: [swap], minify: true, keepNames: false, legalComments: 'none', define: { 'import.meta.url': '""' }, logLevel: 'warning' });
+mkdirSync(R + '/assets/audio', { recursive: true }); cpSync(R + '/../public/audio', R + '/assets/audio', { recursive: true });
