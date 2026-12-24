@@ -1,7 +1,44 @@
-size 1280 720
+# Plays the game on DirectX 12 (software graphics on the build machine) and takes pictures.
+size 1920 1080
 pad 0
-js T.quick("dragon");T.skip(13)
-run 0.05
+run 0.5
+shot title
+pad 0 A
+run 0.1
+pad 0
+run 0.4
+shot home
+pad 0 A
+run 0.1
+pad 0
+run 0.5
+shot garage
+pad 0 A
+run 0.1
+pad 0
+run 0.8
+shot courses
+js T.quick("jungle");T.skip(14)
+shot jungle
+js T.quick("surf");T.skip(26)
+shot surf
+js T.quick("yeti");T.skip(20)
+shot yeti
+js T.quick("dragon");T.skip(17)
 shot night
-js T.quick("surf",{players:4});T.skip(12)
+js T.quick("robot");T.skip(4)
+wav race 5
+shot robot
+pad 1
+pad 2
+pad 3
+js T.quick("dragon",{players:4});T.skip(14)
 shot four
+js T.quick("surf",{mirror:1,mode:"watch"});T.skip(20)
+shot mirror
+# every course twice more, to catch memory that is not handed back
+js for(let q=0;q<2;q++)for(const t of ["yeti","surf","jungle","dragon","robot"]){T.quick(t,{players:q?2:1});T.skip(8)}
+js T.quick("robot",{mode:"cup",laps:1});T.skip(80)
+js N.log("cup screen "+T.G.screen)
+run 0.3
+shot results

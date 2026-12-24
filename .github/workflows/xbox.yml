@@ -45,6 +45,26 @@ jobs:
           Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with: { name: MowgliKart-Xbox, path: dist, if-no-files-found: error }
+      - name: Install the package here and start it
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force proof | Out-Null
+          Import-Certificate -FilePath dist\MowgliKart.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowAllTrustedApps /d 1 | Out-Null
+          Add-AppxPackage dist\Microsoft.VCLibs.x64.14.00.appx -ErrorAction Continue
+          Add-AppxPackage (Get-ChildItem dist\*.msix).FullName
+          $p = Get-AppxPackage MowgliKart; $p | Format-List PackageFullName, InstallLocation
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!App"
+          Start-Sleep 45
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i); try { $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\proof\screen.png") } catch { Write-Host $_ }
+          $q = Get-Process MowgliKart -ErrorAction SilentlyContinue; Write-Host "still running: $([bool]$q) memory MB: $([int]($q.WorkingSet64 / 1MB))"
+          $l = "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)\LocalState\boot.log"; if (Test-Path $l) { Get-Content $l; Copy-Item $l proof } else { Write-Host "no boot log" }
+          Get-WinEvent -LogName Application -MaxEvents 40 | Where-Object { $_.Message -match 'MowgliKart' } | Select-Object -First 4 | Format-List TimeCreated, Message
+          if (-not $q) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: proof, path: proof, if-no-files-found: ignore }
   windows-test:
     runs-on: windows-2022
     steps:
