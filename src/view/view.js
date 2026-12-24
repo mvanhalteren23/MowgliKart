@@ -95,7 +95,7 @@ export class View {
     if (!m.isFar) pose(m.rig, { steer: k.in.steer, speed: k.v / this.race.cls.speed, drift: k.drift, boost: k.boost > 0 || k.comet > 0, air: k.air && k.airT > 0.12, hit: k.spin > 0, act: m.act, u: m.actT, back: m.actBack, look, lookBack: k.lookBack, idle: this.race.state === 'count', done: k.done ? (k.rank <= 3 ? 'win' : k.rank >= 6 ? 'lose' : 'ok') : null }, dt, this.time + k.id * 1.7);
     m.stars.visible = k.spin > 0; if (k.spin > 0) m.stars.rotation.y -= dt * 7;
     const b = k.boost > 0 || k.comet > 0; m.flames.visible = b; if (b) { m.flames.scale.set(1, 1, 0.8 + Math.random() * 0.7); m.flames.userData.mat.color.set(k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff'][Math.floor(this.time * 12) % 3] : '#ffb52e').multiplyScalar(2.4); }
-    m.bub.visible = k.bubble > 0 && (k.bubble > 2 || Math.sin(this.time * 18) > 0); m.root.visible = !(k.safe > 0 && k.spin <= 0 && k.comet <= 0 && Math.sin(this.time * 34) < -0.3);
+    m.bub.visible = k.bubble > 0 && (k.bubble > 2 || Math.sin(this.time * 18) > 0); m.root.visible = !(k.safe > 0 && !k.held && !k.q && k.spin <= 0 && k.comet <= 0 && Math.sin(this.time * 34) < -0.3);
     const h = T.height(k.loc.s, k.loc.lat); m.blob.position.set(x, h + 0.09, z); m.blob.rotation.set(m.pitch * 0.9, a, m.roll); m.blob.scale.setScalar(clamp(1.1 - (y - h) * 0.12, 0.3, 1.1)); if (this.race.live) this.wildPose(k, m, g, a, lean, dt);
     // trails
     const f = this.fx, sn = Math.sin(a - lean), cs = Math.cos(a - lean), back = (side, d = 1.05) => [x - sn * d - cs * side, y + 0.15, z - cs * d + sn * side];
