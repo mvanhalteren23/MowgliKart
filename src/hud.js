@@ -14,7 +14,7 @@ export class Hud {
       el.style.cssText = `left:${x + L}px;top:${y + U}px;width:${w - L - R}px;height:${h - U - D}px;font-size:${Math.max(9, Math.min(h / 30, w / 44))}px;--pc:${PCOL[race.karts[id].human] ?? '#fff'}`;
       el.innerHTML = `<div class="tl"><div class="item"><div class="ic"></div><span class="n"></span></div>${n > 1 ? `<span class="who">P${race.karts[id].human + 1}</span>` : ''}</div><div class="tr"><div class="lap"></div><div class="time"></div></div><div class="bl"><div class="rank"><b></b><i></i></div><div class="coins">${ICON.coin}<b>0</b></div></div>${n <= 2 ? `<div class="br">${map()}</div>` : ''}<div class="msg"></div><div class="warn">!</div><div class="wrong">Turn around</div><div class="speed"></div>`;
       this.root.append(el); const q = (s) => el.querySelector(s); return { el, id, item: q('.item'), ic: q('.ic'), n: q('.n'), lap: q('.lap'), time: q('.time'), rank: q('.rank'), rb: q('.rank b'), ri: q('.rank i'), coins: q('.coins b'), msg: q('.msg'), warn: q('.warn'), wrong: q('.wrong'), speed: q('.speed'), dots: [...el.querySelectorAll('.map > circle')], was: {} }; });
-    if (n > 2) { const m = document.createElement('div'); m.className = 'midmap'; m.innerHTML = map(); this.root.append(m); this.mid = [...m.querySelectorAll('.map > circle')]; } else this.mid = null;
+    if (n > 2) { const m = document.createElement('div'); m.className = 'midmap' + (n === 3 ? ' corner' : ''); m.innerHTML = map(); this.root.append(m); this.mid = [...m.querySelectorAll('.map > circle')]; } else this.mid = null;
     this.big = document.createElement('div'); this.big.className = 'count'; this.root.append(this.big);
   }
   clear() { this.root.innerHTML = ''; this.p = []; this.race = null; }

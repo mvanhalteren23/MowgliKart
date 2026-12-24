@@ -91,7 +91,7 @@ function courses() {
 
 /* ---------- racing */
 function aiGrid(humans) { const usedD = new Set(humans.map((h) => h.driver.id)), usedK = new Set(humans.map((h) => h.kart.id)), sh = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((v) => v[1]), ds = sh(DRIVERS.filter((d) => !usedD.has(d.id))), ks = [...sh(KARTS.filter((k) => !usedK.has(k.id))), ...sh(KARTS)]; return [...ds.slice(0, 8 - humans.length).map((driver, i) => ({ kart: ks[i], driver, human: -1 })), ...humans]; }
-function startSim(race, follow) { G.race = race; G.acc = 0; G.paused = false; G.attract = view.attract = view.paused = false; view.load(race, follow); G.ghost = null; }
+function startSim(race, follow) { audio.duck(false); G.race = race; G.acc = 0; G.paused = false; G.attract = view.attract = view.paused = false; view.load(race, follow); G.ghost = null; }
 function loadRace() {
   const def = G.mode === 'cup' ? TRACKS[G.cup.i] : TRACKS[G.track]; page('loading', `<div class="ld ${def.theme}">${thumb(def)}<h2>${def.name}</h2><p>${def.place} · ${CLASSES[G.cls].name}</p></div>`); hud.clear(); audio.song(-1); if (audio.c) audio.load(def.id); audio.engines([]);
   setTimeout(() => {
@@ -105,7 +105,7 @@ const ghostKey = () => TRACKS[G.track].id + CLASSES[G.cls].id + (G.mirror ? 'm' 
 function buildHud() { if (!G.race || G.attract) return; hud.build(G.race, view.cams.map((c) => c.id), view.rects(view.cams.length), save.safe); }
 addEventListener('resize', () => buildHud());
 function pause(why) {
-  if (G.screen !== 'race' || !G.race || G.race.state === 'over') return; G.paused = view.paused = true; audio.engines([]); const back = () => { page('race', ''); G.paused = view.paused = false; last = performance.now(); };
+  if (G.screen !== 'race' || !G.race || G.race.state === 'over') return; G.paused = view.paused = true; audio.engines([]); audio.duck(true); const back = () => { page('race', ''); G.paused = view.paused = false; audio.duck(false); last = performance.now(); };
   const l = [['Keep racing', back], ['Restart', loadRace], ['Settings', () => settings(() => pause())], ['Quit to menu', () => { G.race = null; home(); }]]; const at = 0; page('pause', `<div class="panel"><h2>${why ?? 'Paused'}</h2><nav class="list">${l.map((x) => `<button class="row" data-row><b>${x[0]}</b></button>`).join('')}</nav></div>`); G.screen = 'pause'; rows(l.map((x) => ({ go: x[1] })), { back, at });
 }
 function events(race) {

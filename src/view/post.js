@@ -24,11 +24,11 @@ export class Post {
       { t: { value: null }, a: { value: null }, b: { value: null }, grid: { value: new THREE.Vector2(1, 1) }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, st: { value: 0.4 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.2 } });
   }
   size(w, h) { w = Math.max(4, Math.round(w)); h = Math.max(4, Math.round(h)); if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.main.setSize(w, h); this.b.forEach((t, i) => t.setSize(Math.ceil(w / (i < 2 ? 4 : 10)), Math.ceil(h / (i < 2 ? 4 : 10)))); }
-  theme(id) { const g = GRADE[id], u = this.out.uniforms; this.pick.uniforms.th.value = g.th; u.st.value = g.st; u.lo.value.set(g.lo).convertLinearToSRGB(); u.hi.value.set(g.hi).convertLinearToSRGB(); u.sat.value = g.sat; u.con.value = g.con; u.vig.value = g.vig; }
+  theme(id) { const g = GRADE[id], u = this.out.uniforms; this.pick.uniforms.th.value = g.th; this.st = g.st; u.lo.value.set(g.lo).convertLinearToSRGB(); u.hi.value.set(g.hi).convertLinearToSRGB(); u.sat.value = g.sat; u.con.value = g.con; u.vig.value = g.vig; }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
-  finish(cols, rows) {
+  finish(cols, rows, glow = true) {
     const { b } = this, bl = this.blur.uniforms, dir = (from, to, x, y) => { bl.t.value = from.texture; bl.d.value.set(x / from.width, y / from.height); this.pass(this.blur, to); }; this.r.setScissorTest(false);
-    this.pick.uniforms.t.value = this.main.texture; this.pick.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.pick, b[0]); dir(b[0], b[1], 1, 0); dir(b[1], b[0], 0, 1); dir(b[0], b[2], 1, 0); dir(b[2], b[3], 0, 1.4); dir(b[3], b[2], 1.8, 0); dir(b[2], b[3], 0, 1.8);
-    const u = this.out.uniforms; u.t.value = this.main.texture; u.a.value = b[0].texture; u.b.value = b[3].texture; u.grid.value.set(cols, rows); this.r.setRenderTarget(null); this.r.setViewport(0, 0, innerWidth, innerHeight); this.pass(this.out, null);
+    if (glow) { this.pick.uniforms.t.value = this.main.texture; this.pick.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.pick, b[0]); dir(b[0], b[1], 1, 0); dir(b[1], b[0], 0, 1); dir(b[0], b[2], 1, 0); dir(b[2], b[3], 0, 1.4); dir(b[3], b[2], 1.8, 0); dir(b[2], b[3], 0, 1.8); }
+    const u = this.out.uniforms; u.t.value = this.main.texture; u.a.value = b[0].texture; u.b.value = b[3].texture; u.st.value = glow ? this.st : 0; u.grid.value.set(cols, rows); this.r.setRenderTarget(null); this.r.setViewport(0, 0, innerWidth, innerHeight); this.pass(this.out, null);
   }
 }
