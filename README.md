@@ -1,8 +1,11 @@
-# Mowgli Kart (Xbox edition)
+# Mowgli Kart (web edition)
 
-Lap-based kart racing for 1-4 players on one TV, always with ten karts on the track, built from scratch for the Xbox Series X. It runs in the console's
-Microsoft Edge browser, so there is nothing to install. It also runs on any computer or phone browser.
-(The earlier VR / downhill version lives on its own branch and is not used here.)
+Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Nothing to install: it runs on computers, phones and
+the Xbox's Microsoft Edge browser, with keyboard, touch or controllers.
+
+**This is the `web` branch.** It started as a copy of `xbox-v2` (commit d4d1074) and is developed on its own from here.
+The Xbox app lives on `xbox-native`; do not merge that branch in here. To bring over a single change, cherry-pick it.
+Pushes to `web` build in the Vercel project `mowgli-kart-web`; pushes to the other branches are skipped there.
 
 ## Play it on the Xbox
 1. Open **Microsoft Edge** on the console and go to the game's web address.
