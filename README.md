@@ -1,11 +1,10 @@
-# Mowgli Kart (web edition)
+# Mowgli Kart 3
 
 Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Ten courses, sixteen drivers, three cups. Nothing to install: it runs on computers, phones and
 the Xbox's Microsoft Edge browser, with keyboard, touch or controllers.
 
-**This is the `web` branch.** It started as a copy of `xbox-v2` (commit d4d1074) and is developed on its own from here.
-The Xbox app lives on `xbox-native`; do not merge that branch in here. To bring over a single change, cherry-pick it.
-Pushes to `web` build in the Vercel project `mowgli-kart-web`; pushes to the other branches are skipped there.
+**This is the `v3` branch**, a new version that began as a copy of `web` (3ecb128). Read `V3.md` first: it has the direction and the rules. Version 2 lives on `web` and must not be changed from here.
+Pushes to `v3` build in the Vercel project `mowgli-kart-v3`.
 
 ## Phone, TV and computer
 The game works out which screen it is on. The buttons on the title page (or Settings > Screen, or `?screen=phone|tv|desk`) overrule it.
