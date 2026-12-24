@@ -328,13 +328,111 @@ def bear():  # teddy bear: round ears, stitched seams, waistcoat patch, bow tie,
     a = Part().add(tube([(0, 0, 0), (0, .02, .45), (0, 0, 1)], [.13, .125, .09], 12, 6), f, 'fur').add([tube([(-.02, .13 - abs(q - .45) * .03, q), (.02, .13 - abs(q - .45) * .03, q + .01)], .006, 4, 2) for q in (.2, .35, .5, .65, .8)], dk, 'cloth')
     return dict(body=b, head=h, eyes=eyes(.13, .285, .062, '#3a2414', 1.1, .3, lash=None, white='#2a1a10', sq=.6), smile=s, open=o, arm=a, hand=Part().add(ball((.115, .1, .11), (0, 0, .02), seg=16), f, 'fur').add(ball((.075, .035, .075), (0, .075, .03), seg=12), l, 'fur').add(ball((.045, .045, .05), (-.09, .04, .03), seg=9), f, 'fur'), ears=ea)
 
+def sarah():  # the boss: big blonde blow-dry, sharp pink suit, gold hoops, shades pushed up in her hair
+    b, h, sk = Part(), Part(), '#f7d2b4'; pk, dk, gd = '#e0418c', '#b82c6e', '#e8b93a'
+    b.add(torso(pk, chest=(.255, .24, .195), belly=(.215, .2, .185), sh=.118), pk, 'cloth', c2='#ee5a9e'); legs(b, '#b82c6e', '#1d1f28', '#e0418c')
+    b.add(plate([(-.075, .1), (.075, .1), (.012, -.15), (-.012, -.15)], .03, (0, .44, .185), (-.14, 0, 0), .008), '#ffffff', 'cloth').add(ball((.085, .07, .05), (0, .56, .1), seg=14), sk, 'skin')
+    for s in (1, -1):
+        b.add(plate([(0, .13), (s * .1, .1), (s * .125, .015), (s * .085, .03), (0, -.19), (-s * .005, -.02)], .026, (s * .045, .43, .203), (-.12, s * .18, 0), .008), dk, 'cloth')
+        b.add(box(.11, .03, .02, (s * .13, .15, .185), (-.1, s * .5, 0), b=.008), dk, 'cloth').add(ball((.13, .05, .1), (s * .22, .515, 0), (0, 0, -s * .35), 12), '#ee5a9e', 'cloth')
+    for y in (.2, .1): b.add(cyl(.018, .018, .014, (0, y, .215), (H, 0, 0), 12, .004), gd, 'brass')
+    for q in range(11): a = -1.25 + q * .25; b.add(ball(.017, (sin(a) * .13, .525 - cos(a) * .06, .11 + cos(a) * .055), seg=8), gd, 'brass')
+    b.add(ball((.024, .03, .014), (0, .445, .175), seg=8), '#e8432e', 'wet').add(star(.03, .014, (.16, .43, .2), (-.1, .5, 0)), gd, 'brass')
+    head(h, sk, .042, cheek=.128, jaw=(.105, -.17, .15), ear=.05, wide=.95, nz=.32); brow(h, '#b98a3e', r=.017, y=.205, tilt=.3, arch=.025); s, o = mouth(w=.075, d=.034, col='#d8245a', lip=.02)
+    hc, hl = '#f2cc5e', '#ffe9a0'; g = [ball((.35, .33, .33), (0, .13, -.06))]
+    for sd in (1, -1):
+        g += [tube([(sd * .04, .36, .2), (sd * .2, .4, .19), (sd * .33, .24, .16), (sd * .36, .02, .1)], [.05, .1, .1, .06], 9, 10), tube([(sd * .3, .2, .06), (sd * .4, -.02, .06), (sd * .36, -.22, .08), (sd * .43, -.36, .1), (sd * .33, -.42, .15)], [.1, .115, .105, .085, .02], 9, 12), tube([(sd * .26, .16, -.12), (sd * .38, -.1, -.1), (sd * .33, -.3, -.08), (sd * .4, -.44, -.04)], [.12, .12, .1, .02], 9, 10)]
+    h.add(fuse(g, 1700, .02, 2, .4), hc, 'hair', c2=hl)
+    for sd in (1, -1): h.add(torus(.052, .011, (sd * .335, -.13, .08), (0, 1.1, 0), seg=20, m=7), gd, 'brass').add(ball((.105, .078, .03), (sd * .115, .405, .235), (-.75, sd * .2, 0), 16), '#1b1d29', 'glass', c2='#5a3a78').add(torus(.093, .013, (sd * .115, .4, .232), (-.75, sd * .2, 0), sc=(1.1, .84, 1), seg=22, m=6), gd, 'brass')
+    h.add(tube([(-.03, .41, .255), (0, .42, .262), (.03, .41, .255)], .012, 5, 4), gd, 'brass')
+    hr = Part().add(fuse([ball((.24, .14, .1), (0, .02, 0))] + [tube([(q * .075, .0, .01), (q * .1, -.2, -.05), (q * .09, -.38, 0), (q * .13, -.54 + abs(q) * .045, -.04)], [.075, .09, .075, .01], 8, 9) for q in range(-2, 3)], 900, .02, 2, .4).at(sc=(1.3, 1, 1)), hc, 'hair', c2=hl)
+    a = arm(pk); a.add(torus(.082, .02, (0, 0, .95), seg=16, m=6), '#ffffff', 'cloth').add(cyl(.05, .05, .02, (0, .07, .9), (0, 0, 0), 14, .005), gd, 'brass')
+    hd = hand(sk, r=.94); hd.add([ball((.016, .012, .02), ((q - 1.5) * .038, -.03, .125), seg=7) for q in range(4)], '#e0245e', 'wet').add(torus(.03, .01, (-.02, .05, .1), (0, H, 0), seg=10, m=5), gd, 'brass')
+    return dict(body=b, head=h, eyes=eyes(iris='#3f86c8', r=.094, lash='#2a1c1c'), smile=s, open=o, arm=a, hand=hd, hair=[hr])
+def naomi():  # friendly witch: tall bent hat, long chestnut waves, purple dress, star cape
+    b, h, sk = Part(), Part(), '#f3cdb0'; pu, dp, lm = '#6b34c4', '#3c1f7a', '#8fe04a'
+    b.add(torso(dp, chest=(.245, .235, .19), belly=(.22, .2, .19), sh=.11), dp, 'cloth', c2='#4d2a98'); legs(b, '#2a1a4e', '#1d1630', lm, sock=lm)
+    for s in (1, -1): b.add([torus(.082, .013, (s * .202, .0 + q * .045, .505 - q * .03), (H - .5, 0, 0), seg=14, m=5) for q in range(2)], lm, 'cloth')
+    b.add(cut(lathe([(.2, .12), (.25, .04), (.33, -.1), (.36, -.13), (.33, -.14), (.22, -.02), (.18, .1)], seg=30), box(1, .6, .5, (0, -.1, -.36), b=0)).warp(lambda x, y, z: (x * (1 + .06 * sin(math.atan2(x, z) * 9) * max(0, .1 - y) * 6), y, z * (1 + .06 * sin(math.atan2(x, z) * 9) * max(0, .1 - y) * 6))), pu, 'cloth', c2='#8247e0')
+    b.add(torus(.222, .03, (0, .13, 0), (H, 0, 0), sc=(1, .86, 1.2)), '#1d1630', 'leather').add(box(.1, .085, .03, (0, .13, .2), b=.012), '#e8b93a', 'brass').add(box(.055, .042, .036, (0, .13, .203), b=.006), '#1d1630', 'leather')
+    for q in range(4): y = .23 + q * .06; b.add([tube([(-.05, y, .2 - q * .004), (.05, y + .045, .2 - q * .004)], .007, 5, 3), tube([(.05, y, .2 - q * .004), (-.05, y + .045, .2 - q * .004)], .007, 5, 3)], lm, 'cloth')
+    b.add(fuse([torus(.19, .05, (0, .54, -.01), (H + .1, 0, 0))], 420, .02, 3), pu, 'cloth').add(star(.05, .025, (0, .52, .2)), '#ffd21f', 'glow').add(ball((.13, .05, .1), (.23, .5, 0), (0, 0, -.4), 12), pu, 'cloth').add(ball((.13, .05, .1), (-.23, .5, 0), (0, 0, .4), 12), pu, 'cloth')
+    b.add(cyl(.035, .042, .08, (.2, .06, .1), (0, 0, .1), 12, .012), '#6fe0c8', 'glass').add(cyl(.015, .018, .03, (.194, .115, .1), (0, 0, .1), 8), '#a8683a', 'wood')
+    head(h, sk, .043, cheek=.135, jaw=(.108, -.17, .15), ear=.05, wide=.96, nz=.32); freckle(h, '#cf8f66'); brow(h, '#3a1f10', r=.019, y=.2, tilt=.15); s, o = mouth(w=.09, d=.045, col='#a82a4a', lip=.014); hc, hl = '#432412', '#6b3f20'
+    g = [ball((.345, .3, .32), (0, .1, -.06))]
+    for sd in (1, -1):
+        for q in range(4): x = .29 + .03 * (q % 2); z = .15 - q * .1; g.append(tube([(sd * .24, .18, z), (sd * (x + .07), -.04, z + .02), (sd * (x + .02), -.24, z - .01), (sd * (x + .1), -.42 + (q % 2) * .06, z + .04)], [.075, .09, .08, .01], 8, 10))
+        g.append(tube([(sd * .02, .25, .27), (sd * .15, .23, .28), (sd * .28, .1, .2)], [.03, .06, .03], 8, 7))
+    h.add(fuse(g, 1500, .019, 2, .4), hc, 'hair', c2=hl)
+    ht = '#2a1a4e'; tl = (-.09, 0, .04); h.add(lathe([(.24, .03), (.36, .012), (.52, .03), (.545, .045), (.52, .012), (.36, -.016), (.24, -.01)], seg=36).warp(lambda x, y, z: (x, y + .045 * sin(math.atan2(x, z) * 2 + .6) * (math.hypot(x, z) / .54) ** 3, z)).at((0, .27, -.04), tl), ht, 'cloth', c2='#3c2670')
+    h.add(lathe([(.295, 0), (.27, .1), (.2, .24), (.15, .34), (0, .36), (0, 0)], seg=24).at((0, .28, -.045), tl), ht, 'cloth', c2='#4a3088').add(torus(.288, .036, (0, .325, -.045), (H + tl[0], tl[2], 0), sc=(1, 1, 1.4)), pu, 'cloth').add(box(.11, .1, .03, (0, .335, .245), (-.12, 0, 0), b=.014), '#e8b93a', 'brass').add(box(.06, .05, .036, (0, .335, .248), (-.12, 0, 0), b=.006), pu, 'cloth')
+    h.add([star(.03, .012, (sin(a) * .24, .48 + .03 * sin(a * 3), -.055 + cos(a) * .19), (-.4, a, 0)) for a in (.7, -.75, 2.4)], '#ffd21f', 'glow')
+    tip = Part().add(tube([(0, -.02, 0), (.0, .12, -.01), (.05, .24, -.06), (.15, .27, -.1), (.22, .2, -.1)], [.155, .115, .075, .045, .012], 12, 12), ht, 'cloth', c2='#5a3aa0').add([torus(.118 - q * .035, .012, (.004 + q * .035, .1 + q * .1, -.012 - q * .035), (H - .2, .1 + q * .5, 0), seg=16, m=5) for q in range(2)], pu, 'cloth').add(star(.05, .03, (.235, .15, -.1)), '#ffd21f', 'glow')
+    hr = Part().add(fuse([ball((.24, .13, .1), (0, .02, 0))] + [tube([(q * .08, .02, .01), (q * .11, -.22, -.05), (q * .09, -.44, .01), (q * .14, -.68 + abs(q) * .05, -.05)], [.075, .09, .075, .008], 8, 10) for q in range(-2, 3)], 950, .02, 2, .4).at(sc=(1.25, 1, 1)), hc, 'hair', c2=hl).add(tube([(.12, -.3, .07), (.17, -.33, .08)], .02, 6, 3), lm, 'cloth')
+    cp = Part(); n = 9; v = []; f = []
+    for i in range(n + 1):
+        for j in range(8): u = i / n * 2 - 1; t = j / 7; w = .2 + t * .3; v.append((sin(u * 1.25) * w, -t * .62 - (.05 * (i % 2) if j == 7 else 0), .03 + (.05 + t * .1) * cos(u * 2.6) * -1 + .1 * (1 - cos(u * 1.25))))
+    for i in range(n):
+        for j in range(7): a = i * 8 + j; f.append((a, a + 1, a + 9, a + 8))
+    cp.add(shell(G(v, f, 60), .02), dp, 'cloth', c2=pu).add([star(.035, .012, (x, y, -.115 + abs(x) * .22), (0, pi, 0)) for x, y in ((0, -.4), (.14, -.28), (-.15, -.32), (.08, -.54), (-.1, -.5))], '#ffd21f', 'glow')
+    a = arm('#4d2a98', r1=.085); a.add(lathe([(.07, 0), (.12, .16), (.125, .17), (.1, .16), (.06, 0)], (0, 0, .8), (H, 0, 0), 18), pu, 'cloth').add(torus(.118, .013, (0, 0, .97), seg=18, m=5), lm, 'cloth')
+    hd = hand(sk, r=.94); hd.add([ball((.015, .011, .019), ((q - 1.5) * .038, -.03, .125), seg=7) for q in range(4)], lm, 'wet')
+    return dict(body=b, head=h, eyes=eyes(iris='#4a9a3a', r=.097, lash='#2a1c1c'), smile=s, open=o, arm=a, hand=hd, tip=[tip], hair=[hr], cape=[cp])
+def horse():  # Jet: glossy black horse, flying mane, white blaze, red bridle, gold hooves
+    b, h = Part(), Part(); k1, k2, mn, rd, gd = '#23202a', '#3d3846', '#0f0e14', '#c9242c', '#e8b93a'
+    b.add(fuse([ball((.29, .3, .25), (0, .2, -.01)), ball((.25, .26, .21), (0, .4, .02)), tube([(0, .42, 0), (0, .62, .02), (0, .76, .02)], [.2, .17, .15]), ball(.13, (.2, .44, .02)), ball(.13, (-.2, .44, .02))], 1100, .021, 6), k1, 'paint', c2=k2)
+    for s in (1, -1): b.add(fuse([tube([(s * .12, .03, 0), (s * .21, .09, .2), (s * .2, .02, .4)], [.14, .125, .075], 11, 6), tube([(s * .2, .02, .4), (s * .2, -.08, .5)], [.08, .07], 10, 4)], 520, .019, 4), k1, 'paint', c2=k2).add(tube([(s * .2, -.03, .44), (s * .2, -.11, .53)], [.082, .1], 10, 4), '#f4f1ea', 'fur').add(cyl(.085, .115, .12, (s * .2, -.15, .59), (.9, 0, 0), 16, .02), gd, 'brass')
+    b.add(torus(.2, .032, (0, .5, .03), (H - .25, 0, 0), sc=(1, 1, 1.5)), rd, 'leather').add(cyl(.055, .055, .025, (0, .42, .235), (H - .25, 0, 0), 18, .008), gd, 'brass').add(text('J', .085, .02, (0, .42, .252), (-.25, 0, 0)), rd, 'paint')
+    for q in range(7): a = -1.2 + q * .4; b.add(ball(.017, (sin(a) * .215, .49 - cos(a) * .05, .04 + cos(a) * .2), seg=7), gd, 'brass')
+    h.add(fuse([ball((.24, .27, .26), (0, .14, -.04)), ball((.17, .17, .2), (0, .07, .18)), tube([(0, .1, .14), (0, .02, .34), (0, -.05, .5)], [.17, .135, .135], 14, 8), ball((.135, .11, .12), (0, -.055, .52)), ball(.1, (.12, .02, .1)), ball(.1, (-.12, .02, .1)), ball((.05, .04, .05), (.08, 0, .58)), ball((.05, .04, .05), (-.08, 0, .58)), cyl(.16, .17, .34, (0, -.14, -.06))], 1700, .019, 5), k1, 'paint', c2=k2)
+    h.add(tube([(0, .3, .19), (0, .2, .29), (0, .12, .38), (0, .065, .5)], [.02, .055, .045, .06], 10, 9, .3), '#f7f4ee', 'fur').add(ball((.115, .07, .075), (0, -.07, .575), seg=16), '#4a4350', 'skin')
+    for s in (1, -1): h.add(ball((.024, .03, .016), (s * .075, .005, .628), (0, s * .5, s * .3), 10), '#0a090d', 'wet').add(tube([(s * .16, .27, .1), (s * .2, .285, .06), (s * .215, .25, 0)], [.012, .026, .01], 7, 5), k2, 'paint')
+    h.add(torus(.158, .02, (0, -.0, .39), (.35, 0, 0), sc=(1, .98, 1.3), seg=26, m=7), rd, 'leather')
+    for s in (1, -1): h.add(tube([(s * .155, .0, .38), (s * .215, .1, .14), (s * .23, .24, .02)], .017, 6, 8), rd, 'leather').add(torus(.034, .011, (s * .165, -.01, .39), (0, H, 0), seg=14, m=6), gd, 'brass')
+    h.add(tube([(.21, .3, .08), (.1, .345, .15), (0, .35, .17), (-.1, .345, .15), (-.21, .3, .08)], .017, 6, 12), rd, 'leather')
+    h.add(fuse([tube([(x * .05, .4, -.06), (x * .06 + .02, .42, .1), (x * .055 + .03, .27, .235), (x * .06 + .05, .15 + .02 * abs(x), .26)], [.04, .06, .045, .006], 7, 9, .6) for x in range(-2, 3)], 620, .017, 1, .4), mn, 'hair', c2='#3a3350')
+    e = Part()
+    for s in (1, -1): q = Part().add(ball((.055, .075, .06), seg=18), '#ffffff', 'wet').add(ball((.046, .062, .045), (s * .012, 0, .022), seg=16), '#7a4a1e', 'wet').add(ball((.028, .045, .03), (s * .016, 0, .042), seg=12), INK, 'wet').add(ball(.013, (s * .016 + .012, .024, .07), seg=7), '#ffffff', 'glow').add(tube([(-s * .045, .035, .04), (0, .076, .045), (s * .055, .035, .02)], [.006, .014, .006], 6, 7), INK); e.join(q, (s * .155, 0, .185), (0, s * .62, 0))
+    sm, _ = mouth(-.105, .605, .07, .03, '#17141c', False, .01); o = Part().add(ball((.075, .045, .05), (0, -.12, .585), seg=12), '#5a141c', 'wet').add(box(.1, .03, .03, (0, -.085, .615), b=.008), '#fffaf0', 'wet').add(box(.085, .025, .03, (0, -.15, .605), b=.008), '#fffaf0', 'wet')
+    ears = []
+    for s in (-1, 1): ears.append(Part().add(tube([(0, -.03, 0), (s * .015, .1, .0), (s * .02, .21, .02)], [.06, .062, .006], 10, 8, .6), k1, 'paint').add(tube([(0, .02, .03), (s * .012, .1, .034), (s * .018, .17, .03)], [.03, .034, .004], 8, 6, .35), '#8a5a68', 'skin'))
+    hr = Part().add(fuse([tube([(sin(q * 2.1) * .02, .28 - q * .075, .02), (sin(q * 1.7) * .09, .3 - q * .09, -.12), (sin(q * 1.3 + 1) * .14, .16 - q * .1, -.22), (sin(q * 1.9) * .17, .0 - q * .1, -.24)], [.06, .085, .065, .006], 8, 9, .7) for q in range(7)], 1100, .019, 1, .4), mn, 'hair', c2='#3a3350')
+    w = Part().add(fuse([tube([(0, 0, 0), (sin(q * 1.6) * .05, .16, -.06), (sin(q * 1.6) * .1, .34, .0 + cos(q * 1.6) * .05), (sin(q * 1.6) * .08, .5, .08 + cos(q * 1.6) * .06)], [.04, .06, .06, .006], 7, 9) for q in range(5)], 700, .018, 1, .4), mn, 'hair', c2='#3a3350')
+    a = Part().add(tube([(0, 0, 0), (0, .015, .4), (0, 0, .75), (0, 0, 1)], [.105, .09, .07, .075], 12, 8), k1, 'paint', c2=k2).add(tube([(0, 0, .74), (0, 0, 1)], [.078, .088], 12, 4), '#f4f1ea', 'fur')
+    return dict(body=b, head=h, eyes=e, smile=sm, open=o, arm=a, hand=Part().add(cyl(.085, .1, .13, (0, 0, .03), (H, 0, 0), 18, .022), gd, 'brass').add(torus(.072, .014, (0, -.01, .1), (0, 0, pi), arc=4.4, seg=20, m=6), '#8a6a1a', 'steel'), ears=ears, hair=[hr], wag=[w])
+def grandpa():  # crazy bald one: shiny dome with a single hair, wild side tufts, mismatched googly eyes, loud holiday shirt
+    b, h, sk = Part(), Part(), '#f2c3a0'; tq, wt = '#22a7a0', '#f4f4f2'; cs = ['#ff7a3c', '#ffd21f', '#ff5f9a', '#fff3d6']
+    b.add(torso(tq, chest=(.265, .24, .205), belly=(.3, .235, .265), sh=.115), tq, 'cloth', c2='#2cc0b6'); legs(b, '#c9a26a', '#8a4a3a', '#5a2a20', bare=sk, big=1.15, sock='#ffffff')
+    for q in range(16):  # hibiscus flowers all over the shirt
+        a = q * 2.39996; y = .06 + (q % 8) * .062; r = .3 - abs(y - .14) * .12; z = cos(a) * (r - .035); p = (sin(a) * r, y, z)
+        if abs(sin(a)) < .2 and z > 0: continue
+        for t in range(5): e = t * 1.2566; b.add(ball((.027, .027, .013), (p[0] + cos(a) * cos(e) * .032, p[1] + sin(e) * .032, p[2] - sin(a) * cos(e) * .032), (0, a, 0), 7), cs[q % 4], 'cloth')
+        b.add(ball(.014, (p[0] * 1.05, p[1], p[2] * 1.05), seg=6), '#ffd21f' if q % 4 != 1 else '#e8432e', 'cloth')
+    b.add(tube([(0, .5, .205), (0, .3, .245), (0, .08, .28), (0, -.03, .245)], .012, 6, 9), '#157a76', 'cloth').add([cyl(.015, .015, .012, (0, y, z), (H, 0, 0), 10, .004) for y, z in ((.42, .232), (.28, .262), (.14, .287))], '#ffffff', 'plastic')
+    for s in (1, -1): b.add(plate([(0, .02), (s * .12, .06), (s * .13, -.03), (s * .035, -.1)], .025, (s * .015, .55, .15), (-.6, s * .15, 0), .008), '#2cc0b6', 'cloth'); strap(b, [(s * .16, .02, .25), (s * .15, .3, .245), (s * .15, .53, .1), (s * .14, .5, -.12), (s * .08, .2, -.22), (s * .03, .02, -.23)], .032, '#e8432e', 'cloth')
+    head(h, sk, .078, cheek=.13, jaw=(.135, -.18, .14), ear=.1, wide=.98, nz=.345, flush='#ef8f78', tris=1700); h.add(ball((.312, .285, .3), (0, .125, -.02), seg=30), sk, 'wet', c2='#fbdcc4').add(ball((.05, .03, .012), (.11, .36, .14), (-.95, .3, .3), 10), '#ffffff', 'glow')
+    for y, z in ((.235, .288), (.275, .26)): h.add(tube([(-.13, y, z - .02), (0, y + .014, z + .012), (.13, y, z - .02)], .007, 5, 8), '#dba583', 'skin')
+    for s in (1, -1):
+        for q in range(9): z = .06 - (q % 5) * .06; y = .1 - (q // 5) * .09; an = q * 1.9; h.add(tube([(s * .29, y, z), (s * (.39 + .03 * sin(an)), y + .06 + .05 * cos(an), z - .02), (s * (.47 + .05 * sin(an * 2)), y + .04 + .1 * sin(an), z - .05 + .05 * cos(an))], [.055, .05, .004], 7, 6, .8), (wt, '#dcdcdc', '#ffffff')[q % 3], 'hair')
+        h.add([tube([(s * (.05 + q * .035), .2 + .012 * q, .325 - q * .014), (s * (.06 + q * .04), .27 + .02 * sin(q * 2), .37 - q * .015), (s * (.09 + q * .05), .3 + .03 * cos(q * 3), .37 - q * .02)], [.026, .03, .004], 6, 5) for q in range(5)], wt, 'hair')
+        h.add([tube([(s * .015, -.075, .375), (s * .07, -.08 - q * .008, .385 - q * .01), (s * .15, -.085 + q * .022, .345), (s * .23, -.03 + q * .04, .29 - q * .02)], [.02, .038, .028, .004], 7, 8) for q in range(3)], wt, 'hair', c2='#ffffff')
+    e = Part()
+    for s, r in ((1, .118), (-1, .088)):  # one eye much bigger than the other, looking different ways
+        q = Part().add(ball((r, r * 1.06, r * .7), seg=22), '#ffffff', 'wet').add(ball((r * .36, r * .36, r * .2), (s * r * .16, r * .12 * s, r * .58), seg=14), '#3f9ad0', 'wet').add(ball((r * .19, r * .19, r * .14), (s * r * .17, r * .12 * s, r * .69), seg=10), INK, 'wet').add(ball((r * .1, r * .1, r * .06), (s * r * .17 + .012, r * .12 * s + .016, r * .8), seg=7), '#ffffff', 'glow'); e.join(q, (s * .118, .02, .262), (0, s * .18, 0))
+        h.add(torus(r * 1.12, .015, (s * .12, .066, .335), (0, s * .16, 0), seg=26, m=7), '#2b2f3a', 'plastic').add(tube([(s * .24, .08, .3), (s * .32, .08, .16), (s * .335, .05, .0)], .011, 5, 6), '#2b2f3a', 'plastic')
+    h.add(tube([(-.03, .075, .352), (0, .09, .36), (.02, .075, .352)], .013, 5, 4), '#2b2f3a', 'plastic').add(box(.05, .05, .02, (0, .09, .368), (0, 0, .4), b=.006), '#ffffff', 'cloth')
+    s, o = mouth(-.155, .315, .1, .05, lip=.012); s.add(ball((.085, .04, .02), (0, -.135, .315), seg=12), '#5a141c', 'wet').add([box(.035, .034, .02, (x, -.12, .327), b=.007) for x in (-.055, .02)], '#fffaf0', 'wet'); o.add(tube([(.02, -.17, .3), (.05, -.2, .38), (.07, -.26, .4)], [.035, .042, .03], 9, 6, .35), '#f07a78', 'wet')
+    tip = Part().add(tube([(0, 0, 0), (.015, .09, -.01), (-.03, .17, .01), (.02, .22, .04), (.05, .18, .05)], [.011, .01, .009, .007, .003], 6, 14), wt, 'hair')
+    a = arm(tq, r0=.105, r1=.09, skin=sk); a.add([ball((.025, .012, .025), (.02 + cos(t * 1.2566) * .028, .1, .3 + sin(t * 1.2566) * .028), seg=6) for t in range(5)], '#ff7a3c', 'cloth').add(ball(.013, (.02, .11, .3), seg=6), '#ffd21f', 'cloth').add(torus(.062, .014, (0, 0, .9), seg=16, m=6), '#e8b93a', 'brass').add(cyl(.035, .035, .02, (0, .062, .9), seg=14, b=.005), '#ffffff', 'plastic')
+    return dict(body=b, head=h, eyes=e, smile=s, open=o, arm=a, hand=hand(sk), tip=[tip])
+
 def wheelpart():
     p = Part().add(torus(.195, .03, seg=30, m=9), '#1d2029', 'rubber').add(cyl(.05, .06, .05, (0, 0, .0), (H, 0, 0), 18, .012), '#e8432e', 'paint').add(star(.032, .02, (0, 0, .03)), '#fff3d6')
     for a in (0, 2.3, -2.3): p.add(tube([(0, 0, 0), (sin(a) * .1, -cos(a) * .1, -.01), (sin(a) * .19, -cos(a) * .19, 0)], [.03, .022, .026], 7, 5, .4), '#b9c0cc', 'chrome')
     for a in (.35, 1.2, 1.94, 2.79): p.add(torus(.195, .034, arc=.3, r=(0, 0, a), seg=60, m=8), '#e8432e', 'leather')
     return p
-CAST = dict(mowgli=mowgli, mads=mads, luna=luna, robot=robot, trex=trex, chicken=chicken, nick=nick, patrick=patrick, adam=adam, bluejay=bluejay, bear=bear)
+CAST = dict(mowgli=mowgli, mads=mads, luna=luna, robot=robot, trex=trex, chicken=chicken, nick=nick, patrick=patrick, adam=adam, bluejay=bluejay, bear=bear, sarah=sarah, naomi=naomi, horse=horse, grandpa=grandpa)
 # proportions, shared with the game's rig
-SIZE = dict(mowgli=(1, 1), mads=(.9, .84), luna=(.88, .86), robot=(1.02, .98), trex=(1.12, 1.08), chicken=(1.12, .86), nick=(1.12, 1.1), patrick=(1, 1.14), adam=(1.28, 1.06), bluejay=(.92, .94), bear=(1.12, .92))
-EYE = dict(mowgli=.045, mads=.045, luna=.15, robot=.17, trex=.3, chicken=.16, nick=.045, patrick=.045, adam=.045, bluejay=.13, bear=.12)
-PIV = dict(tip=dict(mads=(.04, .46, .02), chicken=(0, .39, .02), patrick=(.29, .33, .02)), prop=dict(nick=(0, .57, -.03)), ears=dict(luna=(.19, .33, -.02), bear=(.25, .34, -.02)), hair=dict(patrick=(0, .08, -.27)), cape=dict(bluejay=(0, .32, -.22)), ant=dict(robot=(.16, .44, -.05)))
+SIZE = dict(mowgli=(1, 1), mads=(.9, .84), luna=(.88, .86), robot=(1.02, .98), trex=(1.12, 1.08), chicken=(1.12, .86), nick=(1.12, 1.1), patrick=(1, 1.14), adam=(1.28, 1.06), bluejay=(.92, .94), bear=(1.12, .92), sarah=(.95, 1.02), naomi=(.94, 1), horse=(1.08, 1.02), grandpa=(1.06, .96))
+EYE = dict(mowgli=.045, mads=.045, luna=.15, robot=.17, trex=.3, chicken=.16, nick=.045, patrick=.045, adam=.045, bluejay=.13, bear=.12, sarah=.045, naomi=.045, horse=.17, grandpa=.045)
+PIV = dict(tip=dict(mads=(.04, .46, .02), chicken=(0, .39, .02), patrick=(.29, .33, .02), naomi=(-.015, .61, -.075), grandpa=(.02, .405, -.02)), prop=dict(nick=(0, .57, -.03)), ears=dict(luna=(.19, .33, -.02), bear=(.25, .34, -.02), horse=(.12, .37, -.04)), hair=dict(patrick=(0, .08, -.27), sarah=(0, .1, -.27), naomi=(0, .08, -.27), horse=(0, .1, -.2)), cape=dict(bluejay=(0, .32, -.22), naomi=(0, .5, -.2)), ant=dict(robot=(.16, .44, -.05)))

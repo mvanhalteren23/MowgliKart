@@ -46,7 +46,7 @@ if __name__ == '__main__':
         if want and n not in want and os.path.exists(f): continue
         if want and n not in want: continue
         t = time.time(); pickle.dump(driver(n) if n in D.CAST else K.build(n, tris), open(f, 'wb')); print(f'  {time.time() - t:.1f}s', flush=True)
-    parts = {}
+    parts = read(OUT) if want and os.path.exists(OUT) else {}
     for n in jobs:
         if os.path.exists(f'{TMP}/{n}.pkl'): parts.update(pickle.load(open(f'{TMP}/{n}.pkl', 'rb')))
     os.makedirs(os.path.dirname(OUT), exist_ok=True); print(len(parts), 'parts', write(OUT, parts) // 1024, 'KB')

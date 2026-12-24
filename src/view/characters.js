@@ -3,7 +3,7 @@ import { Kit } from './kit.js';
 import { mesh, has } from './models3d.js';
 const H = Math.PI / 2, V = THREE.Vector3;
 /**
- * Eleven drivers, each with their own outline and one moving signature (scarf, puffs, propeller, cape...).
+ * Fifteen drivers, each with their own outline and one moving signature (scarf, puffs, propeller, cape...).
  * Local space: +z forward, +x the driver's left. The head group pivots at the neck; `x` parts are animated in animate().
  */
 const GLASS = new THREE.MeshStandardMaterial({ color: '#bfefff', transparent: true, opacity: 0.26, roughness: 0.05, metalness: 0.2, depthWrite: false });
@@ -12,6 +12,8 @@ const C = { // proportions and which parts move; the shapes themselves come from
   mowgli: { w: 1, h: 1, eye: 0.045 }, mads: { w: 0.9, h: 0.84, eye: 0.045, tip: [0.04, 0.46, 0.02] }, luna: { w: 0.88, h: 0.86, eye: 0.15, earAt: [0.19, 0.33, -0.02] }, robot: { w: 1.02, h: 0.98, eye: 0.17 },
   trex: { w: 1.12, h: 1.08, eye: 0.3 }, chicken: { w: 1.12, h: 0.86, eye: 0.16, wing: true, tip: [0, 0.39, 0.02] }, nick: { w: 1.12, h: 1.1, eye: 0.045, prop: [0, 0.57, -0.03] }, patrick: { w: 1, h: 1.14, eye: 0.045, tip: [0.29, 0.33, 0.02], hairAt: [0, 0.08, -0.27] },
   adam: { w: 1.28, h: 1.06, eye: 0.045 }, bluejay: { w: 0.92, h: 0.94, eye: 0.13, wing: true, glass: 0.6, capeAt: [0, 0.32, -0.22] }, bear: { w: 1.12, h: 0.92, eye: 0.12, earAt: [0.25, 0.34, -0.02] },
+  sarah: { sway: 0.28, w: 0.95, h: 1.02, eye: 0.045, hairAt: [0, 0.1, -0.27] }, naomi: { sway: 0.32, w: 0.94, h: 1, eye: 0.045, tip: [-0.015, 0.61, -0.075], hairAt: [0, 0.08, -0.27], capeAt: [0, 0.5, -0.2] },
+  horse: { sway: 0.5, w: 1.08, h: 1.02, eye: 0.17, earAt: [0.12, 0.37, -0.04], hairAt: [0, 0.1, -0.2] }, grandpa: { w: 1.06, h: 0.96, eye: 0.045, tip: [0.02, 0.405, -0.02] },
 };
 function star(k, c, p, r, flat) { const g = new THREE.CylinderGeometry(1, 1, 1, 10).toNonIndexed(), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), l = Math.hypot(x, z); if (l < 0.1) continue; const n = Math.round((Math.atan2(x, z) / 6.283 + 1) * 10) % 2, q = n ? 0.46 : 1; a.setX(i, x * q); a.setZ(i, z * q); } g.computeVertexNormals(); g.deleteAttribute('uv'); k.add(g, c, p, flat ? [0, 0, 0] : [H, 0, 0], [r, 0.04, r]); }
 /** Build a driver from its Blender parts. */
@@ -58,7 +60,7 @@ export function pose(r, s, dt, t) {
   // signatures
   if (x.scarf) x.scarf.forEach((m, i) => { m.rotation.x = (i ? 0.1 : -0.75) * (1 - Math.min(1, wind)) * -1 + S(9 + wind * 9, -i * 1.1) * (0.1 + wind * 0.16); m.rotation.y = S(7 + wind * 5, -i * 0.9) * (0.08 + wind * 0.2) + st * 0.18; });
   if (x.prop) x.prop[0].rotation.y += dt * (2 + sp * 22 + (s.boost ? 22 : 0)); if (x.tip) { x.tip[0].rotation.x = -0.12 - wind * 0.35 + S(8) * 0.07 * (0.4 + wind); x.tip[0].rotation.z = S(5) * 0.08 - st * 0.25; }
-  if (x.hair) { x.hair[0].rotation.x = wind * 0.7 + S(8) * 0.08 * (0.3 + wind); x.hair[0].rotation.z = S(6) * 0.06 - hd.z * 0.5; } if (x.cape) { x.cape[0].rotation.x = -1.15 * (1 - Math.min(1, wind * 0.9)) + S(13) * 0.1 * (0.3 + wind); x.cape[0].rotation.z = S(7) * 0.08 * wind; }
+  if (x.hair) { x.hair[0].rotation.x = wind * (c.sway ?? 0.7) + S(8) * 0.08 * (0.3 + wind); x.hair[0].rotation.z = S(6) * 0.06 - hd.z * 0.5; } if (x.cape) { x.cape[0].rotation.x = -1.15 * (1 - Math.min(1, wind * 0.9)) + S(13) * 0.1 * (0.3 + wind); x.cape[0].rotation.z = S(7) * 0.08 * wind; }
   if (x.ears) x.ears.forEach((m, i) => { m.rotation.x = -wind * 0.55 + S(10, i * 1.4) * 0.14 * (0.3 + wind) + (r.lift ?? 0); m.rotation.z = -hd.z * 0.6 + (i ? -1 : 1) * Math.max(0, S(0.8, i * 2) - 0.8) * 1.2; });
   if (x.wag) { x.wag[0].rotation.set(-0.7, 0, S(s.done === 'lose' ? 2 : 13) * (s.done === 'lose' ? 0.1 : 0.7)); }
   if (x.feet) x.feet.forEach((m, i) => { const e = i ? 1 : -1; m.rotation.set(-0.32 + S(3, i) * 0.05, 0, e * (-0.2 - (s.done === 'win' ? Math.abs(S(7, i)) * 0.5 : 0)) + S(s.air || s.hit ? 20 : 2.2, i * 1.7) * (s.air || s.hit ? 0.35 : 0.07)); });

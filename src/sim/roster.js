@@ -26,6 +26,10 @@ export const DRIVERS = [
   { id: 'adam', voice: 'adam', name: 'Uncle Adam', trait: 'Muscle. Hard to pass, harder to move', helmet: '#ff5f4a', skin: '#e2a878', st: { speed: 0.022, accel: -0.08, turn: -0.02, weight: 0.6 }, ai: { block: 1, short: 0.2, split: 0.3, drift: 0.8 } },
   { id: 'bluejay', voice: 'fish', name: 'Blue Jay', trait: 'Drifter. Slides through every bend', helmet: '#2f6df0', skin: '#2f6df0', st: { turn: 0.04, accel: 0.02, speed: -0.01, weight: -0.2 }, ai: { drift: 1.7, short: 0.5, split: 0.5 } },
   { id: 'bear', voice: 'bear', name: 'Bear', trait: 'Collector. Can’t resist a coin', helmet: '#a8703c', skin: '#b67c45', st: { weight: 0.15, accel: -0.01 }, ai: { coin: 1, short: 0.25, split: 0.55, hold: 1.4 } },
+  { id: 'sarah', voice: 'sarah', name: 'Auntie Sarah', trait: 'The boss. Leads and won’t let you by', helmet: '#e0418c', skin: '#f7d2b4', st: { speed: 0.012, turn: 0.01, accel: -0.01, weight: 0.05 }, ai: { block: 0.8, hold: 1.3, short: 0.4, split: 0.3, wob: 0.5 } },
+  { id: 'naomi', voice: 'naomi', name: 'Naomi', trait: 'Witch. Finds every portal and shortcut', helmet: '#7a3fd0', skin: '#f3cdb0', st: { turn: 0.035, accel: 0.02, speed: -0.012, weight: -0.1 }, ai: { short: 0.9, split: 0.5, drift: 1.2, hold: 0.8 } },
+  { id: 'horse', voice: 'horse', name: 'Jet', trait: 'Black horse. Unbeatable flat out', helmet: '#23222b', skin: '#26232c', st: { speed: 0.026, accel: -0.07, turn: -0.015, weight: 0.4 }, ai: { tail: 1, drift: 0.9, short: 0.25, split: 0.35, dodge: 1.3 } },
+  { id: 'grandpa', voice: 'grandpa', name: 'Grandpa', trait: 'Completely bonkers. Stand well back', helmet: '#22a7a0', skin: '#f2c3a0', st: { accel: 0.05, turn: 0.015, speed: -0.006 }, ai: { wild: 1, wob: 1.7, hold: 0.3, short: 0.6, split: 0.6, drift: 1.4 } },
 ];
 /** A kart's numbers once its driver has climbed in. */
 export const combine = (k, d) => Object.fromEntries(['speed', 'accel', 'turn', 'weight'].map((q) => [q, k[q] + (d.st?.[q] ?? 0)]));
