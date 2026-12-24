@@ -28,30 +28,30 @@ export const DRIVERS = [
 /** A kart's numbers once its driver has climbed in. */
 export const combine = (k, d) => Object.fromEntries(['speed', 'accel', 'turn', 'weight'].map((q) => [q, k[q] + (d.st?.[q] ?? 0)]));
 export const CLASSES = [
-  { id: 'chill', name: 'Chill', note: 'Gentle speed, easygoing rivals', speed: 24, ai: 0.90 },
-  { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 30, ai: 0.965 },
-  { id: 'wild', name: 'Wild', note: 'Very fast, rivals play to win', speed: 35.5, ai: 1.0 },
+  { id: 'chill', name: 'Chill', note: 'Gentle speed, easygoing rivals', speed: 24, ai: 0.885, band: [0.1, 0.02], ease: 700 },
+  { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 30, ai: 0.95, band: [0.13, 0.03], ease: 480 },
+  { id: 'wild', name: 'Wild', note: 'Very fast, rivals play to win', speed: 35.5, ai: 0.975, band: [0.08, 0.04], ease: 800 },
 ];
 export const ASSISTS = [
   { id: 'off', name: 'Off', note: 'You do all the driving' },
   { id: 'smart', name: 'Helper', note: 'Nudges you away from the edges' },
-  { id: 'little', name: 'Little Driver', note: 'Goes by itself. Steer when you like, press any button for items' },
+  { id: 'little', name: 'Little Driver', note: 'Drives itself and keeps up. Steer if you like, any button uses items' },
 ];
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 // w = how likely each is for the leader, the middle of the pack and last place
 export const ITEMS = {
   soda: { name: 'Soda Can', note: 'Shake, open, whoosh', w: [2, 6, 6] },
-  soda3: { name: 'Triple Soda', note: 'Three cans, three boosts', w: [0, 2, 6], uses: 3 },
-  banana: { name: 'Banana', note: 'Drop it behind, or push up to throw it ahead', w: [8, 3, 0] },
+  soda3: { name: 'Triple Soda', note: 'Three small cans, three boosts', w: [0, 2, 5], uses: 3 },
+  banana: { name: 'Banana', note: 'Hold it behind as a shield, let go to drop it, push up to throw', w: [8, 3, 0] },
   banana3: { name: 'Banana Bunch', note: 'Three to leave lying about', w: [4, 2, 0], uses: 3 },
-  sling: { name: 'Slingshot', note: 'Three quick shots, straight ahead', w: [3, 5, 2], uses: 3 },
-  missile: { name: 'Missile', note: 'Hunts the kart in front', w: [0, 6, 4] },
+  sling: { name: 'Slingshot', note: 'Three quick shots. Line them up', w: [3, 5, 2], uses: 3 },
+  missile: { name: 'Missile', note: 'Hunts the kart in front. Hop over it to dodge', w: [0, 6, 4] },
   missile3: { name: 'Triple Missile', note: 'Three of them', w: [0, 1, 3], uses: 3 },
   snow: { name: 'Snowball', note: 'Bounces off the walls', w: [4, 4, 1] },
   bubble: { name: 'Bubble', note: 'Blocks one hit', w: [6, 3, 1] },
   boom: { name: 'Boom Box', note: 'Blasts everyone near you, missiles too', w: [3, 3, 1] },
   hen: { name: 'Angry Hen', note: 'Flies all the way to the leader', w: [0, 0.6, 2] },
   roar: { name: 'Yeti Roar', note: 'Slows everyone in front', w: [0, 0.8, 2.5] },
-  comet: { name: 'Comet Ride', note: 'Unstoppable, drives itself', w: [0, 0, 3.5] },
+  comet: { name: 'Comet Ride', note: 'Unstoppable, drives itself', w: [0, 0, 3] },
 };
 export const ITEM_IDS = Object.keys(ITEMS);

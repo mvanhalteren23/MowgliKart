@@ -30,7 +30,7 @@ export class Kit {
   }
   ball(c, r, pos, scale = [1, 1, 1], mat, seg = 16) { if (this.lo) seg = 7; return this.add(prim('ball' + seg, () => new THREE.SphereGeometry(1, seg, Math.round(seg * 0.65))), c, pos, [0, 0, 0], scale.map((s) => s * r), mat); }
   cyl(c, r1, r2, h, pos, rot, mat, seg = 16) { if (this.lo) { if (Math.max(r1, r2) < 0.06) return this; seg = Math.min(seg, 6); } return this.add(prim(`cyl${(r1 / Math.max(r1, r2, 1e-6)).toFixed(2)},${(r2 / Math.max(r1, r2, 1e-6)).toFixed(2)},${seg}`, () => new THREE.CylinderGeometry(r1 / Math.max(r1, r2), r2 / Math.max(r1, r2), 1, seg)), c, pos, rot, [Math.max(r1, r2), h, Math.max(r1, r2)], mat); }
-  torus(c, r, t, pos, rot, arc = Math.PI * 2, mat, scale = 1) { if (this.lo) return this; return this.add(prim(`tor${r},${t},${arc.toFixed(2)}`, () => new THREE.TorusGeometry(r, t, 8, 22, arc)), c, pos, rot, scale, mat); }
+  torus(c, r, t, pos, rot, arc = Math.PI * 2, mat, scale = 1) { if (this.lo) return this; return this.add(prim(`tor${this.base === 'matte'}${r},${t},${arc.toFixed(2)}`, () => this.base === 'matte' ? new THREE.TorusGeometry(r, t, 5, 11, arc) : new THREE.TorusGeometry(r, t, 8, 22, arc)), c, pos, rot, scale, mat); }
   lathe(c, pts, pos, rot, mat, seg = 20) { if (this.lo) seg = 8; return this.add(prim('lathe' + JSON.stringify(pts) + seg, () => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg)), c, pos, rot, 1, mat); }
   geometry() { return this.shade(mergeGeometries(Object.values(this.parts).flat())); }
   build(shadow = true) {

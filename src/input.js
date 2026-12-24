@@ -40,9 +40,9 @@ export class Input {
     const o = blank(), l = this.latch.get(dev) ?? {}; this.latch.delete(dev);
     if (dev?.startsWith('pad')) {
       const g = padList()[+dev.slice(3)]; if (!g) return o; const b = (i) => !!g.buttons[i]?.pressed; let x = g.axes[0] ?? 0; if (b(14)) x = -1; if (b(15)) x = 1; const m = Math.abs(x); // small dead zone, then a gentle curve for fine corrections
-      o.steer = m < 0.14 ? 0 : Math.sign(x) * Math.pow((m - 0.14) / 0.86, 1.35); o.gas = Math.max(g.buttons[7]?.value ?? 0, b(0) ? 1 : 0); o.brake = g.buttons[6]?.value ?? 0; o.drift = b(4) || b(5); o.back = b(3) || (g.axes[1] ?? 0) > 0.75; o.look = b(3); o.fwd = b(12) || (g.axes[1] ?? 0) < -0.6;
-    } else if (dev?.startsWith('kb')) { const k = KB[+dev[2]], h = (c) => this.keys.has(c); o.steer = (h(k.r) ? 1 : 0) - (h(k.l) ? 1 : 0); o.gas = h(k.u) ? 1 : 0; o.brake = h(k.d) ? 1 : 0; o.drift = h(k.drift); o.back = o.look = h(k.back); if (l.drift || l.item) l.any = true; }
-    else if (dev === 'touch' && this.touch) { const t = this.touch; o.steer = t.steer; o.gas = t.gas ? 1 : 0; o.brake = t.brake ? 1 : 0; o.drift = t.drift; }
+      o.steer = m < 0.14 ? 0 : Math.sign(x) * Math.pow((m - 0.14) / 0.86, 1.35); o.gas = Math.max(g.buttons[7]?.value ?? 0, b(0) ? 1 : 0); o.brake = g.buttons[6]?.value ?? 0; o.drift = b(4) || b(5); o.item = b(2); o.back = b(3) || (g.axes[1] ?? 0) > 0.75; o.look = b(3); o.fwd = b(12) || (g.axes[1] ?? 0) < -0.6;
+    } else if (dev?.startsWith('kb')) { const k = KB[+dev[2]], h = (c) => this.keys.has(c); o.steer = (h(k.r) ? 1 : 0) - (h(k.l) ? 1 : 0); o.gas = h(k.u) ? 1 : 0; o.brake = h(k.d) ? 1 : 0; o.drift = h(k.drift); o.item = h(k.item); o.back = o.look = h(k.back); if (l.drift || l.item) l.any = true; }
+    else if (dev === 'touch' && this.touch) { const t = this.touch; o.steer = t.steer; o.gas = t.gas ? 1 : 0; o.brake = t.brake ? 1 : 0; o.drift = t.drift; o.item = !!t.item; }
     o.driftP = !!l.drift; o.itemP = !!(l.item || (little && l.any)); return o;
   }
   rumble(dev, strong, weak, ms) { if (!dev?.startsWith('pad')) return; try { padList()[+dev.slice(3)]?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch { /* optional */ } }
@@ -51,7 +51,7 @@ export class Input {
     if (this.touch) return; const t = (this.touch = { steer: 0, gas: true, brake: false, drift: false }); const el = document.createElement('div'); el.id = 'touch'; el.innerHTML = '<div class="pad"><i></i></div><button class="d">DRIFT</button><button class="i">ITEM</button>'; root.append(el);
     const pad = el.children[0], nub = pad.firstChild, mv = (e) => { const r = pad.getBoundingClientRect(), v = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 0.34))); t.steer = v; nub.style.transform = `translateX(${v * 100}%)`; };
     pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); mv(e); }; pad.onpointermove = (e) => { if (e.buttons) mv(e); }; pad.onpointerup = pad.onpointercancel = () => { t.steer = 0; nub.style.transform = ''; };
-    const d = el.children[1], i = el.children[2]; d.onpointerdown = () => { t.drift = true; this.set('touch', 'drift'); this.set('touch', 'any'); }; d.onpointerup = d.onpointercancel = d.onpointerleave = () => (t.drift = false); i.onpointerdown = () => { this.set('touch', 'item'); this.set('touch', 'any'); }; el.oncontextmenu = (e) => e.preventDefault();
+    const d = el.children[1], i = el.children[2]; d.onpointerdown = () => { t.drift = true; this.set('touch', 'drift'); this.set('touch', 'any'); }; d.onpointerup = d.onpointercancel = d.onpointerleave = () => (t.drift = false); i.onpointerup = i.onpointercancel = i.onpointerleave = () => (t.item = false); i.onpointerdown = () => { t.item = true; this.set('touch', 'item'); this.set('touch', 'any'); }; el.oncontextmenu = (e) => e.preventDefault();
   }
 }
 export const deviceName = (d) => (d.startsWith('pad') ? `Controller ${+d.slice(3) + 1}` : d === 'touch' ? 'Touch' : KB[+d[2]].name);

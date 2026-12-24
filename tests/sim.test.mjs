@@ -4,6 +4,7 @@ import { TRACKS } from '../src/sim/tracks.js';
 import { Track } from '../src/sim/track.js';
 import { Race, blank, STEP } from '../src/sim/race.js';
 import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js';
+import { think } from '../src/sim/ai.js';
 
 const grid = (n, f = () => ({})) => Array.from({ length: n }, (_, i) => ({ kart: KARTS[i], driver: DRIVERS[i], human: -1, ...f(i) }));
 function run(race, input = () => [], max = 400) { const seen = {}; while (race.state !== 'over' && race.time < max) { race.step(input(race)); for (const e of race.events) seen[e.type] = (seen[e.type] ?? 0) + 1; race.events.length = 0; } return seen; }
@@ -46,7 +47,7 @@ test('every item does its job and the bubble blocks one hit', () => {
   for (const id of ['missile', 'hen', 'roar', 'soda', 'bubble', 'comet', 'banana', 'banana3', 'sling', 'snow', 'soda3', 'boom', 'missile3']) {
     const r = mk(), k = r.order[3]; k.spin = 0; k.item = id; k.uses = 1; for (const o of r.karts) { o.safe = 0; o.bubble = 0; o.comet = 0; if (o !== k) { o.item = null; o.roll = 0; } } for (const b of r.track.boxes) b.off = 999; /* nobody else may answer back */ r.useItem(k, false);
     if (id === 'hen' || id === 'missile') { const seen = {}, lead = r.order[0]; for (let i = 0; i < 900; i++) { r.step([]); for (const e of r.events) if (e.kind === id) seen.hit = e.k; r.events.length = 0; } assert.ok(seen.hit, id + ' never landed'); }
-    if (id === 'roar') assert.ok(r.order.slice(0, 3).every((o) => o.slow > 0)); if (id.startsWith('soda')) assert.ok(k.boost > 1); if (id === 'comet') assert.ok(k.comet > 4 && !r.hit(k)); if (id.startsWith('banana')) assert.equal(r.drops.length, 1); if (id === 'snow' || id === 'sling' || id === 'missile3') assert.equal(r.shots.length, 1);
+    if (id === 'roar') assert.ok(r.order.slice(0, 3).every((o) => o.slow > 0)); if (id.startsWith('soda')) assert.ok(k.boost > 0.9); if (id === 'comet') assert.ok(k.comet > 3 && !r.hit(k)); if (id.startsWith('banana')) assert.equal(r.drops.length, 1); if (id === 'snow' || id === 'sling' || id === 'missile3') assert.equal(r.shots.length, 1);
     if (id === 'boom') { const o = r.karts.find((q) => q !== k); o.x = k.x + 4; o.z = k.z; o.y = k.y; o.safe = 0; k.item = 'boom'; k.uses = 1; r.useItem(k); assert.ok(o.spin > 0, 'boom box missed'); }
     if (id === 'bubble') { assert.equal(r.hit(k), false); assert.equal(k.bubble, 0); k.safe = 0; assert.equal(r.hit(k), true); }
   }
@@ -76,4 +77,18 @@ test('sounds: every clip the game asks for exists', async () => {
   const { BANK } = await import('../src/soundbank.js'), { ITEMS } = await import('../src/sim/roster.js'), all = { ...BANK.sprite, ...BANK.cast }, miss = [];
   for (const d of DRIVERS) for (const l of ['dog', 'rex', 'hen', 'fish'].includes(d.voice) ? ['yay', 'yay2', 'sad'] : ['woohoo', 'yeah', 'whoa', 'ohno', 'gotcha', 'didit', 'pick']) if (!all[`${d.voice}_${l}`]) miss.push(`${d.voice}_${l}`);
   for (const i of Object.keys(ITEMS)) { const n = i.replace('3', ''); if (n !== 'bubble' && !all[n]) miss.push(n); } for (const t of TRACKS) if (!BANK.music[t.id]) miss.push(t.id); assert.deepEqual(miss, []);
+});
+
+const solo = (id, over = {}) => { const r = new Race({ def: TRACKS[0], cls: CLASSES[1], entries: grid(2, (i) => (i === 1 ? { human: 0, ...over } : {})), seed: 4 }); r.clock = -0.01; const b = blank(); b.gas = 1; for (let i = 0; i < 90; i++) { r.karts[1].assist = 'smart'; r.step([b]); } r.karts[1].assist = 'off'; const k = r.karts[1]; k.item = id; k.uses = 1; k.safe = 0; k.spin = 0; r.events.length = 0; return [r, k, b]; };
+const fireAt = (r, k) => r.shots.push({ id: 999, kind: 'missile', by: r.karts[0], tgt: k, life: 5, age: 1, v: 55, path: k.path, s: k.loc.s - 12, ms: k.ms - 12, prog: k.prog - 12, lat: k.loc.lat, vl: 0, x: 0, y: 0, z: 0 });
+test('skill moves: hopping dodges a missile, a held banana blocks one, and perfect timing beats an early release', () => {
+  for (const mode of ['hop', 'shield', 'none']) { const [r, k, b] = solo(mode === 'shield' ? 'banana' : null), seen = {}; fireAt(r, k); if (mode === 'shield') { b.item = true; b.itemP = true; }
+    for (let i = 0; i < 90; i++) { const near = r.shots.some((q) => k.prog - q.prog < 5); r.step([{ ...b, driftP: mode === 'hop' && near && k.hop <= 0 }]); b.itemP = false; for (const e of r.events) if (e.k === k) seen[e.type] = 1; r.events.length = 0; }
+    if (mode === 'hop') assert.ok(seen.dodge && !seen.spin, JSON.stringify(seen)); if (mode === 'shield') { assert.ok(seen.block && !seen.spin, JSON.stringify(seen)); assert.equal(k.item, null); } if (mode === 'none') assert.ok(seen.spin); }
+  const release = (t) => { const [r, k, b] = solo(null); k.drift = 1; k.driftT = t; k.tier = 1; k.hop = 0; r.step([{ ...b, drift: false }]); return k.boost; }; assert.ok(release(0.72) > release(1.3) * 1.2);
+});
+test('Little Driver keeps up at every speed without running away with it, and good driving still wins', () => {
+  const places = (cls, assist, act) => { let sum = 0, n = 0; for (let t = 0; t < TRACKS.length; t++) for (const seed of [2, 9]) { const r = new Race({ def: TRACKS[t], cls, seed: seed + t, laps: 1, entries: Array.from({ length: 8 }, (_, i) => ({ kart: KARTS[(i * 3 + seed) % 8], driver: DRIVERS[(i + seed + t) % 11], human: i === 7 ? 0 : -1, assist: i === 7 ? assist : 'off' })) }), k = r.karts[7], g = blank(); while (r.state !== 'over' && r.time < 300) { r.step([act(r, k, g)]); r.events.length = 0; } sum += k.rank; n++; } return sum / n; };
+  const out = CLASSES.map((c) => places(c, 'little', () => blank())); console.log('   Little Driver average place', out.map((v) => v.toFixed(1)).join(' / ')); for (const v of out) assert.ok(v > 1.8 && v < 5.6, String(out));
+  const pro = places(CLASSES[1], 'off', (r, k, g) => { k.ai.per = { wob: 0, short: 0.7, split: 0.2 }; think(r, k, g, STEP); return { ...g }; }); console.log('   good driver average place', pro.toFixed(1)); assert.ok(pro < Math.min(3.2, out[1]), String(pro));
 });

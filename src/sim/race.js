@@ -28,7 +28,7 @@ export class Race {
         id: i, ...e, stat: combine(e.kart, e.driver), human: e.human ?? -1, assist: e.assist ?? 'off', in: blank(),
         x: p.x, y: p.y, z: p.z, a: p.a, v: 0, vy: 0, kx: 0, kz: 0, loc: { i: this.track.I(Math.round(s / this.track.ds)), s: this.track.wrap(s), lat, a: p.a }, path: this.track, ms: this.track.wrap(s), prog: s, st: 0,
         air: false, airT: 0, trick: 0, hop: 0, drift: 0, driftT: 0, tier: 0, lean: 0,
-        boost: 0, boostMul: 1, spin: 0, safe: 0, crest: 0, bubble: 0, slow: 0, comet: 0, draft: 0, pad: 0,
+        boost: 0, boostMul: 1, trail: false, help: 1, spin: 0, safe: 0, crest: 0, bubble: 0, slow: 0, comet: 0, draft: 0, pad: 0,
         coins: 0, item: null, uses: 0, roll: 0, rank: i + 1, lap: 0, lapStart: 0, lapTimes: [], done: false, finish: 0, revT: 0, wrong: 0, off: false, wall: 0, stuck: 0,
         ai: { off: (this.rnd() - 0.5) * 5, wob: this.rnd() * 9, skill: cls.ai * (1.012 - 0.0065 * this.rnd() * i), use: 0, take: null, ask: {}, ...{ per: e.driver.ai ?? {} } },
       };
@@ -81,7 +81,8 @@ export class Race {
   hit(k, by, why = 'hit') {
     if (k.safe > 0 || k.comet > 0 || k.done) return false;
     if (k.bubble > 0) { k.bubble = 0; k.safe = 0.6; this.emit('pop', k); return false; }
-    k.spin = k.assist === 'little' ? 0.7 : why === 'stone' ? 0.6 : 1.0; k.safe = 2.6; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.v *= 0.3; k.coins = Math.max(0, k.coins - 2);
+    k.spin = k.assist === 'little' ? 0.7 : why === 'stone' ? 0.75 : 1.0; k.trail = false; k.safe = 2.6; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.v *= 0.3; k.coins = Math.max(0, k.coins - 2);
+    if (by && by !== k && !by.done) { by.coins = Math.min(10, by.coins + 2); if (why !== 'banana' && !by.spin) this.boost(by, 0.7, 1.27); } // landing a hit pays: two coins and a nudge forward
     this.emit('spin', k, { by, why }); return true;
   }
 
@@ -97,9 +98,9 @@ export class Race {
     const boosting = k.boost > 0 || k.comet > 0;
     k.off = !k.air && Math.abs(k.loc.lat) > k.path.hw + 0.6 && !k.alsoOn; k.rough = k.path.rough && !k.alsoOn && !k.air;
     let max = base * (1 + 0.006 * k.coins);
-    if (k.human < 0 || k.done) max *= k.ai.skill * k.ai.band;
+    if (k.human < 0 || k.done) max *= k.ai.skill * k.ai.band; else if (k.assist === 'little') max *= k.help;
     if (k.slow > 0) max *= this.time < 1.5 ? 0.15 : 0.6;
-    if (k.comet > 0) max *= 1.45; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= 0.58; else if (k.path.belt && !k.alsoOn && !k.air) max *= k.path.belt; else if (k.rough) max *= 0.96;
+    if (k.comet > 0) max *= 1.38; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= 0.58; else if (k.path.belt && !k.alsoOn && !k.air) max *= k.assist === 'little' ? 0.85 : k.path.belt; else if (k.rough) max *= 0.96;
     if (k.done) max *= 0.7;
     const acc = 21 * k.stat.accel * (boosting ? 3.4 : 1);
     if (k.spin > 0) k.v *= Math.exp(-1.2 * dt);
@@ -123,7 +124,7 @@ export class Race {
       if (!k.air) k.driftT += dt * (0.7 + 0.6 * Math.max(0, st * k.drift));
       const t = TIERS.filter((q) => k.driftT >= q.t).length; if (t > k.tier) { k.tier = t; this.emit('tier', k, { tier: t }); }
       if (!inp.drift || k.v < this.cls.speed * 0.3 || k.off && k.boost <= 0) {
-        if (k.tier && !k.off) { this.boost(k, TIERS[k.tier - 1].boost, 1.3); this.emit('mini', k, { tier: k.tier }); }
+        if (k.tier && !k.off) { const perfect = k.driftT - TIERS[k.tier - 1].t < 0.24; this.boost(k, TIERS[k.tier - 1].boost * (perfect ? 1.35 : 1), perfect ? 1.36 : 1.3); this.emit('mini', k, { tier: k.tier, perfect }); /* let go just as the sparks change colour for a bigger kick */ }
         k.drift = 0; k.tier = 0; k.driftT = 0;
       }
     }
@@ -159,8 +160,8 @@ export class Race {
       const next = k.y + k.vy * dt;
       const crest = k.v > this.cls.speed * 0.7 && !k.drift && !k.spin ? R2.crest(k.loc.s) : 0;
       if (crest > 0.02 && k.v * k.v * crest > GRAV * 1.12 && k.crest <= 0) { k.crest = 0.9; k.air = true; k.airT = 0; k.trick = 0; k.vy = Math.max(3.4, k.v * ((R2.sample(R2.y, k.loc.s + 1) - R2.sample(R2.y, k.loc.s - 1)) / 2) + 3); k.y = h + 0.02; this.emit('jump', k, { crest: true }); }
-      else if (next - h > 0.35 && k.v > 8) { k.air = true; k.airT = 0; k.trick = 0; k.vy = clamp(k.vy, 3, 11); k.y += k.vy * dt; this.emit('jump', k); }
-      else { k.vy = lerp(k.vy, (h - k.y) / dt, 0.5); k.vy = clamp(k.vy, -14, 14); k.y = h; }
+      else if (next - h > 0.35 && (k.v > 8 || k.y - h > 1.2)) { k.air = true; k.airT = 0; k.trick = 0; k.vy = k.v > 8 ? clamp(k.vy, 3, 11) : 0; k.y += k.vy * dt; this.emit('jump', k); }
+      else { k.vy = lerp(k.vy, (h - k.y) / dt, 0.5); k.vy = clamp(k.vy, -14, 14); if (k.swap && Math.abs(k.y - h) > 0.3) k.dy = k.y - h; k.dy = (k.dy ?? 0) * 0.86; k.y = h + k.dy; } k.swap = false;
     } else {
       k.airT += dt; k.vy -= GRAV * dt; k.y += k.vy * dt;
       if (k.y <= h) {
@@ -180,7 +181,9 @@ export class Race {
       if (k.draft > 1.2) { k.draft = 0; this.boost(k, 1.0, 1.25); this.emit('slip', k); }
     } else k.draft = 0;
 
-    if (inp.itemP && !k.done) this.useItem(k, inp.back, inp.fwd);
+    if (inp.itemP && !k.done) { // hold the button to trail a banana as a shield, let go to drop it
+      if (k.human >= 0 && k.assist !== 'little' && inp.item && k.item?.startsWith('banana') && !k.spin) k.trail = true; else this.useItem(k, inp.back, inp.fwd);
+    } else if (k.trail && (!inp.item || !k.item || k.spin > 0)) { k.trail = false; if (k.item && !k.spin) this.useItem(k, inp.back, inp.fwd); }
 
     /* wrong way and laps */
     k.wrong = Math.cos(k.a - k.loc.a) < -0.3 && k.v > 3 ? k.wrong + dt : 0;
@@ -247,7 +250,7 @@ export class Race {
     const T = this.track, o = T.beside(k.path, k.loc.i, k.x, k.z, (k._o ??= {})); k.also = k.alsoOn = false; if (!o) return;
     const end = o === T && (k.loc.s < 1 || k.loc.s > k.path.length - 1); if (!end && Math.abs(k._o.lat) > o.limit - 1.1) return; // past either end of a side road there is only the lap
     const cur = Math.abs(k.loc.lat) / k.path.hw, oth = Math.abs(k._o.lat) / o.hw; k.also = true; k.alsoOn = Math.abs(k._o.lat) < o.hw + 0.6;
-    if (end || oth < cur - 0.08) { const l = k.loc; k.path = o; k.loc = k._o; k._o = l; k.alsoOn = Math.abs(l.lat) < T.hw; if (o !== T && !k.onSide) { k.onSide = true; this.emit('side', k, { kind: o.kind }); } }
+    if (end || oth < cur - 0.08) { const l = k.loc; k.path = o; k.swap = true; k.loc = k._o; k._o = l; k.alsoOn = Math.abs(l.lat) < T.hw; if (o !== T && !k.onSide) { k.onSide = true; this.emit('side', k, { kind: o.kind }); } }
     if (k.path === T && k.onSide && k.loc.i && Math.abs(T.delta(k.ms, k.loc.s)) < 60) k.onSide = false;
   }
   /** The spot `d` metres further along, following the kart's chosen road: [road, position on it]. */
@@ -266,15 +269,16 @@ export class Race {
     if (--k.uses <= 0) k.item = null; this.emit('use', k, { item: it });
     const shot = (o) => this.shots.push({ id: this.uid++, by: k, life: 6, path: k.path, s: k.loc.s, ms: k.ms, prog: k.prog, lat: k.loc.lat, vl: 0, x: k.x, y: k.y, z: k.z, ...o }), aim = -Math.sin(wrapAngle(k.a - k.loc.a)), rest = this.karts.filter((o) => o !== k && !o.done);
     switch (it) {
-      case 'soda': case 'soda3': this.boost(k, 1.5, 1.45); break;
+      case 'soda': this.boost(k, 1.5, 1.45); break;
+      case 'soda3': this.boost(k, 0.95, 1.4); break; // three smaller cans
       case 'banana': case 'banana3': this.drop(k, fwd); break;
-      case 'sling': shot({ kind: 'stone', v: back ? -34 : Math.max(k.v, 10) + 40, vl: back ? 0 : aim * (k.v + 40), life: 1.5 }); break;
+      case 'sling': shot({ kind: 'stone', v: back ? -34 : Math.max(k.v, 10) + 40, vl: back ? 0 : aim * (k.v + 40), life: 1.6, mark: rest.filter((o) => { const g = o.prog - k.prog; return o.path === k.path && (back ? g < -3 && g > -45 : g > 3 && g < 50) && Math.abs(o.loc.lat - k.loc.lat - (back ? 0 : aim * g)) < 3.2; }).sort((a, b) => Math.abs(a.prog - k.prog) - Math.abs(b.prog - k.prog))[0] }); break; // a fair shot curls in slightly; a wild one misses
       case 'snow': shot({ kind: 'snow', v: back ? -18 : Math.max(k.v, 10) + 24, vl: back ? 0 : aim * (k.v + 24) }); break;
       case 'missile': case 'missile3': shot({ kind: 'missile', v: this.cls.speed * 1.85, tgt: rest.filter((o) => o.rank < k.rank).sort((a, b) => b.rank - a.rank)[0], life: 9 }); break;
       case 'hen': shot({ kind: 'hen', v: this.cls.speed * 2.3, tgt: rest.sort((a, b) => a.rank - b.rank)[0], life: 22 }); break;
-      case 'bubble': k.bubble = 9; break;
-      case 'boom': for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
-      case 'comet': k.comet = 5; k.safe = 5.5; k.spin = 0; break;
+      case 'bubble': k.bubble = 10; this.boost(k, 0.5, 1.25); break;
+      case 'boom': this.boost(k, 0.7, 1.28); for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
+      case 'comet': k.comet = 3.4; k.safe = 3.9; k.spin = 0; break;
       case 'roar': for (const o of rest) if (o.rank < k.rank) { if (o.bubble > 0) { o.bubble = 0; this.emit('pop', o); } else if (!o.comet) { o.slow = o.assist === 'little' ? 0.8 : 2.0; o.drift = 0; o.driftT = 0; this.emit('roared', o); } } break;
     }
   }
@@ -287,31 +291,35 @@ export class Race {
   }
   stepShots(dt) {
     for (const q of this.shots) {
-      q.life -= dt; q.age = (q.age ?? 0) + dt; const t = q.kind === 'hen' ? q.tgt : null;
+      q.life -= dt; q.age = (q.age ?? 0) + dt; const t = q.kind === 'hen' ? q.tgt : null; if (q.dive && t.done) { q.life = 0; continue; }
       if (t && !t.done && (q.dive || (q.age > 0.4 && t.prog - q.prog < 34 && Math.hypot(t.x - q.x, t.z - q.z) < 60))) { // close enough: she stops following the road and dives straight at the leader
         q.dive = true; const dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz) || 1, m = Math.min(d, q.v * dt); q.x += (dx / d) * m; q.z += (dz / d) * m; q.y += (t.y - q.y) * Math.min(1, 6 * dt); q.up = (q.up ?? 0) * Math.exp(-4 * dt); q.a = Math.atan2(dx, dz); q.prog = t.prog - d;
         if (d < 2.4) { this.hit(t, q.by, 'hen'); for (const o of this.karts) if (o !== t && o !== q.by && Math.hypot(o.x - t.x, o.z - t.z) < 7) this.hit(o, q.by, 'hen'); q.life = 0; this.emit('burst', t, { kind: 'hen' }); } continue;
       }
       this.roll(q, q.v * dt); const P = q.path;
-      if (!q.tgt && q.kind !== 'missile') { q.lat += q.vl * dt; const L = P.limit - 1; if (Math.abs(q.lat) > L) { q.lat = clamp(q.lat, -L, L); q.vl *= -0.8; q.bounce = (q.bounce ?? 0) + 1; if (q.kind === 'stone' || q.bounce > 4) q.life = 0; } }
+      if (!q.tgt && q.kind !== 'missile') { if (q.mark && q.mark.path === P) q.lat += clamp(q.mark.loc.lat - q.lat, -7 * dt, 7 * dt); q.lat += q.vl * dt; const L = P.limit - 1; if (Math.abs(q.lat) > L) { q.lat = clamp(q.lat, -L, L); q.vl *= -0.8; q.bounce = (q.bounce ?? 0) + 1; if (q.kind === 'stone' || q.bounce > 4) q.life = 0; } }
       else if (q.tgt && !q.tgt.done) { const g = q.tgt.prog - q.prog; q.lat += clamp((g < 30 && q.tgt.path === P ? q.tgt.loc.lat : P.sample(P.line, q.s)) - q.lat, -12 * dt, 12 * dt); if (g < -8) q.life = 0; }
       else { q.lat += clamp(P.sample(P.line, q.s) - q.lat, -8 * dt, 8 * dt); q.life = Math.min(q.life, 3); }
       const p = P.point(q.s, q.lat); q.x = p.x; q.y = p.y; q.z = p.z; q.a = p.a;
       const high = q.kind === 'hen' && (!q.tgt || q.tgt.prog - q.prog > 26); q.up = (q.up ?? 0) + ((high ? 4.5 : 0) - (q.up ?? 0)) * Math.min(1, 5 * dt); // the hen flies over everyone until she reaches the leader
       if (!high) for (const k of this.karts) {
-        if ((k === q.by && q.age < 0.8) || (q.kind === 'hen' && k !== q.tgt)) continue; const dx = k.x - q.x, dz = k.z - q.z;
-        if (dx * dx + dz * dz < 5.6 && Math.abs(k.y - q.y) < 2.4) { this.hit(k, q.by, q.kind); if (q.kind === 'hen') for (const o of this.karts) if (o !== k && o !== q.by && Math.hypot(o.x - k.x, o.z - k.z) < 7) this.hit(o, q.by, 'hen'); q.life = 0; this.emit('burst', k, { kind: q.kind }); break; }
+        if (q.miss === k || (k === q.by && q.age < (q.kind === 'missile' ? 0.8 : 3)) || (q.kind === 'hen' && k !== q.tgt)) continue; const dx = k.x - q.x, dz = k.z - q.z;
+        if (dx * dx + dz * dz < 5.6 && Math.abs(k.y - q.y) < 2.4) {
+          if (k.trail && Math.sin(k.a) * dx + Math.cos(k.a) * dz > 0) { k.trail = false; if (--k.uses <= 0) k.item = null; k.safe = Math.max(k.safe, 0.5); q.life = 0; this.emit('block', k); break; } // came from behind, hit the banana
+          if (k.hop > 0 && k.human >= 0 && q.kind !== 'hen') { if (q.life > 0.25) { q.life = 0.25; this.boost(k, 0.6, 1.28); this.emit('dodge', k); } q.miss = k; continue; } /* a well-timed hop jumps clean over it */ this.hit(k, q.by, q.kind); if (q.kind === 'hen') for (const o of this.karts) if (o !== k && o !== q.by && Math.hypot(o.x - k.x, o.z - k.z) < 7) this.hit(o, q.by, 'hen'); q.life = 0; this.emit('burst', k, { kind: q.kind }); break; }
       }
       if (q.life > 0 && q.kind !== 'hen') for (const g of this.drops) if (g.fly <= 0 && Math.hypot(g.x - q.x, g.z - q.z) < 2 && Math.abs(g.y - q.y) < 2) { g.life = 0; q.life = 0; break; }
     }
     this.shots = this.shots.filter((q) => q.life > 0);
-    for (const g of this.drops) { g.life -= dt; g.arm -= dt; if (g.fly > 0) { g.fly -= dt; continue; } for (const k of this.karts) if (!(k === g.by && g.arm > 0) && !k.air && Math.hypot(g.x - k.x, g.z - k.z) < 1.75 && Math.abs(g.y - k.y) < 2) { this.hit(k, g.by, 'banana'); g.life = 0; break; } }
+    for (const g of this.drops) { g.life -= dt; g.arm -= dt; if (g.fly > 0) { g.fly -= dt; continue; } for (const k of this.karts) if (!(k === g.by && g.arm > 0) && !k.air && !(k.hop > 0 && k.human >= 0) && Math.hypot(g.x - k.x, g.z - k.z) < 1.75 && Math.abs(g.y - k.y) < 2) { this.hit(k, g.by, 'banana'); g.life = 0; break; } }
     this.drops = this.drops.filter((g) => g.life > 0);
   }
   rankKarts() {
     const o = [...this.karts].sort((a, b) => (a.done && b.done ? a.finish - b.finish : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
     o.forEach((k, i) => (k.rank = i + 1)); this.order = o;
     const hum = this.karts.filter((k) => k.human >= 0 && !k.done), ref = hum.length ? Math.max(...hum.map((k) => k.prog)) : null;
-    for (const k of this.karts) k.ai.band = ref === null ? 1 : 1 + clamp((ref - k.prog) / 900, -0.07, 0.05); // rivals ease off when far ahead, push when behind
+    for (const k of this.karts) k.ai.band = ref === null ? 1 : 1 + clamp((ref - k.prog) / this.cls.ease, -this.cls.band[0], this.cls.band[1]); // rivals ease off when far ahead, push when behind
+    const field = o.filter((k) => k.assist !== 'little' && !k.done), pace = field[Math.min(2, field.length - 1)];
+    for (const k of this.karts) if (k.assist === 'little') k.help = !pace ? 1 : clamp(1.05 + (pace.prog - k.prog) / 110, 0.93, 1.24); // the autopilot aims for a place near the front, never a runaway win
   }
 }
