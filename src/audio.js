@@ -15,7 +15,7 @@ const SONGS = [ // root, scale, tempo, lead pattern seed, wave
 export class Audio {
   constructor() { this.eng = []; this.buf = {}; this.said = {}; }
   /** Fetch and decode one file; resolves to null when it isn't available, so callers fall back to the synth. */
-  load(n) { return (this.buf[n] ??= fetch(new URL(`audio/${n}.mp3`, document.baseURI)).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => this.c.decodeAudioData(b)).catch(() => null).then((b) => { this.buf[n].ready = b; return b; })); }
+  load(n) { return (this.buf[n] ??= fetch(new URL(`audio/${n}.mp3`, document.baseURI)).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => this.c.decodeAudioData(b)).catch(() => null).then((b) => { if (this.buf[n]) this.buf[n].ready = b; return b; })); }
   clip(n, { g = 1, rate = 1, out = this.sfx } = {}) { const own = BANK.cast[n], b = (own ? this.buf.cast : this.buf.sfx)?.ready, c = own ?? BANK.sprite[n]; if (!b || !c) return false; const s = this.c.createBufferSource(), v = this.c.createGain(); s.buffer = b; s.playbackRate.value = rate; v.gain.value = g; s.connect(v).connect(out); s.start(0, c[0], c[1]); return s; }
   announce(n) { return this.c ? this.clip('a_' + n, { g: 0.95 }) : false; }
   /** A driver's own shout, never more than one every couple of seconds each. */
@@ -52,6 +52,7 @@ export class Audio {
   song(i, fast = 1) {
     this.want = i; this.fast = fast; if (!this.c) return; if (i === this.cur) { this.tune?.s.playbackRate.setTargetAtTime(fast, this.c.currentTime, 0.4); return; }
     this.cur = i; clearInterval(this.tm); const old = this.tune; this.tune = null; if (old) { old.v.gain.setTargetAtTime(0, this.c.currentTime, 0.12); old.s.stop(this.c.currentTime + 0.8); } if (i === null || i < 0) return;
+    for (const n of TRACK) if (n !== 'menu' && n !== TRACK[i]) delete this.buf[n]; // one course's music in memory at a time
     this.load(TRACK[i]).then((b) => { if (this.cur !== i || this.tune) return; if (!b) return this.synth(); const s = this.c.createBufferSource(), v = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = BANK.pad; s.loopEnd = BANK.pad + BANK.music[TRACK[i]]; s.playbackRate.value = this.fast; v.gain.value = 1.1; s.connect(v).connect(this.mus); s.start(0, BANK.pad); this.tune = { s, v }; });
   }
   duck(on) { this.low = on; if (this.c) this.mus.gain.setTargetAtTime((save.music / 10) * (on ? 0.18 : 0.5), this.c.currentTime, 0.1); }

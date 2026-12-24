@@ -149,11 +149,11 @@ function handle(e) {
 const fm = { n: 0, t: 0, worst: 0, cpu: 0 }, fel = document.createElement('div'); fel.id = 'fps'; document.body.append(fel);
 function meter(ms, cpu) {
   const on = save.fps || Q.has('fps'); fel.hidden = !on; if (!on) return; fm.n++; fm.t += ms; fm.cpu += cpu; fm.worst = Math.max(fm.worst, ms); if (fm.t < 1000) return;
-  const i = view.r.info.render; fel.textContent = `${Math.round((fm.n * 1000) / fm.t)} fps · worst ${fm.worst.toFixed(0)} ms · script ${(fm.cpu / fm.n).toFixed(1)} ms · ${Math.round(view.W * view.pr)}×${Math.round(view.H * view.pr)} · ${i.calls} draws · ${(i.triangles / 1e6).toFixed(2)}M tris`; fm.n = fm.t = fm.cpu = fm.worst = 0;
+  const i = view.r.info.render; fel.textContent = `${Math.round((fm.n * 1000) / fm.t)} fps · worst ${fm.worst.toFixed(0)} ms · script ${(fm.cpu / fm.n).toFixed(1)} ms · ${Math.round(view.W * view.pr)}×${Math.round(view.H * view.pr)} · ${i.calls} draws · ${(i.triangles / 1e6).toFixed(2)}M tris${save.crashes ? ` · restarts ${save.crashes} (${save.crashAt})` : ''}`; fm.n = fm.t = fm.cpu = fm.worst = 0;
 }
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last, dt = Math.min(0.1, ms / 1000); last = now; for (const e of input.poll(now)) handle(e);
-  const race = G.race; if (race && !G.paused) {
+  const race = G.race; if (race && !G.paused && !view.lost) {
     G.acc = Math.min(G.acc + dt, 0.1);
     while (G.acc >= STEP) { G.acc -= STEP; view.snapshot(); const ins = G.attract ? [] : G.players.map((p) => { const o = input.read(p.dev, ASSISTS[p.assist].id === 'little'); if (Q.has('auto')) { o.gas = 1; } return o; }); race.karts.forEach((k) => { if (k.human >= 0) k.lookBack = !!ins[k.human]?.look; });
       if (Q.has('auto') && !G.attract) race.karts.forEach((k) => { if (k.human >= 0 && !k._was) { k._was = 1; k.assist = 'little'; } });
@@ -161,10 +161,29 @@ function frame(now) {
     if (race.state === 'over' && G.screen === 'race' && now - G.overAt > 900) results();
     if (!G.attract) { hud.update(now); audio.engines(G.screen === 'race' ? view.cams.map((c) => { const k = race.karts[c.id]; return { v: Math.abs(k.v) / race.cls.speed, gas: k.in.gas > 0.1, drift: !!k.drift, off: k.off }; }) : []); }
   }
+  view.over = G.screen === 'garage' ? () => garage.draw([...ui.querySelectorAll('.slot')].map((s) => { const b = $('.stage', s)?.getBoundingClientRect(); return b && { x: b.left, y: b.top, w: b.width, h: b.height }; }), dt) : null;
   if (race) view.render(G.paused ? 1 : G.acc / STEP, G.paused ? 0 : dt);
-  if (G.screen === 'garage') garage.draw([...ui.querySelectorAll('.slot')].map((s) => { const b = $('.stage', s)?.getBoundingClientRect(); return b && { x: b.left, y: b.top, w: b.width, h: b.height }; }), dt);
   if (G.screen === 'race' && !G.paused) view.govern(ms);
   meter(ms, performance.now() - now);
 }
-if (Q.has('track')) { G.track = Math.max(0, TRACKS.indexOf(trackById(Q.get('track')))); G.mode = Q.get('mode') ?? 'single'; G.cls = +(Q.get('cls') ?? 1); G.mirror = Q.has('mirror'); for (let i = 0; i < +(Q.get('players') ?? 1); i++) G.players.push({ ...mk(['kb0', 'kb1', 'pad0', 'pad1'][i]), assist: +(Q.get('assist') ?? 0) }); if (G.mode === 'cup') G.cup = { i: 0, pts: new Map() }; loadRace(); } else title();
+
+/* ---------- graphics restarts: hold the race, wait for the chip to come back, and reload into the same race if it doesn't */
+const KEEP = 'mk-resume', store = { get() { try { return JSON.parse(sessionStorage.getItem(KEEP)); } catch { return null; } }, set(v) { try { v ? sessionStorage.setItem(KEEP, JSON.stringify(v)) : sessionStorage.removeItem(KEEP); } catch { /* private window */ } } };
+const cover = document.createElement('div'); cover.id = 'cover'; cover.hidden = true; document.body.append(cover); let lostAt = 0;
+view.onLost = () => {
+  lostAt = Date.now(); save.crashes = (save.crashes ?? 0) + 1; save.crashAt = `${G.race?.track.def.id ?? '-'} ${G.screen} ${G.race ? G.race.time.toFixed(0) : 0}s`; persist(); audio.engines([]); audio.duck(true); cover.innerHTML = '<h2>One moment…</h2><p>The picture is restarting. Your race is waiting.</p>'; cover.hidden = false;
+  setTimeout(() => view.lost && reopen(), 3500);
+};
+view.onBack = (ok) => { if (!ok) return reopen(); cover.hidden = true; last = performance.now(); if (G.screen === 'race') pause('Picture restarted'); else if (G.screen !== 'pause') audio.duck(false); };
+function reopen() {
+  const n = (store.get()?.n ?? 0) + 1, racing = G.race && !G.attract && ['race', 'pause', 'loading', 'results'].includes(G.screen);
+  store.set({ n, at: Date.now(), go: racing && n < 3, mode: G.mode, track: G.track, cls: G.cls, mirror: G.mirror, players: G.players, cup: G.cup && { i: G.cup.i, pts: [...G.cup.pts], grid: G.cup.grid?.map((k) => [k.kart.id, k.driver.id, k.human, k.assist]) } });
+  if (n > 3) { cover.innerHTML = '<h2>The picture keeps stopping</h2><p>Close the other browser tabs, or restart Edge, then open the game again.</p>'; store.set(null); return; }
+  location.reload();
+}
+const kept = store.get(), back = kept && Date.now() - kept.at < 60000 ? kept : null; if (!back) store.set(null); else { view.lighter(); store.set({ n: back.n, at: back.at }); setTimeout(() => store.set(null), 60000); } // resume once; keep the count for a minute in case it happens again
+if (back?.go) {
+  Object.assign(G, { mode: back.mode, track: back.track, cls: back.cls, mirror: back.mirror, players: back.players }); if (back.cup) G.cup = { i: back.cup.i, pts: new Map(back.cup.pts), grid: back.cup.grid?.map(([k, d, human, assist]) => ({ kart: KARTS.find((q) => q.id === k), driver: DRIVERS.find((q) => q.id === d), human, assist })) ?? null };
+  loadRace(); toast('Picture restarted. Here is your race again.');
+} else if (Q.has('track')) { G.track = Math.max(0, TRACKS.indexOf(trackById(Q.get('track')))); G.mode = Q.get('mode') ?? 'single'; G.cls = +(Q.get('cls') ?? 1); G.mirror = Q.has('mirror'); for (let i = 0; i < +(Q.get('players') ?? 1); i++) G.players.push({ ...mk(['kb0', 'kb1', 'pad0', 'pad1'][i]), assist: +(Q.get('assist') ?? 0) }); if (G.mode === 'cup') G.cup = { i: 0, pts: new Map() }; loadRace(); } else title();
 document.fonts?.ready.then(() => document.body.classList.add('in')); requestAnimationFrame(frame); window.__game = { G, view, input, hud, audio };
