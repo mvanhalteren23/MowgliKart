@@ -74,7 +74,7 @@ npm run check    # tests + production build into dist/
 ```
 - `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses (`branches` are shortcuts and second routes).
 - `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
-- `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3`, `cast2.mp3` and `gear.mp3` hold the drivers' voices, item and gadget sounds; `soundbank.js` maps the clips).
+- `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3`, `cast2.mp3`, `gear.mp3` and `talk.mp3` hold the drivers' voices, item and gadget sounds; `soundbank.js` maps the clips).
 - `art/` holds the drivers and karts as Blender scripts (`kit.py` tools, `drivers.py`, `karts.py`). `pip install bpy`, then `python3 art/build.py` (or `python3 art/build.py mowgli truck` for some of them, keeping the rest) rebuilds `src/assets/models.bin`. Each model has named parts with colour, finish and contact shade baked in, and a light far-away version.
 - `src/view/models3d.js` loads those parts; `src/view/characters.js` rigs and animates the sixteen drivers.
 - `tests/` runs full ten-kart races on every course and speed, plus the assists, items, start timing and lap counting.
