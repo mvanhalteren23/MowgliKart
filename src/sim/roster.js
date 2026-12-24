@@ -9,16 +9,24 @@ export const KARTS = [
   { id: 'skate', name: 'Roller Skate', speed: 0.97, accel: 1.10, turn: 1.07, weight: 0.75, color: '#f06ba8' },
   { id: 'taco', name: 'Taco Truck', speed: 1.00, accel: 0.98, turn: 1.02, weight: 1.15, color: '#f2bf3a' },
 ];
+// st = small nudges to the kart's stats (heavy drivers shove, light ones get away quickly). ai = how they race when the computer drives:
+// short/split = chance of taking a shortcut or second route, wob = weaving, drift = how eagerly they slide (1 = normal), bully = leans on neighbours,
+// block = moves in front of whoever is behind, tail = hunts slipstreams, coin = goes for coins, hold = how long items are kept, dodge = how early they see trouble.
 export const DRIVERS = [
-  { id: 'mowgli', voice: 'kidA', pitch: 1.06, name: 'Mowgli', helmet: '#f5b81f', suit: '#138a7d', hair: '#f0d28a', skin: '#f6cfa8' },
-  { id: 'zoe', voice: 'kidB', pitch: 1, name: 'Zoe', helmet: '#e8432e', suit: '#7b3fb5', hair: '#2b1a12', skin: '#8d5a3a' },
-  { id: 'finn', voice: 'kidC', pitch: 1, name: 'Finn', helmet: '#e8752c', suit: '#e8662e', hair: '#c4521e', skin: '#f6cfa8' },
-  { id: 'rosa', voice: 'kidB', pitch: 0.93, name: 'Rosa', helmet: '#f06ba8', suit: '#2f4fc0', hair: '#3a2014', skin: '#d49a6a' },
-  { id: 'gus', voice: 'kidA', pitch: 0.92, name: 'Gus', helmet: '#59b33c', suit: '#d8a22a', hair: '#8a5a2b', skin: '#f2c49a' },
-  { id: 'luna', voice: 'kidB', pitch: 1.09, name: 'Luna', helmet: '#8a5cf0', suit: '#1f9fb8', hair: '#14141c', skin: '#e8b98a' },
-  { id: 'dex', voice: 'kidC', pitch: 0.92, name: 'Dex', helmet: '#9fb0c2', suit: '#c73535', hair: '#1a120c', skin: '#6b4128' },
-  { id: 'pip', voice: 'kidC', pitch: 1.12, name: 'Pip', helmet: '#2f9a4a', suit: '#e0568a', hair: '#e07a2a', skin: '#fad7b8' },
+  { id: 'mowgli', voice: 'mowgli', name: 'Mowgli', trait: 'Explorer. Loves the side roads', helmet: '#f5b81f', skin: '#f6cfa8', st: {}, ai: { split: 0.75, short: 0.5 } },
+  { id: 'mads', voice: 'mads', name: 'Mads', trait: 'Daredevil. Never misses a shortcut', helmet: '#e8752c', skin: '#fbd9bd', st: { accel: 0.04, turn: 0.02, speed: -0.022, weight: -0.2 }, ai: { short: 0.85, split: 0.4, drift: 1.2, hold: 0.7 } },
+  { id: 'luna', voice: 'dog', name: 'Luna', trait: 'Chaser. Sticks to your tail', helmet: '#5d5a5e', skin: '#3a3638', st: { accel: 0.06, turn: 0.02, speed: -0.015, weight: -0.25 }, ai: { tail: 1, short: 0.35, split: 0.3 } },
+  { id: 'robot', voice: 'robot', name: 'Robot', trait: 'Precise. Drives the perfect line', helmet: '#9fb0c2', skin: '#c9d2dc', st: { speed: 0.008, accel: -0.02, weight: 0.15 }, ai: { wob: 0, short: 0.6, split: 0.2, dodge: 1.4 } },
+  { id: 'trex', voice: 'rex', name: 'T Rex', trait: 'Bully. Shoves anyone alongside', helmet: '#2f9a4a', skin: '#5fa83e', st: { speed: 0.018, accel: -0.07, turn: -0.025, weight: 0.5 }, ai: { bully: 1, short: 0.3, split: 0.3, hold: 0.6, dodge: 0.7 } },
+  { id: 'chicken', voice: 'hen', name: 'Chicken', trait: 'Panicker. Weaves all over the road', helmet: '#fff3d6', skin: '#fffaf0', st: { accel: 0.08, turn: 0.03, speed: -0.006, weight: -0.3 }, ai: { wob: 2, short: 0.4, split: 0.5, hold: 0.35, dodge: 1.6 } },
+  { id: 'nick', voice: 'nick', name: 'Uncle Nick', trait: 'Fire fighter. Calm, saves items for defence', helmet: '#d8262c', skin: '#eebf98', st: { speed: 0.01, accel: -0.03, weight: 0.25 }, ai: { hold: 2, block: 0.4, short: 0.4, split: 0.3, dodge: 1.5 } },
+  { id: 'patrick', voice: 'patrick', name: 'Uncle Patrick', trait: 'Wild card. Nobody knows what’s next', helmet: '#8a5cf0', skin: '#f0c8a4', st: { turn: 0.02, weight: 0.05 }, ai: { wild: 1, wob: 1.8, short: 0.7, split: 0.7, hold: 0.2, drift: 1.35 } },
+  { id: 'adam', voice: 'adam', name: 'Uncle Adam', trait: 'Muscle. Hard to pass, harder to move', helmet: '#ff5f4a', skin: '#e2a878', st: { speed: 0.022, accel: -0.08, turn: -0.02, weight: 0.6 }, ai: { block: 1, short: 0.2, split: 0.3, drift: 0.8 } },
+  { id: 'bluejay', voice: 'fish', name: 'Blue Jay', trait: 'Drifter. Slides through every bend', helmet: '#2f6df0', skin: '#2f6df0', st: { turn: 0.04, accel: 0.02, speed: -0.01, weight: -0.2 }, ai: { drift: 1.7, short: 0.5, split: 0.5 } },
+  { id: 'bear', voice: 'bear', name: 'Bear', trait: 'Collector. Can’t resist a coin', helmet: '#a8703c', skin: '#b67c45', st: { weight: 0.15, accel: -0.01 }, ai: { coin: 1, short: 0.25, split: 0.55, hold: 1.4 } },
 ];
+/** A kart's numbers once its driver has climbed in. */
+export const combine = (k, d) => Object.fromEntries(['speed', 'accel', 'turn', 'weight'].map((q) => [q, k[q] + (d.st?.[q] ?? 0)]));
 export const CLASSES = [
   { id: 'chill', name: 'Chill', note: 'Gentle speed, easygoing rivals', speed: 24, ai: 0.90 },
   { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 30, ai: 0.965 },
@@ -30,14 +38,20 @@ export const ASSISTS = [
   { id: 'little', name: 'Little Driver', note: 'Goes by itself. Steer when you like, press any button for items' },
 ];
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
+// w = how likely each is for the leader, the middle of the pack and last place
 export const ITEMS = {
-  juice: { name: 'Rocket Juice', w: [2, 6, 7] },
-  juice3: { name: 'Triple Juice', w: [0, 2, 6] },
-  snow: { name: 'Snowball', w: [5, 6, 2] },
-  hen: { name: 'Homing Hen', w: [1, 6, 4] },
-  goo: { name: 'Goo Puddle', w: [7, 3, 0] },
-  bubble: { name: 'Bubble', w: [6, 3, 1] },
-  roar: { name: 'Yeti Roar', w: [0, 1, 3] },
-  comet: { name: 'Comet Ride', w: [0, 0, 4] },
+  soda: { name: 'Soda Can', note: 'Shake, open, whoosh', w: [2, 6, 6] },
+  soda3: { name: 'Triple Soda', note: 'Three cans, three boosts', w: [0, 2, 6], uses: 3 },
+  banana: { name: 'Banana', note: 'Drop it behind, or push up to throw it ahead', w: [8, 3, 0] },
+  banana3: { name: 'Banana Bunch', note: 'Three to leave lying about', w: [4, 2, 0], uses: 3 },
+  sling: { name: 'Slingshot', note: 'Three quick shots, straight ahead', w: [3, 5, 2], uses: 3 },
+  missile: { name: 'Missile', note: 'Hunts the kart in front', w: [0, 6, 4] },
+  missile3: { name: 'Triple Missile', note: 'Three of them', w: [0, 1, 3], uses: 3 },
+  snow: { name: 'Snowball', note: 'Bounces off the walls', w: [4, 4, 1] },
+  bubble: { name: 'Bubble', note: 'Blocks one hit', w: [6, 3, 1] },
+  boom: { name: 'Boom Box', note: 'Blasts everyone near you, missiles too', w: [3, 3, 1] },
+  hen: { name: 'Angry Hen', note: 'Flies all the way to the leader', w: [0, 0.6, 2] },
+  roar: { name: 'Yeti Roar', note: 'Slows everyone in front', w: [0, 0.8, 2.5] },
+  comet: { name: 'Comet Ride', note: 'Unstoppable, drives itself', w: [0, 0, 3.5] },
 };
 export const ITEM_IDS = Object.keys(ITEMS);

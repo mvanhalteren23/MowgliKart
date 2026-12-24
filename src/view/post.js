@@ -7,6 +7,7 @@ export const GRADE = { // bloom threshold / strength, shadow tint, highlight tin
   snow: { th: 1.5, st: 0.35, lo: '#e6eeff', hi: '#fff8ee', sat: 1.1, con: 1.06, vig: 0.22 },
   beach: { th: 1.45, st: 0.4, lo: '#fff0f4', hi: '#fff3d8', sat: 1.12, con: 1.05, vig: 0.2 },
   jungle: { th: 1.3, st: 0.45, lo: '#ecfff4', hi: '#fff6d2', sat: 1.08, con: 1.08, vig: 0.28 },
+  robot: { th: 1.0, st: 0.6, lo: '#e2f0ff', hi: '#fff2dc', sat: 1.14, con: 1.08, vig: 0.3 },
   night: { th: 0.85, st: 0.85, lo: '#e8e4ff', hi: '#ffeede', sat: 1.14, con: 1.08, vig: 0.38 },
 };
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';

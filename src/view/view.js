@@ -4,7 +4,8 @@ import { World } from './world.js';
 import { MAT } from './kit.js';
 import { Fx } from './fx.js';
 import { Post } from './post.js';
-import { kartModel, hen, snowball, goo } from './models.js';
+import { kartModel, hen, snowball, banana, stone, missile } from './models.js';
+const SHOT = { hen, snow: snowball, stone, missile };
 import { pose } from './characters.js';
 import { KARTS, DRIVERS } from '../sim/roster.js';
 import { clamp, lerp, wrapAngle } from '../sim/track.js';
@@ -32,7 +33,7 @@ export class View {
     this.world = new World(this.scene, race.track, this.quality === 'fast' ? 'low' : 'high'); this.fx = new Fx(this.scene);
     const bg = new THREE.CircleGeometry(1.35, 20).rotateX(-Math.PI / 2); this.blobMat = new THREE.MeshBasicMaterial({ color: '#0a1020', transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     this.karts = race.karts.map((k) => { const m = kartModel(k.kart, k.driver); this.scene.add(m.root); const b = new THREE.Mesh(bg, this.blobMat); this.scene.add(b); return { ...m, blob: b, prev: this.pose(k), roll: 0, squash: 0, spin: 0, pitch: 0, flip: 0 }; });
-    this.pool = { hen: [], snow: [] }; this.gooPool = []; this.follow = follow; this.cams = follow.map((id) => ({ id, cam: new THREE.PerspectiveCamera(62, 1, 0.3, 1100), a: race.karts[id]?.a ?? 0, y: null, fov: 62, shake: 0, roll: 0 })); this.time = 0; this.tour = 0;
+    this.pool = Object.fromEntries(Object.keys(SHOT).map((q) => [q, []])); this.dropPool = []; this.follow = follow; this.cams = follow.map((id) => ({ id, cam: new THREE.PerspectiveCamera(62, 1, 0.3, 1100), a: race.karts[id]?.a ?? 0, y: null, fov: 62, shake: 0, roll: 0 })); this.time = 0; this.tour = 0;
     this.post.theme(race.track.def.theme); this.post.size(this.W * this.pr, this.H * this.pr); this.r.setRenderTarget(this.post.main); this.r.compile(this.scene, this.cams[0].cam); this.r.setRenderTarget(null);
   }
   /** Glow is the first thing to go when frames run long; the colour pass always stays, so the look and the compiled shaders don't change mid-race. */
@@ -45,12 +46,13 @@ export class View {
     const f = this.fx, k = e.k, m = k && this.karts[k.id], c = this.cams.filter((q) => q.id === k?.id), shake = (s) => c.forEach((q) => (q.shake = Math.max(q.shake, s)));
     switch (e.type) {
       case 'hop': m.hop = 0.24; break;
-      case 'use': if (['snow', 'hen', 'goo', 'roar'].includes(e.item)) { m.act = 'throw'; m.actT = 0; m.actBack = e.item === 'goo' || !!k.in.back; } break;
+      case 'use': if (!['soda', 'soda3', 'bubble', 'comet'].includes(e.item)) { m.act = 'throw'; m.actT = 0; m.actBack = (e.item.startsWith('banana') && !k.in.fwd) || !!k.in.back; }
+        if (e.item.startsWith('soda')) f.burst(26, k.x, k.y + 1.1, k.z, { color: ['#ffffff', '#ffd6e8', '#e8322c'], size: 0.4, life: 0.6, spread: 6, g: 7, vy: 5 }); if (e.item === 'boom') { shake(0.5); for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.283; f.puff(k.x + Math.cos(a) * 2, k.y + 0.7, k.z + Math.sin(a) * 2, { color: ['#3fd0ff', '#ff4fc3', '#ffd21f'][i % 3], glow: 2, size: 0.9, life: 0.45, vx: Math.cos(a) * 24, vz: Math.sin(a) * 24, drag: 0.5 }); } } break;
       case 'land': m.squash = clamp(e.t * 0.5, 0.08, 0.32); if (e.t > 0.35) { shake(0.25); f.burst(14, k.x, k.y + 0.2, k.z, { color: this.dust(), size: 0.9, life: 0.5, spread: 5, flat: 0.3, drag: 3, a: 0.7 }); } break;
       case 'trick': m.flip = 0.55; m.flipKind = (this.race.uid + k.id) % 2; f.burst(16, k.x, k.y + 1, k.z, { color: ['#ffd21f', '#ffffff', '#3fe0d0'], size: 0.4, life: 0.5, spread: 6 }); break;
       case 'mini': case 'pad': case 'slip': case 'launch': case 'trickBoost': f.burst(10, k.x, k.y + 0.6, k.z, { color: e.tier ? TIER_COLOR[e.tier] : '#ffb52e', size: 0.7, life: 0.4, spread: 5 }); break;
       case 'spin': m.spin = 1; if (e.by && e.by !== k) { const b = this.karts[e.by.id]; b.act = 'cheer'; b.actT = 0; } shake(0.5); f.burst(18, k.x, k.y + 1, k.z, { color: ['#ffffff', '#ffd21f'], size: 0.5, life: 0.6, spread: 7, g: 8, vy: 4 }); break;
-      case 'burst': f.burst(24, k.x, k.y + 1, k.z, { color: e.kind === 'snow' ? '#ffffff' : ['#fffaf0', '#f0e0c0', '#e8432e'], size: 0.55, life: 0.8, spread: 7, g: 9, vy: 4 }); break;
+      case 'burst': f.burst(24, k.x, k.y + 1, k.z, { color: { snow: '#ffffff', stone: ['#b9c2cd', '#ffffff'], missile: ['#ff7a2e', '#ffd21f', '#ffffff', '#555a66'] }[e.kind] ?? ['#fffaf0', '#f0e0c0', '#e8432e'], size: e.kind === 'missile' ? 0.95 : 0.55, life: 0.8, spread: 7, g: 9, vy: 4 }); break;
       case 'pop': f.burst(18, k.x, k.y + 1, k.z, { color: '#a8f0ff', size: 0.5, life: 0.5, spread: 6 }); break;
       case 'wall': shake(0.3 * e.f + 0.1); f.burst(8, k.x, k.y + 0.5, k.z, { color: '#ffe08a', size: 0.25, life: 0.35, spread: 6 }); break;
       case 'bump': shake(0.15); m.squash = 0.1; break;
@@ -59,10 +61,10 @@ export class View {
       case 'finish': for (let i = 0; i < (c.length ? 90 : 0); i++) f.puff(k.x, k.y + 5, k.z, { color: ['#e8432e', '#f5b81f', '#29c7b8', '#f06ba8', '#ffffff'][i % 5], size: 0.4, life: 2.4, spread: 9, g: 6, vy: 6, drag: 0.8 }); break;
     }
   }
-  dust() { return { snow: '#ffffff', beach: '#f3dba0', jungle: '#a5814f', night: '#9d92b5' }[this.race.track.def.theme]; }
+  dust() { return { snow: '#ffffff', beach: '#f3dba0', jungle: '#a5814f', night: '#9d92b5', robot: '#c9d6e0' }[this.race.track.def.theme]; }
 
   poseKart(k, m, al, dt) {
-    const p = m.prev, x = lerp(p.x, k.x, al), y = lerp(p.y, k.y, al), z = lerp(p.z, k.z, al), a = p.a + wrapAngle(k.a - p.a) * al, lean = lerp(p.lean, k.lean, al), T = this.race.track, g = m.root; m.pos = m.pos ?? new V(); m.pos.set(x, y, z); m.a = a;
+    const p = m.prev, x = lerp(p.x, k.x, al), y = lerp(p.y, k.y, al), z = lerp(p.z, k.z, al), a = p.a + wrapAngle(k.a - p.a) * al, lean = lerp(p.lean, k.lean, al), T = k.path, g = m.root; m.pos = m.pos ?? new V(); m.pos.set(x, y, z); m.a = a;
     const da = a - k.loc.a, up = (T.height(k.loc.s + 1.6, k.loc.lat) - T.height(k.loc.s - 1.6, k.loc.lat)) / 3.2, bank = T.sample(T.bank, k.loc.s); let tp, tr; if (k.air) { tp = clamp(-k.vy * 0.035, -0.35, 0.35); tr = 0; } else { tp = -Math.atan(up * Math.cos(da) - bank * -Math.sin(da)); tr = Math.atan(bank * Math.cos(da)); }
     m.pitch += (tp - m.pitch) * Math.min(1, 14 * dt); m.roll += (tr - m.roll) * Math.min(1, 14 * dt); g.rotation.order = 'YXZ'; g.position.copy(m.pos); g.rotation.set(m.pitch, a - lean, m.roll);
     if (m.hop > 0) { m.hop -= dt; g.position.y += Math.sin(clamp(1 - m.hop / 0.24, 0, 1) * Math.PI) * 0.55; }
@@ -72,7 +74,7 @@ export class View {
     const sm = k.comet > 0 ? 1.25 : k.slow > 0 && this.race.time > 2 ? 0.72 : 1; g.scale.setScalar(lerp(g.scale.x, sm, Math.min(1, 10 * dt)));
     m.wr = (m.wr ?? 0) + (k.v * dt) / m.r; const st = -k.in.steer * 0.42 + lean * 0.8; for (const w of m.front) w.rotation.set(m.wr, st, 0); m.rear.rotation.x = m.wr;
     if (m.act) { m.actT += dt / (m.act === 'throw' ? 0.38 : 1.1); if (m.actT >= 1) m.act = null; }
-    let look = 0; if (!k.drift && k.v > 8) for (const o of this.race.karts) { const g = o.prog - k.prog, l = o.loc.lat - k.loc.lat; if (o !== k && Math.abs(g) < 2.6 && Math.abs(l) < 4.5) look = l > 0 ? -1.1 : 1.1; } // glance at whoever is alongside
+    let look = 0; if (!k.drift && k.v > 8) for (const o of this.race.karts) { const g = o.prog - k.prog, l = o.loc.lat - k.loc.lat; if (o !== k && o.path === k.path && Math.abs(g) < 2.6 && Math.abs(l) < 4.5) look = l > 0 ? -1.1 : 1.1; } // glance at whoever is alongside
     if (!m.isFar) pose(m.rig, { steer: k.in.steer, speed: k.v / this.race.cls.speed, drift: k.drift, boost: k.boost > 0 || k.comet > 0, air: k.air && k.airT > 0.12, hit: k.spin > 0, act: m.act, u: m.actT, back: m.actBack, look, lookBack: k.lookBack, idle: this.race.state === 'count', done: k.done ? (k.rank <= 3 ? 'win' : k.rank >= 6 ? 'lose' : 'ok') : null }, dt, this.time + k.id * 1.7);
     m.stars.visible = k.spin > 0; if (k.spin > 0) m.stars.rotation.y -= dt * 7;
     const b = k.boost > 0 || k.comet > 0; m.flames.visible = b; if (b) { m.flames.scale.set(1, 1, 0.8 + Math.random() * 0.7); m.flames.userData.mat.color.set(k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff'][Math.floor(this.time * 12) % 3] : '#ffb52e').multiplyScalar(2.4); }
@@ -86,9 +88,10 @@ export class View {
     if (k.slow > 0 && this.race.time < 2 && Math.random() < 0.3) f.puff(...back(0, 1.4), { color: '#555a66', size: 0.8, life: 0.8, vy: 1.6, spread: 0.6, grow: 1.5, a: 0.6 });
   }
   syncPools(dt) {
-    const T = this.race.track, use = { hen: 0, snow: 0 }; for (const q of this.race.shots) { const l = this.pool[q.kind], i = use[q.kind]++; if (!l[i]) { l[i] = q.kind === 'hen' ? hen() : snowball(); this.scene.add(l[i]); } const p = T.point(q.s, q.lat), o = l[i]; o.visible = true; o.position.set(p.x, p.y + (q.kind === 'hen' ? 0.5 + Math.sin(this.time * 20) * 0.15 : 0.1), p.z); o.rotation.set(0, p.a, q.kind === 'hen' ? Math.sin(this.time * 24) * 0.12 : 0); if (q.kind === 'hen') this.fx.puff(p.x, p.y + 1.3, p.z, { color: Math.random() < 0.6 ? '#ff9d1f' : '#ffffff', size: 0.45, life: 0.4, spread: 1 }); else this.fx.puff(p.x, p.y + 0.5, p.z, { color: '#ffffff', size: 0.4, life: 0.35, spread: 1 }); }
-    for (const k of ['hen', 'snow']) for (let i = use[k]; i < this.pool[k].length; i++) this.pool[k][i].visible = false;
-    this.race.goo.forEach((g, i) => { if (!this.gooPool[i]) { this.gooPool[i] = goo(); this.scene.add(this.gooPool[i]); } const p = T.point(g.s, g.lat), o = this.gooPool[i]; o.visible = true; o.position.set(p.x, p.y + 0.05, p.z); o.rotation.y = g.id; }); for (let i = this.race.goo.length; i < this.gooPool.length; i++) this.gooPool[i].visible = false;
+    const use = {}, fx = this.fx; for (const q of this.race.shots) { const l = this.pool[q.kind], i = (use[q.kind] = (use[q.kind] ?? 0) + 1) - 1; if (!l[i]) { l[i] = SHOT[q.kind](); this.scene.add(l[i]); } const o = l[i], t = this.time, h = q.kind === 'hen'; o.visible = true; o.position.set(q.x, q.y + (q.up ?? 0) + (h ? 0.5 + Math.sin(t * 20) * 0.15 : 0.1), q.z); o.rotation.set(0, (q.a ?? 0) + (q.v < 0 ? Math.PI : 0), h ? Math.sin(t * 24) * 0.12 : q.kind === 'missile' ? t * 5 : 0); const y = o.position.y;
+      if (h) fx.puff(q.x, y + 0.8, q.z, { color: Math.random() < 0.6 ? '#ff9d1f' : '#ffffff', size: 0.45, life: 0.4, spread: 1 }); else if (q.kind === 'missile') { fx.puff(q.x - Math.sin(q.a) * 0.9, y + 0.9, q.z - Math.cos(q.a) * 0.9, { color: Math.random() < 0.5 ? '#ffb52e' : '#ff5f2e', glow: 2, size: 0.55, life: 0.25, spread: 0.8 }); if (Math.random() < 0.6) fx.puff(q.x - Math.sin(q.a) * 1.4, y + 0.9, q.z - Math.cos(q.a) * 1.4, { color: '#e8edf2', size: 0.6, life: 0.7, spread: 0.6, grow: 1.4, a: 0.5 }); } else fx.puff(q.x, y + 0.5, q.z, { color: '#ffffff', size: q.kind === 'stone' ? 0.25 : 0.4, life: 0.35, spread: 1 }); }
+    for (const k in this.pool) for (let i = use[k] ?? 0; i < this.pool[k].length; i++) this.pool[k][i].visible = false;
+    this.race.drops.forEach((g, i) => { const o = (this.dropPool[i] ??= this.scene.add(banana()).children.at(-1)); o.visible = true; o.rotation.set(0, g.id, 0); if (g.fly > 0) { const u = 1 - g.fly / 0.55; o.position.set(lerp(g.sx, g.x, u), lerp(g.sy, g.y, u) + Math.sin(u * Math.PI) * 3.2, lerp(g.sz, g.z, u)); o.rotation.set(u * 9, g.id, 0); } else o.position.set(g.x, g.y + 0.03, g.z); }); for (let i = this.race.drops.length; i < this.dropPool.length; i++) this.dropPool[i].visible = false;
   }
   aim(c, rect, dt) {
     const race = this.race, k = race.karts[c.id], m = this.karts[c.id], cam = c.cam, asp = rect[2] / rect[3]; let pos, look, fov = 62;
@@ -96,10 +99,10 @@ export class View {
       this.tour += dt * 11; const T = race.track, s = this.tour, p = T.point(s, Math.sin(s * 0.012) * 6), q = T.point(s + 26, 0); pos = new V(p.x, p.y + 5.2 + Math.sin(s * 0.02) * 1.4, p.z); look = new V(q.x, q.y + 1.8, q.z); c.sm = c.sm ?? look.clone(); c.sm.lerp(look, Math.min(1, 2 * dt)); look = c.sm; fov = 58;
     } else if (k.done) { c.orb = (c.orb ?? 0) + dt * 0.5; const an = m.a + Math.PI - 0.4 + Math.sin(c.orb) * 0.9; pos = new V(m.pos.x - Math.sin(an) * 7.8, m.pos.y + 2.9, m.pos.z - Math.cos(an) * 7.8); look = m.pos.clone().add(new V(0, 1.2, 0)); c.last = (c.last ?? pos.clone()).lerp(pos, Math.min(1, 3 * dt)); pos = c.last; fov = 52; }
     else {
-      const back = k.lookBack, want = m.a - (k.drift ? k.drift * 0.1 : 0); c.a += wrapAngle(want - c.a) * (1 - Math.exp(-7.5 * dt)); if (c.y === null) c.y = m.pos.y; c.y += (m.pos.y - c.y) * (1 - Math.exp(-(k.air ? 5 : 13) * dt));
-      const an = c.a + (back ? Math.PI : 0), b = (k.boost > 0 || k.comet > 0) && !k.spin; let D = 6.6 + (asp < 1 ? 1.4 : 0), h = 3.0 + (asp < 1 ? 0.7 : 0); fov = b ? 76 : 62 + clamp(k.v / race.cls.speed, 0, 1) * 5; c.dist = lerp(c.dist ?? D, D + (b ? 0.9 : 0), Math.min(1, 5 * dt)); let aa = an, dd = c.dist, hh = h;
+      const back = k.lookBack; c.sw = lerp(c.sw ?? 0, k.drift ? k.drift * 0.24 : k.st * 0.05, 1 - Math.exp(-5 * dt)); const want = m.a - c.sw; c.a += wrapAngle(want - c.a) * (1 - Math.exp(-7.5 * dt)); if (c.y === null) c.y = m.pos.y; c.y += (m.pos.y - c.y) * (1 - Math.exp(-(k.air ? 5 : 13) * dt));
+      const an = c.a + (back ? Math.PI : 0), b = (k.boost > 0 || k.comet > 0) && !k.spin; let D = 6.6 + (asp < 1 ? 1.4 : 0), h = 3.0 + (asp < 1 ? 0.7 : 0); fov = b ? 80 : 62 + clamp(k.v / race.cls.speed, 0, 1) * 5; c.dist = lerp(c.dist ?? D, D + (b ? 1.3 : 0), Math.min(1, 6 * dt)); let aa = an, dd = c.dist, hh = h;
       if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1), e = u * u * (3 - 2 * u); aa += e * 2.6; dd += e * 5; hh += e * 3.5; }
-      pos = new V(m.pos.x - Math.sin(aa) * dd, c.y + hh, m.pos.z - Math.cos(aa) * dd); const T = race.track, gh = T.height(k.loc.s - dd * (back ? -1 : 1), clamp(k.loc.lat, -T.limit, T.limit)); pos.y = Math.max(pos.y, gh + 1.4); look = new V(m.pos.x + Math.sin(an) * 5, c.y + 1.35, m.pos.z + Math.cos(an) * 5); if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1); look.lerp(m.pos.clone().add(new V(0, 1, 0)), u); }
+      pos = new V(m.pos.x - Math.sin(aa) * dd, c.y + hh, m.pos.z - Math.cos(aa) * dd); const T = k.path, gh = T.height(k.loc.s - dd * (back ? -1 : 1), clamp(k.loc.lat, -T.limit, T.limit)); pos.y = Math.max(pos.y, gh + 1.4); look = new V(m.pos.x + Math.sin(an) * 5, c.y + 1.35, m.pos.z + Math.cos(an) * 5); if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1); look.lerp(m.pos.clone().add(new V(0, 1, 0)), u); }
     }
     c.shake = Math.max(0, c.shake - dt * 1.4); const s = c.shake * c.shake * 1.6; pos.x += (Math.random() - 0.5) * s; pos.y += (Math.random() - 0.5) * s; c.fov += (fov - c.fov) * Math.min(1, 6 * dt);
     cam.position.copy(pos); cam.lookAt(look); const hf = Math.tan((c.fov * Math.PI) / 360) * (asp >= 1.5 ? 1 : asp >= 1 ? 1.06 : 1.28); cam.fov = (Math.atan(hf) * 360) / Math.PI; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -116,7 +119,7 @@ export class View {
       r.render(this.scene, c.cam); }
     { this.post.main.scissorTest = false; this.post.main.viewport.set(0, 0, this.post.w, this.post.h); this.post.finish(n === 1 ? 1 : n === 2 && this.W / this.H <= 1.2 ? 1 : 2, n > 2 || (n === 2 && this.W / this.H <= 1.2) ? 2 : 1, this.glow()); } r.setScissorTest(false); r.setRenderTarget(null);
   }
-  ambient() { const sp = this.world.th.speck; if (!sp) return; for (const c of this.cams.slice(0, this.attract ? 1 : 4)) for (let i = 0; i < (this.world.th.night || this.race.track.def.theme === 'jungle' ? 1 : 3); i++) { const p = c.cam.position, d = (this._am ??= new V()); c.cam.getWorldDirection(d); const snow = this.race.track.def.theme === 'snow'; this.fx.puff(p.x + d.x * 18 + (Math.random() - 0.5) * 34, p.y + (snow ? 7 : 1) + Math.random() * 6, p.z + d.z * 18 + (Math.random() - 0.5) * 34, { color: sp, size: snow ? 0.13 : 0.16, life: snow ? 2 : 2.6, vy: snow ? -3.5 : 0.5, spread: 0.8, a: 0.85 }); } }
+  ambient() { const sp = this.world.th.speck; if (!sp) return; for (const c of this.cams.slice(0, this.attract ? 1 : 4)) for (let i = 0; i < (this.world.th.night || this.world.th.indoor || this.race.track.def.theme === 'jungle' ? 1 : 3); i++) { const p = c.cam.position, d = (this._am ??= new V()); c.cam.getWorldDirection(d); const snow = this.race.track.def.theme === 'snow'; this.fx.puff(p.x + d.x * 18 + (Math.random() - 0.5) * 34, p.y + (snow ? 7 : 1) + Math.random() * 6, p.z + d.z * 18 + (Math.random() - 0.5) * 34, { color: sp, size: snow ? 0.13 : 0.16, life: snow ? 2 : 2.6, vy: snow ? -3.5 : 0.5, spread: 0.8, a: 0.85 }); } }
 }
 
 /** Little turntable used on the garage screen: one kart + driver per player, drawn over the menu. */

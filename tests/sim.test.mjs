@@ -43,10 +43,37 @@ test('driving backwards over the line does not earn a lap', () => {
 
 test('every item does its job and the bubble blocks one hit', () => {
   const mk = () => { const r = new Race({ def: TRACKS[0], cls: CLASSES[1], entries: grid(4), seed: 9 }); r.clock = -0.01; for (let i = 0; i < 500; i++) r.step([]); r.events.length = 0; return r; };
-  for (const id of ['hen', 'roar', 'juice', 'bubble', 'comet', 'goo', 'snow', 'juice3']) {
-    const r = mk(), k = r.order[3]; k.spin = 0; k.item = id; k.uses = 1; for (const o of r.karts) { o.safe = 0; o.bubble = 0; o.comet = 0; } r.useItem(k, false);
-    if (id === 'hen') { const seen = {}; for (let i = 0; i < 500; i++) { r.step([]); for (const e of r.events) if (e.why === 'hen' || e.kind === 'hen') seen.hit = 1; r.events.length = 0; } assert.ok(seen.hit, 'hen never landed'); }
-    if (id === 'roar') assert.ok(r.order.slice(0, 3).every((o) => o.slow > 0)); if (id.startsWith('juice')) assert.ok(k.boost > 1); if (id === 'comet') assert.ok(k.comet > 4 && !r.hit(k)); if (id === 'goo') assert.equal(r.goo.length, 1); if (id === 'snow') assert.equal(r.shots.length, 1);
+  for (const id of ['missile', 'hen', 'roar', 'soda', 'bubble', 'comet', 'banana', 'banana3', 'sling', 'snow', 'soda3', 'boom', 'missile3']) {
+    const r = mk(), k = r.order[3]; k.spin = 0; k.item = id; k.uses = 1; for (const o of r.karts) { o.safe = 0; o.bubble = 0; o.comet = 0; if (o !== k) { o.item = null; o.roll = 0; } } for (const b of r.track.boxes) b.off = 999; /* nobody else may answer back */ r.useItem(k, false);
+    if (id === 'hen' || id === 'missile') { const seen = {}, lead = r.order[0]; for (let i = 0; i < 900; i++) { r.step([]); for (const e of r.events) if (e.kind === id) seen.hit = e.k; r.events.length = 0; } assert.ok(seen.hit, id + ' never landed'); }
+    if (id === 'roar') assert.ok(r.order.slice(0, 3).every((o) => o.slow > 0)); if (id.startsWith('soda')) assert.ok(k.boost > 1); if (id === 'comet') assert.ok(k.comet > 4 && !r.hit(k)); if (id.startsWith('banana')) assert.equal(r.drops.length, 1); if (id === 'snow' || id === 'sling' || id === 'missile3') assert.equal(r.shots.length, 1);
+    if (id === 'boom') { const o = r.karts.find((q) => q !== k); o.x = k.x + 4; o.z = k.z; o.y = k.y; o.safe = 0; k.item = 'boom'; k.uses = 1; r.useItem(k); assert.ok(o.spin > 0, 'boom box missed'); }
     if (id === 'bubble') { assert.equal(r.hit(k), false); assert.equal(k.bubble, 0); k.safe = 0; assert.equal(r.hit(k), true); }
   }
+});
+
+const gains = {};
+for (const def of TRACKS) for (const mirror of [false, true]) test(`${def.id}${mirror ? ' mirrored' : ''}: every side road can be driven, joins smoothly and shortcuts really save time`, () => {
+  const T = new Track(def, mirror); assert.ok(T.branches.length >= (def.id === 'robot' ? 1 : 3));
+  for (const b of T.branches) {
+    let kmax = 0, step = 0; for (let i = 0; i < b.n; i++) { kmax = Math.max(kmax, Math.abs(b.k[i])); if (i) step = Math.max(step, Math.abs(b.y[i] - b.y[i - 1]) / b.ds); if (i) assert.ok(b.map[i] >= b.map[i - 1]); }
+    assert.ok(1 / kmax > b.limit + 1.5, `side road ${b.id} radius ${(1 / kmax).toFixed(1)}`); assert.ok(step < 0.45, `side road ${b.id} steepness ${step.toFixed(2)}`);
+    for (const s of [1, b.length - 1]) { const p = b.point(s, 0), l = T.locate(p.x, p.z, T.nearest(p.x, p.z)[0], {}); assert.ok(Math.abs(p.y - T.height(l.s, l.lat)) < 0.25, 'step in the road where they join'); assert.ok(Math.abs(l.lat) < T.hw, 'starts on the road'); }
+  }
+  const lap = (which) => { // one driver, no traffic, no items: main road only, then this side road only
+    const r = new Race({ def, mirror, cls: CLASSES[1], mode: 'trial', laps: 1, entries: grid(1, () => ({ driver: { ...DRIVERS[3], st: {}, ai: { wob: 0, short: 0, split: 0 } } })) }), k = r.karts[0]; k.item = null; let used = false, wall = 0, off = 0; const at = []; k.ai.ask = new Proxy({}, { get: () => k.lap, set: () => true });
+    while (!k.done && r.time < 200) { if (which >= 0 && k.path === r.track) { const b = r.track.branches[which], g = r.track.delta(k.loc.s, b.from); if (g > 0 && g < 40) k.ai.take = b; } r.step([]); at[Math.max(0, Math.floor(k.prog))] ??= r.time; if (k.path !== r.track && k.path.id === which && k.loc.i > k.path.z0) used = true; if (k.off) off++; for (const e of r.events) if (e.type === 'wall') wall++; r.events.length = 0; }
+    const time = (m) => { while (at[m] === undefined) m++; return at[m]; }; return { over: (b) => time(Math.round(b.from + b.span + 50)) - time(Math.round(b.from - 40)), used, wall, off: off * STEP, laps: k.lapTimes.length }; };
+  const bad = [], main = lap(-1), need = (ok, why) => { if (!ok) bad.push(why); }; T.branches.forEach((b, i) => { const v = lap(i), gain = v.over(b) - main.over(b); console.log(`   ${def.id} ${b.kind} ${i}: ${gain.toFixed(2)} s against the main road, off ${v.off.toFixed(1)}`); need(v.used, `side road ${i} not taken`); need(v.wall === 0 && v.off < 1.2, `side road ${i}: walls ${v.wall}, off ${v.off.toFixed(1)}`); need(v.laps === 1, 'lap not counted'); if (b.belt) need(Math.abs(gain) < 2, `conveyor should only pay with a boost (${gain.toFixed(1)} s)`); else if (b.kind === 'short') { const both = [...(gains[def.id + i] ?? []), gain]; gains[def.id + i] = both; need(gain < 0.5 && (both.length < 2 || (both[0] + both[1]) / 2 < -0.45), `shortcut ${i} is no quicker`); } /* judged over both directions: one lucky drift is worth a second */ else need(Math.abs(gain) < 1.6, `second route ${i} differs by ${gain.toFixed(1)} s`); }); assert.deepEqual(bad, []);
+});
+
+test('every driver can win, and no two race alike', () => {
+  const wins = {}, places = {}; for (let n = 0; n < 33; n++) { const ds = DRIVERS.map((d, i) => DRIVERS[(i + n) % DRIVERS.length]).slice(0, 8), r = new Race({ def: TRACKS[n % 5], cls: CLASSES[1], seed: n * 7 + 1, laps: 1, entries: ds.map((driver, i) => ({ driver, kart: KARTS[(i * 3 + n) % 8], human: -1 })).sort((a, b) => ((a.driver.id.length * 31 + n * 17) % 13) - ((b.driver.id.length * 31 + n * 17) % 13)) }); run(r); r.finishers.forEach((k, i) => (places[k.driver.id] ??= []).push(i + 1)); }
+  const avg = Object.fromEntries(Object.entries(places).map(([k, v]) => [k, +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)])); console.log('   average place', JSON.stringify(avg)); assert.equal(Object.keys(avg).length, 11); assert.ok(Object.values(avg).every((v) => v > 2.3 && v < 6.7), JSON.stringify(avg));
+});
+
+test('sounds: every clip the game asks for exists', async () => {
+  const { BANK } = await import('../src/soundbank.js'), { ITEMS } = await import('../src/sim/roster.js'), all = { ...BANK.sprite, ...BANK.cast }, miss = [];
+  for (const d of DRIVERS) for (const l of ['dog', 'rex', 'hen', 'fish'].includes(d.voice) ? ['yay', 'yay2', 'sad'] : ['woohoo', 'yeah', 'whoa', 'ohno', 'gotcha', 'didit', 'pick']) if (!all[`${d.voice}_${l}`]) miss.push(`${d.voice}_${l}`);
+  for (const i of Object.keys(ITEMS)) { const n = i.replace('3', ''); if (n !== 'bubble' && !all[n]) miss.push(n); } for (const t of TRACKS) if (!BANK.music[t.id]) miss.push(t.id); assert.deepEqual(miss, []);
 });

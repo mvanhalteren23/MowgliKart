@@ -16,7 +16,7 @@ Microsoft Edge browser, so there is nothing to install. It also runs on any comp
 | LT | Brake, reverse |
 | RB / LB | Hop; hold while steering to drift, release for a boost; tap in the air for a trick |
 | X | Use item |
-| Y | Look behind (Y + X throws a snowball backwards) |
+| Y | Look behind (Y + X shoots backwards; stick up + X lobs a banana ahead) |
 | Menu | Pause |
 
 Keyboard: W A S D + Space + E, or arrows + right Shift + Enter.
@@ -25,7 +25,7 @@ Keyboard: W A S D + Space + E, or arrows + right Shift + Enter.
 (the kart goes by itself, steering is optional, any button uses items).
 
 ## Modes
-Grand Prix (four races, trophies per speed), Quick Race, Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
+Grand Prix (five races, trophies per speed), Quick Race, Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
 
 ## Work on it
 ```
@@ -33,9 +33,9 @@ npm install
 npm run dev      # also reachable from other devices on the same Wi-Fi
 npm run check    # tests + production build into dist/
 ```
-- `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses.
+- `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses (`branches` are shortcuts and second routes).
 - `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
-- `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `soundbank.js` maps the clips).
-- `src/view/characters.js` holds the eight drivers and their animation.
+- `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3` holds the drivers' voices and item sounds; `soundbank.js` maps the clips).
+- `src/view/characters.js` holds the eleven drivers and their animation.
 - `tests/` runs full eight-kart races on every course and speed, plus the assists, items, start timing and lap counting.
 - Test links: `?track=surf&players=2`, `&mode=trial`, `&cls=0..2`, `&laps=1`.

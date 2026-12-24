@@ -40,7 +40,7 @@ export class Input {
     const o = blank(), l = this.latch.get(dev) ?? {}; this.latch.delete(dev);
     if (dev?.startsWith('pad')) {
       const g = padList()[+dev.slice(3)]; if (!g) return o; const b = (i) => !!g.buttons[i]?.pressed; let x = g.axes[0] ?? 0; if (b(14)) x = -1; if (b(15)) x = 1; const m = Math.abs(x); // small dead zone, then a gentle curve for fine corrections
-      o.steer = m < 0.14 ? 0 : Math.sign(x) * Math.pow((m - 0.14) / 0.86, 1.35); o.gas = Math.max(g.buttons[7]?.value ?? 0, b(0) ? 1 : 0); o.brake = g.buttons[6]?.value ?? 0; o.drift = b(4) || b(5); o.back = b(3) || (g.axes[1] ?? 0) > 0.75; o.look = b(3);
+      o.steer = m < 0.14 ? 0 : Math.sign(x) * Math.pow((m - 0.14) / 0.86, 1.35); o.gas = Math.max(g.buttons[7]?.value ?? 0, b(0) ? 1 : 0); o.brake = g.buttons[6]?.value ?? 0; o.drift = b(4) || b(5); o.back = b(3) || (g.axes[1] ?? 0) > 0.75; o.look = b(3); o.fwd = b(12) || (g.axes[1] ?? 0) < -0.6;
     } else if (dev?.startsWith('kb')) { const k = KB[+dev[2]], h = (c) => this.keys.has(c); o.steer = (h(k.r) ? 1 : 0) - (h(k.l) ? 1 : 0); o.gas = h(k.u) ? 1 : 0; o.brake = h(k.d) ? 1 : 0; o.drift = h(k.drift); o.back = o.look = h(k.back); if (l.drift || l.item) l.any = true; }
     else if (dev === 'touch' && this.touch) { const t = this.touch; o.steer = t.steer; o.gas = t.gas ? 1 : 0; o.brake = t.brake ? 1 : 0; o.drift = t.drift; }
     o.driftP = !!l.drift; o.itemP = !!(l.item || (little && l.any)); return o;
