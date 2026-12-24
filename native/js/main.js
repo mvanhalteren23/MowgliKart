@@ -3,14 +3,19 @@ import './shim.js';
 import { Race, STEP, blank } from '../../src/sim/race.js';
 import { TRACKS } from '../../src/sim/tracks.js';
 import { KARTS, DRIVERS, CLASSES, ASSISTS, POINTS, ITEMS, ITEM_IDS, combine } from '../../src/sim/roster.js';
+import { Live, WEATHER, SKY, HOURS, LAND } from '../../src/sim/live.js';
+import { px } from './physics.js';
 import { save, persist } from '../../src/save.js';
 import { loadModels, warm } from './models3d.js';
+import * as THREE from 'three';
+import { mesh } from './models3d.js';
+import { Giant } from './giants.js';
 import { NView } from './scene.js';
 import { Audio } from './audio.js';
 import { box, text, icon, card, button, rich, ease, forget, para, route, drawRoute, col, INK, DEEP, CREAM, PAPER, SUN, RED, PCOL } from './ui.js';
 const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; }, ord = (n) => ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0];
 const t0 = N.now(); loadModels(); warm([...new Set(DRIVERS.map((d) => d.helmet))]); const view = new NView(), audio = new Audio(); N.log(`models ready in ${(N.now() - t0).toFixed(0)} ms`);
-const G = { screen: 'title', players: [], mode: 'cup', cls: 1, mirror: false, track: 0, cup: null, race: null, paused: false, acc: 0 }; let now = 0, DT = 0, S = {}, menu = null, hud = null, sel = 0;
+const G = { screen: 'title', players: [], mode: 'cup', cls: 1, mirror: false, track: 0, sky: 'any', time: 'any', cup: null, race: null, paused: false, acc: 0 }; let now = 0, DT = 0, S = {}, menu = null, hud = null, sel = 0;
 const go = (name, s = {}) => { G.screen = name; S = s; menu = null; forget(name + ':'); view.stage.length = 0; if (s.menu) menu = s.menu; };
 
 /* ---------- controllers */
@@ -32,7 +37,7 @@ function rows(k, l, x, y, w, h = 88, gap = 14) { menu.n = l.length; l.forEach((r
 function key(e) { if (!menu) return; const l = S.rows?.() ?? [], c = l[menu.i]; if (menu.across) e = { ...e, name: { left: 'up', right: 'down' }[e.name] ?? e.name }; if (e.name === 'menu') e.name = G.screen === 'pause' ? 'back' : 'ok'; if (e.name === 'up' || e.name === 'down') { menu.i = mod(menu.i + (e.name === 'up' ? -1 : 1), l.length); audio.play('move'); } else if ((e.name === 'left' || e.name === 'right') && c?.ch) { c.ch(e.name === 'left' ? -1 : 1); audio.play('move'); } else if (e.name === 'ok') { if (c?.go) { audio.play('ok'); c.go(e); } else if (c?.ch) { c.ch(1); audio.play('move'); } } else if (e.name === 'back' && S.back) { audio.play('back'); S.back(); } }
 
 /* ---------- screens */
-function attract() { if (G.attract) return; const def = TRACKS[Math.floor(Math.random() * TRACKS.length)]; start(new Race({ def, cls: CLASSES[1], entries: grid([]), seed: (Math.random() * 1e6) | 0, laps: 99 }), [0]); G.race.clock = -0.02; G.attract = view.attract = true; hud = null; audio.song(4); }
+function attract() { if (G.attract) return; const def = TRACKS[Math.floor(Math.random() * TRACKS.length)]; start(enliven(new Race({ def, cls: CLASSES[1], entries: grid([]), seed: (Math.random() * 1e6) | 0, laps: 99 }), { sky: Math.random() < 0.6 ? 'clear' : 'any' }), [0]); G.race.clock = -0.02; G.attract = view.attract = true; hud = null; audio.song(4); }
 function title() { attract(); go('title', { draw() { logo(960, 330, 250, 1); const a = 0.75 + 0.25 * Math.sin(now / 260); rich(pads.some((p) => p.on) ? 'Press {A} to play' : 'Turn on a controller to play', 960, 760, 62, { c: '#ffffff', ol: 7, al: 1, a }); }, key(e) { if (['ok', 'menu', 'x'].includes(e.name)) { audio.play('ok'); after(350, () => audio.announce('title')); G.players = [mk(e.i)]; home(); } } }); }
 function home() {
   attract(); audio.song(4); const l = [{ t: 'Grand Prix', note: 'All five courses, one trophy', go: () => garage('cup') }, { t: 'Quick Race', note: 'Pick a course and go', go: () => garage('single') }, { t: 'Watch a Race', note: 'Ten computer racers. Sit back and enjoy', go: () => { G.mode = 'watch'; courses(); } }, { t: 'Time Trial', note: 'Just you, the clock and your ghost', go: () => garage('trial') }, { t: 'How to Play', go: how }, { t: 'Settings', go: () => settings(home) }];
@@ -73,6 +78,10 @@ function courses() {
   go('courses', { menu: { i: cup ? 2 : 0 }, rows: l, back: () => (G.mode === 'watch' ? home() : garage(G.mode)), draw() { box(0, 0, 1920, 1080, 0, INK, 0.35); head(cup ? 'Grand Prix' : 'Pick a course'); const x = inset() + 10, w = (1920 - 2 * x - 4 * 24) / 5; TRACKS.forEach((t, i) => { const on = cup || i === G.track, e = ease('courses:c' + i, on ? 1 : 0, DT), X = x + i * (w + 24), Y = inset() + 118 - e * 10, h = 336; box(X, Y + 8, w, h, 30, INK); box(X, Y, w, h, 30, TINT[t.theme]); if (!on) box(X, Y, w, h, 30, INK, 0.45); else box(X, Y, w, h, 30, SUN, 1, 7); drawRoute(mapOf(t, Math.round(X) + 34, Math.round(inset() + 144), w - 68, 180), 0.85); text(t.name, X + w / 2, Y + h - 66, 38, { c: '#ffffff', al: 1, ol: 5, mx: w - 30 }); text(cup ? `Race ${i + 1}` : t.place, X + w / 2, Y + h - 28, 23, { f: 1, c: '#ffffff', al: 1, ol: 3, mx: w - 30 }); }); const d = TRACKS[G.track], b = save.best[d.id + CLASSES[G.cls].id], y = inset() + 512; text(cup ? 'Five races. Most points takes the trophy.' : d.blurb + (b ? `  Best ${fmt(b)}` : ''), x + 10, y, 32, { f: 1, c: '#ffffff', ol: 5, mx: 1920 - 2 * x }); rows('r', l(), x + 6, y + 38, 980, cup ? 84 : 76, 13); hints(['A', 'Choose'], ['B', 'Back']); } });
 }
 
+/* ---------- the living course: weather and time of day */
+const pickOf = (l) => l[Math.floor(Math.random() * l.length)]; const TIMES = { any: 'Surprise', dawn: 'Dawn', day: 'Day', sunset: 'Sunset', night: 'Night' };
+function enliven(r, o = {}) { const theme = r.track.def.theme, l = SKY[theme], sky = o.sky && l.includes(o.sky) ? o.sky : o.sky && o.sky !== 'any' ? (o.sky === 'clear' ? 'clear' : theme === 'robot' ? 'power' : 'storm') : Math.random() < 0.45 ? 'clear' : pickOf(l), time = o.time && o.time !== 'any' ? o.time : pickOf(theme === 'night' ? ['night', 'night', 'sunset', 'dawn'] : ['dawn', 'day', 'day', 'sunset', 'night']); r.live = new Live(r, { sky, hour: HOURS[time], px, ...o.more }); return r; }
+
 /* ---------- racing */
 function grid(h) { const D = new Set(h.map((q) => q.driver.id)), K = new Set(h.map((q) => q.kart.id)), sh = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((v) => v[1]), ds = sh(DRIVERS.filter((d) => !D.has(d.id))), ks = [...sh(KARTS.filter((k) => !K.has(k.id))), ...sh(KARTS)]; return [...ds.slice(0, 10 - h.length).map((driver, i) => ({ kart: ks[i], driver, human: -1 })), ...h]; }
 function start(r, follow) { audio.duck(false); G.race = r; G.acc = 0; G.paused = view.paused = false; G.attract = view.attract = false; G.ghost = null; const t = N.now(); view.load(r, follow); N.log(`${r.track.def.name} ready in ${(N.now() - t).toFixed(0)} ms`); }
@@ -83,7 +92,7 @@ function race() {
 }
 function begin(def) {
   const watch = G.mode === 'watch', h = watch ? [] : G.players.map((p, i) => ({ kart: KARTS[p.kart], driver: DRIVERS[p.driver], human: i, assist: ASSISTS[p.assist].id })), cup = G.mode === 'cup'; const entries = G.mode === 'trial' ? h : cup && G.cup.grid ? G.cup.grid : grid(h); if (cup) G.cup.grid = entries;
-  const r = new Race({ def, cls: CLASSES[G.cls], entries, mode: G.mode === 'trial' ? 'trial' : 'race', mirror: G.mirror, seed: (Math.random() * 1e9) | 0, laps: G.laps }); r.mirror = G.mirror; const f = watch ? [r.karts[0].id] : G.players.map((_, i) => r.karts.find((k) => k.human === i).id); if (watch) r.patience = 14; G.auto = true; G.cut = 0; G.over = 0; start(r, f);
+  const r = new Race({ def, cls: CLASSES[G.cls], entries, mode: G.mode === 'trial' ? 'trial' : 'race', mirror: G.mirror, seed: (Math.random() * 1e9) | 0, laps: G.laps }); r.mirror = G.mirror; if (G.mode !== 'trial') enliven(r, { sky: cup ? 'any' : G.sky, time: cup ? 'any' : G.time }); const f = watch ? [r.karts[0].id] : G.players.map((_, i) => r.karts.find((k) => k.human === i).id); if (watch) r.patience = 14; G.auto = true; G.cut = 0; G.over = 0; start(r, f);
   if (G.mode === 'trial') { G.rec = []; const g = save.ghosts[ghostKey()]; if (g) { G.ghost = g; view.addGhost(KARTS.find((k) => k.id === g.kart), DRIVERS.find((d) => d.id === g.driver)); } } raceScreen(); hud = new Hud(r, f); if (!watch) G.players.forEach((p, i) => ASSISTS[p.assist].id === 'little' || hud?.say(f[i], '{RT} go  {RB} drift  {X} item', 3200));
 }
 function raceScreen() { go('race', { key(e) { if (e.name === 'menu') pause(); else if (G.mode === 'watch' && G.race.state !== 'over') { const d = { left: -1, right: 1, ok: 0 }[e.name]; if (d !== undefined) watchKey(d); } }, draw() { hud?.draw(); if (G.mode === 'watch') { const y = 1080 - inset() - 40, n = G.race.karts[view.cams[0].id].driver.name; box(960 - 420, y - 44, 840, 88, 44, INK, 0.8); text('◀', 960 - 370, y, 32, { f: 1, c: CREAM, al: 1 }); text(n, 960 - 200, y, 46, { c: '#ffffff', al: 1, mx: 280 }); text('▶', 960 - 30, y, 32, { f: 1, c: CREAM, al: 1 }); rich(G.auto ? 'Auto camera' : '{A} Auto camera', 960 + 200, y, 32, { f: 1, c: CREAM, al: 1 }); } } }); }
@@ -151,5 +160,9 @@ globalThis.frame = (dt, P) => {
 };
 globalThis.away = (on) => { if (on) { pause(); persist(); } else real = 0; };
 /* test hooks: jump straight into a race and run it forward without drawing */
-const quick = (track, o = {}) => { Object.assign(G, { track: TRACKS.findIndex((t) => t.id === track), mode: o.mode ?? 'single', cls: o.cls ?? 1, mirror: !!o.mirror, bot: 1, laps: o.laps }); G.players = []; for (let i = 0; i < (o.players ?? 1); i++) G.players.push({ ...mk(i), driver: (o.driver ?? 0) + i, kart: (o.kart ?? 0) + i }); G.cup = G.mode === 'cup' ? { i: 0, pts: new Map(), grid: null } : null; race(); }, skip = (s) => { const b = new ArrayBuffer(128); for (let i = 0; i < 4; i++) new Float32Array(b)[i * 8] = i < G.players.length ? 1 : 0; for (let i = 0; i < s * 60; i++) frame(1 / 60, b); };
-globalThis.T = { quick, skip, G, view, save, audio, title, home, garage, courses, race, how, settings, results, mk, pause, TRACKS, hud: () => hud }; quality(); title();
+const quick = (track, o = {}) => { Object.assign(G, { track: TRACKS.findIndex((t) => t.id === track), mode: o.mode ?? 'single', cls: o.cls ?? 1, mirror: !!o.mirror, bot: o.bot ?? 1, sky: o.sky ?? 'clear', time: o.time ?? 'day', laps: o.laps }); G.players = []; for (let i = 0; i < (o.players ?? 1); i++) G.players.push({ ...mk(i), driver: (o.driver ?? 0) + i, kart: (o.kart ?? 0) + i }); G.cup = G.mode === 'cup' ? { i: 0, pts: new Map(), grid: null } : null; race(); }, skip = (s) => { const b = new ArrayBuffer(128); for (let i = 0; i < 4; i++) { const f = new Float32Array(b); f[i * 8] = i < G.players.length ? 1 : 0; f[i * 8 + 6] = G.bot ? 0 : skip.gas ?? 1; f[i * 8 + 1] = skip.lx ?? 0; } for (let i = 0; i < s * 60; i++) frame(1 / 60, b); };
+/** Test hook: line models up on a plain stage. */
+const show = (l, per = 4) => { go('show', { draw() {} }); for (let c = 0; c < 4; c++) { const g = new THREE.Group(), q = l.slice(c * per, c * per + per); if (!q.length) break; q.forEach(([n, s, y = 0, turn = 0.5], i) => { const m = typeof n === 'string' ? mesh(n) : n, o = new THREE.Group(); o.add(m); o.scale.setScalar(s); o.rotation.y = turn; o.position.set((i - (q.length - 1) / 2) * (6.6 / per), y, 0); g.add(o); }); view.stage[c] = { prop: g, turn: 0, r: [(c % 2) * 960, (c >> 1) * 540, 960, 540], i: c }; } };
+/** Test hook: put player one out on the open land. */
+const stray = (z = 0, d = 14, v = 16) => { const r = G.race, T = r.track, q = r.live.zones[z], k = r.karts.find((o) => o.human === 0), p = T.point(q.s + 24, q.side * (T.limit + d)); Object.assign(k, { x: p.x, z: p.z, y: p.y + 3, path: T, a: p.a + q.side * -0.5, v, out: true, meter: 0, air: true, prog: k.prog + T.delta(k.ms, q.s + 24), ms: T.wrap(q.s + 24) }); k.loc.i = T.I(Math.round((q.s + 24) / T.ds)); T.locate(k.x, k.z, k.loc.i, k.loc); k.y = r.live.floor(Object.assign(k, { y: p.y + 20 })) + 0.2; return k; };
+globalThis.T = { stray, show, mesh, Giant, THREE, px, quick, skip, G, view, save, audio, title, home, garage, courses, race, how, settings, results, mk, pause, TRACKS, hud: () => hud }; quality(); title();

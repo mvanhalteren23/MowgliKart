@@ -14,6 +14,8 @@ cbuffer View {
     float4 gShP;       // 1/shadow size, texel scale, cascades, softness
     float4 gSplit;     // cascade radii
     float4 gFx;        // sun screen uv, shafts strength, fade
+    float4 gWx;        // rain, snow lying about, lightning, cloud cover
+    float4 gWx2;       // wind, snow falling, height of the visible sun or moon, stars
     Light gL[32];
 };
 #define PI 3.14159265
@@ -35,13 +37,13 @@ float3 robotShell(float3 n, float detail) {
 float cloudField(float3 n, float t) { float2 p = n.xz / max(n.y + .12, .05) * 1.4 + t * float2(.006, .003); float f = fbm(p) * .75 + fbm(p * 2.7 + 3.) * .25; return smoothstep(.52, .8, f) * smoothstep(.03, .22, n.y); }
 float3 sky(float3 n, float detail) {
     if (gSkyB.w > .5) return robotShell(n, detail);
-    float y = n.y; float3 k = lerp(gSkyC.rgb, gSkyB.rgb, smoothstep(-.02, .2, y)); k = lerp(k, gSkyA.rgb, smoothstep(.15, .75, y)); float night = gSunCol.w; float3 sd = normalize(float3(gSun.x, night > .5 ? .42 : .38, gSun.z)); float s = saturate(dot(n, sd));
-    k += gSunCol.rgb * (.22 * pow(s, night > .5 ? 90. : 9.) * (night > .5 ? 1.6 : 1.) + .3 * pow(s, 220.));
+    float y = n.y; float3 k = lerp(gSkyC.rgb, gSkyB.rgb, smoothstep(-.02, .2, y)); k = lerp(k, gSkyA.rgb, smoothstep(.15, .75, y)); float night = gSunCol.w; float3 sd = normalize(float3(gSun.x, gWx2.z * length(gSun.xz), gSun.z)); float s = saturate(dot(n, sd));
+    float ov = gWx.w; k += gSunCol.rgb * (.22 * pow(s, lerp(9., 90., night)) * (1. + .6 * night) + .3 * pow(s, 220.)) * (1 - ov);
     if (detail > .5) {
-        if (night > .5) { float3 q = floor(n * 210.); float h = hash1(q.xy + q.z * 7.7); float st = step(.9962, h); k += st * smoothstep(.05, .4, y) * float3(1., .95, .85) * (.6 + .5 * sin(gCam.w * 3. + h * 900.)); float disc = smoothstep(.9962, .9968, s); float cr = .82 + .18 * vnoise(n.xy * 60.); k = lerp(k, float3(1.5, 1.42, 1.2) * cr, disc); }
-        else k += gSunCol.rgb * 26. * smoothstep(.99955, .99985, s);
-        float c = cloudField(n, gCam.w); float lit = saturate(.55 + .5 * (cloudField(normalize(n + sd * .06), gCam.w) < c ? 1. : 0.) * .5 + .25 * s); float3 cc = night > .5 ? lerp(gSkyA.rgb * 1.3, gSkyC.rgb * .8, .35) : lerp(gSkyB.rgb * .85, float3(1.15, 1.12, 1.08), lit); k = lerp(k, cc, c * (night > .5 ? .55 : .78));
-    } else k = lerp(k, lerp(gSkyB.rgb, 1, .4), night > .5 ? 0 : .18 * smoothstep(0, .3, y));
+        if (gWx2.w > .01) { float3 q = floor(n * 210.); float h = hash1(q.xy + q.z * 7.7); float st = step(.9962, h); k += gWx2.w * (1 - ov) * st * smoothstep(.05, .4, y) * float3(1., .95, .85) * (.6 + .5 * sin(gCam.w * 3. + h * 900.)); float disc = smoothstep(.9962, .9968, s) * smoothstep(.45, .8, night) * (1 - ov); float cr = .82 + .18 * vnoise(n.xy * 60.); k = lerp(k, float3(1.5, 1.42, 1.2) * cr, disc); }
+        k += gSunCol.rgb * 26. * smoothstep(.99955, .99985, s) * (1 - ov) * smoothstep(.55, .2, night);
+        float c = max(cloudField(n, gCam.w), ov * smoothstep(-.02, .1, n.y) * (.72 + .28 * fbm(n.xz / max(n.y + .15, .06) * 1.1 + gCam.w * .02))); float lit = saturate(.55 + .5 * (cloudField(normalize(n + sd * .06), gCam.w) < c ? 1. : 0.) * .5 + .25 * s); float3 cc = lerp(lerp(gSkyB.rgb * .85, lerp(float3(1.15, 1.12, 1.08), gSunCol.rgb * 1.1, .35) * saturate(gSun.w * .42 + .1), lit), lerp(gSkyA.rgb * 1.3, gSkyC.rgb * .8, .35), night); cc = lerp(cc, gFog.rgb * (.62 + .4 * fbm(n.xz / max(n.y + .15, .06) * 2.)), ov * .85); k = lerp(k, cc, c * lerp(lerp(.78, .55, night), .96, ov)); k += gWx.z * float3(.5, .55, .75) * (.4 + c);
+    } else { k = lerp(k, lerp(gSkyB.rgb, 1, .4), (1 - night) * .18 * smoothstep(0, .3, y) * saturate(gSun.w * .5)); k = lerp(k, gFog.rgb * .85, ov * .8); }
     return k;
 }
 float3 envSpec(float3 r, float rough) { float3 g = gHemiB.rgb * .55; float3 s = sky(normalize(float3(r.x, max(r.y, .015), r.z)), rough < .12 ? .4 : 0.); float blur = rough * .6 + .02; float u = smoothstep(-blur, blur, r.y); return lerp(g, lerp(s, lerp(gHemiA.rgb, s, .45), rough), u); }
@@ -68,6 +70,7 @@ struct VOut { float4 pos : SV_POSITION; float3 wp : WP; float3 n : NRM; float4 t
 #define K_FLAME 16
 #define K_BUBBLE 17
 #define K_LEAF 18
+#define K_PUDDLE 19
 float seaH(float2 p, float t) { return sin(p.x * .11 + t * 1.1) * .22 + sin(p.y * .16 - t * .9 + p.x * .05) * .17 + sin((p.x + p.y) * .31 + t * 1.7) * .07; }
 VOut place(VIn v, bool shadow) {
     VOut o; float4 p = float4(v.pos, 1); int k = int(v.misc.x + .5); float t = gCam.w; float an = v.misc.w; if (an > 9.) { float q = (an - 20.) * t; p.xy = float2(p.x * cos(q) - p.y * sin(q), p.x * sin(q) + p.y * cos(q)); v.nrm.xy = float2(v.nrm.x * cos(q) - v.nrm.y * sin(q), v.nrm.x * sin(q) + v.nrm.y * cos(q)); } float3 org = float3(v.r0.w, v.r1.w, v.r2.w); float3 w = float3(dot(v.r0, p), dot(v.r1, p), dot(v.r2, p)); float3 n = float3(dot(v.r0.xyz, v.nrm.xyz), dot(v.r1.xyz, v.nrm.xyz), dot(v.r2.xyz, v.nrm.xyz));
@@ -129,19 +132,24 @@ float4 psMain(VOut i, bool front : SV_IsFrontFace) : SV_TARGET {
     else if (k == K_GROUND) { float g = fbm(w * .22), f = vnoise(w * 13.), f2 = vnoise(w * 41.); s.alb *= .74 + .5 * g; s.alb *= 1 + (f - .5) * .3 * near + (f2 - .5) * .22 * near; s.rough = .95; s.n = bump(s.n, i.wp, w, 1.7, .5 * saturate(1 - dist / 200.)); s.n = bump(s.n, i.wp, w, 9., .25 * near);
         if (th == 0) { float sp = step(.985, hash1(floor(w * 14.) + floor(gCam.xz * .7))); s.rough = lerp(.75, .12, sp * near); s.coat = sp * near; s.wrap = .35; s.alb *= float3(.94, .98, 1.05); } if (th == 1) { float rp = sin((w.x + sin(w.y * .3) * 1.4) * 3.1 + g * 5.) * .5 + .5; s.alb *= .9 + .13 * rp * near; } }
     else if (k == K_BOARD) { float2 u = w / 9., c = floor(u), f = frac(u) - .5; float t = 9., h = hash1(c), aa = fwidth(u.x) + .004; if (h < .62) t = min(t, abs(f.y)); if (hash1(c + 7.) < .5) t = min(t, abs(f.x)); if (h > .45) t = min(t, abs(f.y - .18)); float ln = 1. - smoothstep(.035, .035 + aa, t), dt = length(f), dot1 = (1. - smoothstep(.13, .13 + aa, dt)) * step(.6, hash1(c + 3.)), g = saturate(ln * .6 + dot1); s.alb = lerp(s.alb, float3(.95, .62, .16), g); s.metal = g * .9; s.rough = lerp(.42, .24, g); s.alb = lerp(s.alb, float3(.03, .1, .09), (1. - smoothstep(.055, .055 + aa, dt)) * step(.6, hash1(c + 3.))); float pulse = pow(saturate(sin(u.x * 2.2 + u.y * 1.3 - gCam.w * 2.6)), 26.); s.emis = float3(.3, 1.6, 1.3) * ln * pulse; }
-    else if (k == K_CLOUD) { float l = saturate(dot(s.n, gSun.xyz) * .5 + .5); float3 c = gSunCol.w > .5 ? lerp(gSkyA.rgb * 1.5, lerp(gSkyB.rgb, gSkyC.rgb, .35) * .75, l) : lerp(gSkyB.rgb * .92, float3(1.25, 1.2, 1.12), l); float rim = pow(1 - saturate(dot(s.n, normalize(gCam.xyz - i.wp))), 2); return float4(lerp(c, gSkyB.rgb * (gSunCol.w > .5 ? .5 : 1.1), rim * .5), 1); }
+    else if (k == K_CLOUD) { float l = saturate(dot(s.n, gSun.xyz) * .5 + .5); float3 c = lerp(lerp(gSkyB.rgb * .92, lerp(float3(1.25, 1.2, 1.12), gSunCol.rgb * 1.2, .4) * saturate(gSun.w * .42 + .05), l), lerp(gSkyA.rgb * 1.5, lerp(gSkyB.rgb, gSkyC.rgb, .35) * .75, l), gSunCol.w); c = lerp(c, gFog.rgb * (.6 + .3 * l), gWx.w) + gWx.z * .35; float rim = pow(1 - saturate(dot(s.n, normalize(gCam.xyz - i.wp))), 2); return float4(lerp(c, gSkyB.rgb * lerp(1.1, .5, gSunCol.w), rim * .5 * (1 - gWx.w)), 1); }
     else if (k == K_RIDGE) { float3 fn = normalize(cross(ddx(i.wp), ddy(i.wp))); if (dot(fn, gCam.xyz - i.wp) < 0) fn = -fn; float l = saturate(dot(fn, gSun.xyz)); float g = fbm(i.wp.xy * .05) * .3 + .85; float3 c = s.alb * g * (gSunCol.rgb * gSun.w * l * .5 + gHemiA.rgb * .55); return float4(lerp(c, gFog.rgb, .55 - .25 * saturate(i.wp.y / 120.)), 1); }
     else if (k == K_GRASS) { float h = i.uv.y; s.alb *= lerp(.30, 1.55, h); s.n = normalize(lerp(float3(0, 1, 0), s.n, .25)); s.rough = .7; s.wrap = .5; s.ao = lerp(.5, 1, h); float tr = pow(saturate(dot(normalize(i.wp - gCam.xyz), gSun.xyz)), 3); s.emis = s.alb * gSunCol.rgb * tr * .5 * h; }
     else if (k == K_LEAF) { float g = vnoise(i.wp.xz * 3.1 + i.wp.y * 2.3), g2 = vnoise(i.wp.xz * 11. + i.wp.y * 9.); s.alb *= .72 + .4 * g + .25 * (g2 - .5) * near; float green = saturate((s.alb.g - max(s.alb.r, s.alb.b)) * 6.); s.wrap = .35 * green; s.rough = .78; s.n = normalize(s.n + (float3(g2, vnoise(i.wp.xy * 9.), vnoise(i.wp.yz * 9.)) - .5) * .6 * near); float tr = pow(saturate(dot(normalize(i.wp - gCam.xyz), gSun.xyz)), 4); s.emis = s.alb * gSunCol.rgb * tr * .5 * green; }
     else if (k == K_MODEL) { float gl = i.fin.y; s.alb *= lerp(1, .8 + .2 * i.fin.z, step(gl, .5)); if (gl > .5) return float4(s.alb * 2.8 * i.tint.a, 1); if (s.rough < .3 && s.metal < .5) s.coat = 1; if (s.rough > .5) s.wrap = .16; if (s.rough > .9) { float f = vnoise(i.wp.xz * 60. + i.wp.y * 47.); s.alb *= .88 + .24 * f * near; } if (s.metal > .5) s.rough = max(.14, s.rough); float rim = pow(1 - saturate(dot(s.n, normalize(gCam.xyz - i.wp))), 3) * s.ao; s.emis = s.alb * rim * lerp(gHemiA.rgb, gSunCol.rgb, .4) * .45; s.emis += i.misc.zzz * s.alb; }
     else { float g = fbm(i.wp.xz * .6 + i.wp.y * .4); s.alb *= .84 + .3 * g; if (s.rough < .3 && s.metal < .5) s.coat = .8; if (th == 4) { s.rough = min(s.rough, .5); s.metal = max(s.metal, .25); } s.emis = s.alb * i.misc.z; }
-    float3 c = shade(s, i.wp, px, ssao); if (gFog2.z > .5) return float4(c, 1); return float4(fog(c, i.wp), 1);
+    if (gFog2.z < .5 && gSkyB.w < .5) {
+        if (gSkyC.w > .01 && k != K_ROAD && k != K_GRASS) { s.alb *= lerp(1, .72, gSkyC.w * step(.5, s.rough)); s.rough = lerp(s.rough, s.rough * .55, gSkyC.w); } // wet things are darker and shinier
+        if (gWx.y > .01 && k != K_RIDGE) { float up = s.n.y, sn = fbm(i.wp.xz * .55) * .5 + vnoise(i.wp.xz * 5.) * .3; float cov = smoothstep(.62 - gWx.y * .75, .95 - gWx.y * .75, sn + .2) * smoothstep(.35, .75, up) * saturate(gWx.y * 2.2); if (k == K_ROAD) cov *= .72 * smoothstep(.02, .16, abs(abs(i.uv.x - .5) - .2) + .06 * vnoise(w * 3.)); if (k == K_MODEL) cov *= .35; s.alb = lerp(s.alb, float3(.80, .86, .95), cov); s.rough = lerp(s.rough, .85, cov); s.metal *= 1 - cov; s.coat *= 1 - cov; s.emis *= 1 - cov * .7; }
+    }
+    float3 c = shade(s, i.wp, px, ssao); if (gFog2.z > .5) return float4(c, 1); c += s.alb * gWx.z * float3(.55, .6, .8) * (.5 + .5 * saturate(s.n.y)); return float4(fog(c, i.wp), 1);
 }
 
 // ---------------------------------------------------------------- see-through things
 float4 psGlass(VOut i, bool front : SV_IsFrontFace) : SV_TARGET {
     int k = int(i.misc.x + .5); float3 n = normalize(i.n); if (!front) n = -n; float3 v = normalize(gCam.xyz - i.wp); float nv = saturate(dot(n, v)); float3 alb = i.tone.rgb * i.tone.rgb * i.tint.rgb; float t = gCam.w;
     if (k == K_PAD) { float c = frac(i.uv.y * 3. - abs(i.uv.x - .5) * 1.6 - t * 2.2), b = smoothstep(.42, .5, c) * (1 - smoothstep(.92, 1., c)); float3 q = lerp(float3(.01, .16, .5), float3(.15, 1.3, 1.05), b); float e = smoothstep(0., .05, i.uv.x) * smoothstep(1., .95, i.uv.x); return float4(fog(lerp(float3(1.6, 1.6, 1.6), q * 1.9, e), i.wp), .95); }
+    if (k == K_PUDDLE) { float2 q = i.uv.xy * 2 - 1; float rr = length(q) + (fbm(i.wp.xz * .9) - .5) * .55; float a = smoothstep(.95, .8, rr) * saturate(gSkyC.w * 1.8 - .25); if (a < .01) return 0; float3 n2 = float3(0, 1, 0); float2 rip = 0; [unroll] for (int z = 0; z < 2; z++) { float2 c = i.wp.xz * (1.6 + z * .7) + z * 5.3, ce = floor(c); float ph = frac(t * 1.3 + hash1(ce + 3.1)); float2 dl = frac(c) - .5 - (hash2(ce) - .5) * .5; float d = length(dl); rip += dl / max(d, .02) * sin((d - ph * .5) * 40.) * smoothstep(.12, 0., abs(d - ph * .5)) * (1 - ph) * gWx.x; } n2 = normalize(float3(rip.x * .25, 1, rip.y * .25)); float3 r = reflect(-v, n2); float fr = .04 + .96 * pow(1 - saturate(dot(n2, v)), 5); float3 c = envSpec(r, .04) * (.25 + .75 * fr) + gSunCol.rgb * gSun.w * pow(saturate(dot(r, gSun.xyz)), 300) * 3 * (1 - gWx.w); [loop] for (int j = 0; j < int(gFog2.w); j++) { float3 l = gL[j].pos.xyz - i.wp; float d = length(l), R = gL[j].pos.w * 1.6; if (d < R) c += gL[j].col.rgb * pow(saturate(dot(r, l / d)), 60) * (1 - d / R) * .8; } return float4(fog(c, i.wp) * a, a * .86); }
     if (k == K_POOL) { float d = max(0., 1. - length(i.uv.xy - .5) * 2.); return float4(float3(1., .34, .1) * d * d * .35, 0); }
     if (k == K_SIGN) { float4 q = gTex.Sample(gTex_sampler, float3(i.uv.xy, i.misc.y)); return float4(q.rgb * 1.5 * q.a, q.a); }
     if (k == K_FLAME) { float u = saturate(-i.uv.z); float f = vnoise(float2(i.wp.x * 7. + i.wp.z * 7., i.wp.y * 7. - t * 30.)); return float4(alb * (5. - 3.2 * u) * (.55 + .7 * f) * i.tint.a * pow(nv, .7), 0); }
@@ -189,6 +197,16 @@ float4 psFinal(FOut i) : SV_TARGET {
     if (gProj.w > .01) { float k = gProj.w * smoothstep(.16, .8, r); if (k > .003) { float j = hash1(px); float3 a = c; [loop] for (int q = 1; q < 9; q++) { float2 v = u - c0 * k * .16 * (q + j - .5) / 8.; a += gSrc.SampleLevel(gSrc_sampler, (saturate(v) * gRect.zw + gRect.xy) * gScreen.zw, 0).rgb; } c = a / 9.; } }
     c += gBloom.SampleLevel(gBloom_sampler, uv, 0).rgb * gP.x; c += gShaft.SampleLevel(gShaft_sampler, uv, 0).r * gSunCol.rgb * gFx.z; c *= gSkyA.w; float3 o = film(c * .78); float l = dot(o, float3(.2126, .7152, .0722)); o = lerp(l, o, 1.17); o = lerp(o, o * o * (3 - 2 * o), .16); o *= 1 - .24 * smoothstep(.55, 1.15, r); o = saturate(o); o = o <= .0031308 ? o * 12.92 : 1.055 * pow(abs(o), 1 / 2.4) - .055; o += (hash1(px + frac(gCam.w)) - .5) / 255.; o = lerp(o, gQ.rgb, gQ.w); return float4(o, 1);
 }
+
+// ---------------------------------------------------------------- rain and snow: a box of drops that follows the camera, no memory needed
+struct ROut { float4 pos : SV_POSITION; float2 uv : UV0; nointerpolation float2 k : KIND; float z : Z; };
+ROut vsRain(uint id : SV_VertexID) {
+    ROut o; uint n = id / 6, c = id % 6; float2 q = float2((c == 1 || c == 2 || c == 4) ? 1 : -1, (c == 2 || c == 4 || c == 5) ? 1 : -1); float3 h = float3(hash1(float2(n * .173, 1.7)), hash1(float2(n * .311, 7.3)), hash1(float2(n * .097, 3.9))); float mix = gWx2.y / max(gWx.x + gWx2.y, .001); bool sn = frac(h.x * 7.31) < mix; float3 B = float3(34, 20, 34); float t = gCam.w;
+    float3 vel = sn ? float3(gWx2.x * .5 + sin(t * .9 + h.x * 40.) * .6, -2.6 - h.z * 1.6, cos(t * .7 + h.y * 40.) * .6) : float3(gWx2.x * 1.1, -21 - h.z * 7, 0); float3 fw = float3(-gView[2][0], 0, -gView[2][2]); float3 ce = gCam.xyz + fw * 11; float3 p = h * B + vel * t; p = ce + (frac((p - ce) / B) - .5) * B;
+    float3 R = float3(gView[0][0], gView[0][1], gView[0][2]), U = float3(gView[1][0], gView[1][1], gView[1][2]); float3 w; if (sn) w = p + (R * q.x + U * q.y) * (.028 + .03 * h.y); else { float3 d = normalize(vel); float3 sd = normalize(cross(d, p - gCam.xyz)); w = p + sd * q.x * .009 + d * q.y * (.28 + .2 * h.x); }
+    o.pos = mul(gVP, float4(w, 1)); o.uv = q; o.k = float2(sn ? 1 : 0, h.y); o.z = o.pos.w; return o;
+}
+float4 psRain(ROut i) : SV_TARGET { float near = saturate((i.z - .9) * .8) * saturate((26 - i.z) * .12); float3 li = gHemiA.rgb * .8 + gSunCol.rgb * gSun.w * .12 + gWx.z * .5; float a = i.k.x > .5 ? smoothstep(1, .3, length(i.uv)) * .85 : saturate(1 - i.uv.x * i.uv.x) * saturate(1 - i.uv.y * i.uv.y) * .30; a *= near; return float4((i.k.x > .5 ? li * 1.25 : li * 1.1 + .10) * a, a * (i.k.x > .5 ? 1 : .3)); }
 
 // ---------------------------------------------------------------- particles
 struct PIn { float4 pos : ATTRIB0; float4 col : ATTRIB1; uint id : SV_VertexID; };

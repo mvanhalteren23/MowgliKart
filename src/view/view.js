@@ -50,6 +50,12 @@ export class View {
   glow() { return this.quality === 'high' || (this.quality === 'auto' && this.scale > 0.7); }
   unload() { if (!this.scene) return; this.world.dispose(); this.scene.traverse((o) => { if (o.geometry && !this.keep?.has(o.geometry)) o.geometry.dispose(); }); this.scene = null; this.race = null; }
   pose(k) { return { x: k.x, y: k.y, z: k.z, a: k.a, lean: k.lean }; }
+  /** Tilt to open ground, tumble with the crash, or swing in a giant's grip. */
+  wildPose(k, m, g, a, lean, dt) {
+    if (k.tilt && k.out && !k.air) { const [x, y, z] = k.tilt, s = Math.sin(a), c = Math.cos(a), p = Math.atan2(-(x * s + z * c), y) * -1, r = Math.atan2(-(x * c - z * s), y); m.pitch += (p - m.pitch) * Math.min(1, 9 * dt); m.roll += (r - m.roll) * Math.min(1, 9 * dt); g.rotation.set(m.pitch, a - lean, m.roll); }
+    if (k.held) { g.rotation.set((k.roll3 ?? 0) * (k.held.t > 0.95 ? 0.5 : 1), a, k.roll3 ?? 0); return; }
+    if (k.q) { const Q = (this._q ??= new THREE.Quaternion()); Q.set(...k.q); m.qt ??= new THREE.Quaternion(); if (k.fall > 0) { m.qt.slerp(Q, m.right ? Math.min(1, 30 * dt) : 1); m.right = 1; } else { this._u ??= new THREE.Quaternion(); this._u.setFromEuler(g.rotation); m.right = Math.max(0, m.right - dt * 3.2); const u = 1 - m.right; m.qt.slerp(this._u, u * u); if (m.right <= 0) { k.q = null; return; } } g.quaternion.copy(m.qt); }
+  }
   snapshot() { this.race.karts.forEach((k, i) => { const p = this.karts[i].prev; p.x = k.x; p.y = k.y; p.z = k.z; p.a = k.a; p.lean = k.lean; }); }
 
   onEvent(e) {
@@ -79,7 +85,7 @@ export class View {
     const da = a - k.loc.a, up = (T.height(k.loc.s + 1.6, k.loc.lat) - T.height(k.loc.s - 1.6, k.loc.lat)) / 3.2, bank = T.sample(T.bank, k.loc.s); let tp, tr; if (k.air) { tp = clamp(-k.vy * 0.035, -0.35, 0.35); tr = 0; } else { tp = -Math.atan(up * Math.cos(da) - bank * -Math.sin(da)); tr = Math.atan(bank * Math.cos(da)); }
     m.pitch += (tp - m.pitch) * Math.min(1, 14 * dt); m.roll += (tr - m.roll) * Math.min(1, 14 * dt); g.rotation.order = 'YXZ'; g.position.copy(m.pos); g.rotation.set(m.pitch, a - lean, m.roll);
     if (m.hop > 0) { m.hop -= dt; g.position.y += Math.sin(clamp(1 - m.hop / 0.24, 0, 1) * Math.PI) * 0.55; }
-    if (k.spin > 0) { m.spinA = (m.spinA ?? 0) + dt * 11; g.rotation.y += m.spinA; } else m.spinA = 0;
+    if (k.spin > 0 && !k.q && !k.held) { m.spinA = (m.spinA ?? 0) + dt * 11; g.rotation.y += m.spinA; } else m.spinA = 0;
     m.body.rotation.set(0, 0, 0); if (m.flip > 0) { m.flip -= dt; const u = 1 - clamp(m.flip / 0.55, 0, 1), an = u * Math.PI * 2; if (m.flipKind) m.body.rotation.y = an; else m.body.rotation.x = -an; }
     m.squash = Math.max(0, m.squash - dt * 1.4); const s = m.squash * Math.cos(m.squash * 30), bob = Math.sin(this.time * 38 + k.id) * 0.012; m.body.scale.set(1 + s * 0.5, 1 - s + bob, 1 + s * 0.5); m.body.rotation.z += k.in.steer * 0.05 * (k.drift ? 0.4 : 1);
     const sm = k.comet > 0 ? 1.25 : k.slow > 0 && this.race.time > 2 ? 0.72 : 1; g.scale.setScalar(lerp(g.scale.x, sm, Math.min(1, 10 * dt)));
@@ -90,7 +96,7 @@ export class View {
     m.stars.visible = k.spin > 0; if (k.spin > 0) m.stars.rotation.y -= dt * 7;
     const b = k.boost > 0 || k.comet > 0; m.flames.visible = b; if (b) { m.flames.scale.set(1, 1, 0.8 + Math.random() * 0.7); m.flames.userData.mat.color.set(k.comet > 0 ? ['#ff4fc3', '#ffd21f', '#3fd0ff'][Math.floor(this.time * 12) % 3] : '#ffb52e').multiplyScalar(2.4); }
     m.bub.visible = k.bubble > 0 && (k.bubble > 2 || Math.sin(this.time * 18) > 0); m.root.visible = !(k.safe > 0 && k.spin <= 0 && k.comet <= 0 && Math.sin(this.time * 34) < -0.3);
-    const h = T.height(k.loc.s, k.loc.lat); m.blob.position.set(x, h + 0.09, z); m.blob.rotation.set(m.pitch * 0.9, a, m.roll); m.blob.scale.setScalar(clamp(1.1 - (y - h) * 0.12, 0.3, 1.1));
+    const h = T.height(k.loc.s, k.loc.lat); m.blob.position.set(x, h + 0.09, z); m.blob.rotation.set(m.pitch * 0.9, a, m.roll); m.blob.scale.setScalar(clamp(1.1 - (y - h) * 0.12, 0.3, 1.1)); if (this.race.live) this.wildPose(k, m, g, a, lean, dt);
     // trails
     const f = this.fx, sn = Math.sin(a - lean), cs = Math.cos(a - lean), back = (side, d = 1.05) => [x - sn * d - cs * side, y + 0.15, z - cs * d + sn * side];
     if (k.drift && !k.air) for (const s2 of [-0.8, 0.8]) { const q = back(s2); if (k.tier || Math.random() < 0.4) f.puff(...q, { color: TIER_COLOR[k.tier], glow: k.tier ? 3 : 1, size: 0.16 + k.tier * 0.07, life: 0.28, spread: 3.2, vy: 2.4, g: 8 }); if (Math.random() < 0.35) f.puff(...q, { color: this.dust(), size: 0.6, life: 0.4, vy: 0.8, spread: 0.6, grow: 1.4, a: 0.4 }); }
@@ -111,10 +117,10 @@ export class View {
       this.tour += dt * 11; const T = race.track, s = this.tour, p = T.point(s, Math.sin(s * 0.012) * 6), q = T.point(s + 26, 0); pos = new V(p.x, p.y + 5.2 + Math.sin(s * 0.02) * 1.4, p.z); look = new V(q.x, q.y + 1.8, q.z); c.sm = c.sm ?? look.clone(); c.sm.lerp(look, Math.min(1, 2 * dt)); look = c.sm; fov = 58;
     } else if (k.done) { c.orb = (c.orb ?? 0) + dt * 0.5; const an = m.a + Math.PI - 0.4 + Math.sin(c.orb) * 0.9; pos = new V(m.pos.x - Math.sin(an) * 7.8, m.pos.y + 2.9, m.pos.z - Math.cos(an) * 7.8); look = m.pos.clone().add(new V(0, 1.2, 0)); c.last = (c.last ?? pos.clone()).lerp(pos, Math.min(1, 3 * dt)); pos = c.last; fov = 52; }
     else {
-      const back = k.lookBack; c.sw = lerp(c.sw ?? 0, k.drift ? k.drift * 0.24 : k.st * 0.05, 1 - Math.exp(-5 * dt)); const want = m.a - c.sw; c.a += wrapAngle(want - c.a) * (1 - Math.exp(-7.5 * dt)); if (c.y === null) c.y = m.pos.y; c.y += (m.pos.y - c.y) * (1 - Math.exp(-(k.air ? 5 : 13) * dt));
-      const an = c.a + (back ? Math.PI : 0), b = (k.boost > 0 || k.comet > 0) && !k.spin; let D = 6.6 + (asp < 1 ? 1.4 : 0), h = 3.0 + (asp < 1 ? 0.7 : 0); fov = b ? 80 : 62 + clamp(k.v / race.cls.speed, 0, 1) * 5; c.dist = lerp(c.dist ?? D, D + (b ? 1.3 : 0), Math.min(1, 6 * dt)); let aa = an, dd = c.dist, hh = h;
+      const back = k.lookBack; c.sw = lerp(c.sw ?? 0, k.drift ? k.drift * 0.24 : k.st * 0.05, 1 - Math.exp(-5 * dt)); let want = m.a - c.sw; const hd = k.held, up = hd && hd.t < 1.5; if (up) { const p = k.path.point(hd.s, 0); want = Math.atan2(-Math.cos(p.a) * hd.side, Math.sin(p.a) * hd.side) + 0.45; } c.grab = lerp(c.grab ?? 0, hd ? (up ? 1 : 0.5) : 0, 1 - Math.exp(-5 * dt)); c.a += wrapAngle(want - c.a) * (1 - Math.exp(-(hd ? 9 : 7.5) * dt)); if (c.y === null) c.y = m.pos.y; c.y += (m.pos.y - c.y) * (1 - Math.exp(-(k.air ? 5 : 13) * dt));
+      const an = c.a + (back ? Math.PI : 0), b = (k.boost > 0 || k.comet > 0) && !k.spin; let D = 6.6 + (asp < 1 ? 1.4 : 0), h = 3.0 + (asp < 1 ? 0.7 : 0); fov = b ? 80 : 62 + clamp(k.v / race.cls.speed, 0, 1) * 5; c.dist = lerp(c.dist ?? D, D + (b ? 1.3 : 0), Math.min(1, 6 * dt)); let aa = an, dd = c.dist + c.grab * 7, hh = h + c.grab * 1.2;
       if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1), e = u * u * (3 - 2 * u); aa += e * 2.6; dd += e * 5; hh += e * 3.5; }
-      pos = new V(m.pos.x - Math.sin(aa) * dd, c.y + hh, m.pos.z - Math.cos(aa) * dd); const T = k.path, gh = T.height(k.loc.s - dd * (back ? -1 : 1), clamp(k.loc.lat, -T.limit, T.limit)); pos.y = Math.max(pos.y, gh + 1.4); look = new V(m.pos.x + Math.sin(an) * 5, c.y + 1.35, m.pos.z + Math.cos(an) * 5); if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1); look.lerp(m.pos.clone().add(new V(0, 1, 0)), u); }
+      pos = new V(m.pos.x - Math.sin(aa) * dd, c.y + hh, m.pos.z - Math.cos(aa) * dd); const T = k.path, gh = T.height(k.loc.s - dd * (back ? -1 : 1), clamp(k.loc.lat, -T.limit, T.limit)); pos.y = Math.max(pos.y, (k.out || k.held ? race.live.floor(k, pos.x, pos.z) : gh) + 1.4); look = new V(m.pos.x + Math.sin(an) * 5, c.y + 1.35, m.pos.z + Math.cos(an) * 5); if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1); look.lerp(m.pos.clone().add(new V(0, 1, 0)), u); }
     }
     c.shake = Math.max(0, c.shake - dt * 1.4); const s = c.shake * c.shake * 1.6; pos.x += (Math.random() - 0.5) * s; pos.y += (Math.random() - 0.5) * s; c.fov += (fov - c.fov) * Math.min(1, 6 * dt);
     cam.position.copy(pos); cam.lookAt(look); const hf = Math.tan((c.fov * Math.PI) / 360) * (asp >= 1.5 ? 1 : asp >= 1 ? 1.06 : 1.28); cam.fov = (Math.atan(hf) * 360) / Math.PI; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld();

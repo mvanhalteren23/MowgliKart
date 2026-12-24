@@ -108,7 +108,7 @@ export class Track extends Path {
   /** The other road overlapping this spot, if any: writes the position on it to `out` and returns the road. */
   beside(path, i, x, z, out) {
     if (path !== this) { const j = path.mi[i]; if (j < 0) return null; this.locate(x, z, j, out); return this; }
-    for (const { b, j } of this.near[i]) { b.locate(x, z, j, out); if (out.s > 0.5 && out.s < b.length - 0.5) return b; }
+    for (const { b, j } of this.near[i]) { if (b.shut) continue; b.locate(x, z, j, out); if (out.s > 0.5 && out.s < b.length - 0.5) return b; }
     return null;
   }
   hazardLat(h, time) { return Math.sin(time * h.speed + h.phase) * h.amp; }

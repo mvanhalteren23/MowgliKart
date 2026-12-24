@@ -59,7 +59,7 @@ export class Race {
     this.time += dt;
     for (const h of this.track.hazards) h.lat = this.track.hazardLat(h, this.time);
     for (const k of this.karts) this.drive(k, k.human >= 0 && !k.done ? inputs[k.human] ?? blank() : null, dt);
-    this.bump(); this.pickups(dt); this.stepShots(dt); this.rankKarts();
+    this.bump(); this.pickups(dt); this.stepShots(dt); this.live?.step(dt); this.rankKarts(); this.extra?.step(dt, inputs);
     if (this.state === 'race' && this.isOver()) { this.state = 'over'; this.closeOut(); this.emit('over'); }
   }
   isOver() {
@@ -78,12 +78,13 @@ export class Race {
   }
 
   boost(k, dur, mul = 1.35) { k.boost = Math.max(k.boost, dur); k.boostMul = k.boost > dur ? Math.max(k.boostMul, mul) : mul; if (k.spin <= 0) k.v = Math.max(k.v, Math.min(k.v + 5, this.cls.speed * k.stat.speed * 1.12)); }
-  hit(k, by, why = 'hit') {
-    if (k.safe > 0 || k.comet > 0 || k.done) return false;
+  hit(k, by, why = 'hit', at = null) {
+    if (k.held || k.fall > 0 || k.safe > 0 || k.comet > 0 || k.done) return false;
     if (k.bubble > 0) { k.bubble = 0; k.safe = 0.6; this.emit('pop', k); return false; }
     k.spin = k.assist === 'little' ? 0.7 : why === 'stone' ? 0.75 : 1.0; k.trail = false; k.safe = 2.6; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.v *= 0.3; k.coins = Math.max(0, k.coins - 2);
     if (by && by !== k && !by.done) { by.coins = Math.min(10, by.coins + 2); if (why !== 'banana' && !by.spin) this.boost(by, 0.7, 1.27); } // landing a hit pays: two coins and a nudge forward
-    this.emit('spin', k, { by, why }); return true;
+    if (this.live && !['banana', 'hit'].includes(why)) { const f = at ?? (by && by !== k ? by : { x: k.x - Math.sin(k.a), z: k.z - Math.cos(k.a) }); k.v /= 0.3; if (this.live.crash(k, k.x - f.x, k.z - f.z, { stone: 1, snow: 0.9, missile: 1.15, hen: 1.25, boom: 1.1, bang: 1.35, comet: 1.15, log: 0.9 }[why] ?? 0.85)) k.spin = k.fall; k.v *= 0.3; }
+    this.extra?.struck?.(k, by, why); this.emit('spin', k, { by, why }); return true;
   }
 
   drive(k, raw, dt) {
@@ -93,6 +94,8 @@ export class Race {
     else if (raw && k.assist !== 'off') this.assist(k, inp, dt);
     for (const f of ['spin', 'safe', 'slow', 'boost', 'pad', 'wall', 'bubble', 'comet', 'hop', 'crest']) if (k[f] > 0) k[f] = Math.max(0, k[f] - dt);
     if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) this.giveItem(k); }
+    const live = this.live; if (live && (k.held || k.fall > 0)) { live.move(k, dt); k.path.locate(k.x, k.z, k.loc.i, k.loc); const m = T.lapS(k.path, k.loc.s); k.prog += T.delta(k.ms, m); k.ms = m; this.laps1(k); return; }
+    const gr = live ? live.grip(k) : 1;
 
     /* speed */
     const boosting = k.boost > 0 || k.comet > 0;
@@ -100,9 +103,10 @@ export class Race {
     let max = base * (1 + 0.006 * k.coins);
     if (k.human < 0 || k.done) max *= k.ai.skill * k.ai.band; else if (k.assist === 'little') max *= k.help;
     if (k.slow > 0) max *= this.time < 1.5 ? 0.15 : 0.6;
-    if (k.comet > 0) max *= 1.38; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= 0.58; else if (k.path.belt && !k.alsoOn && !k.air) max *= k.assist === 'little' ? 0.85 : k.path.belt; else if (k.rough) max *= 0.96;
+    if (k.comet > 0) max *= 1.38; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= k.out ? 0.7 : 0.58; else if (k.path.belt && !k.alsoOn && !k.air) max *= k.assist === 'little' ? 0.85 : live ? live.belt(k.path) : k.path.belt; else if (k.rough) max *= 0.96;
     if (k.done) max *= 0.7;
-    const acc = 21 * k.stat.accel * (boosting ? 3.4 : 1);
+    if (gr < 1) max *= 1 - (1 - gr) * 0.12;
+    const acc = 21 * k.stat.accel * (0.5 + 0.5 * gr) * (boosting ? 3.4 : 1);
     if (k.spin > 0) k.v *= Math.exp(-1.2 * dt);
     else if (k.air) k.v -= k.v * 0.05 * dt;
     else {
@@ -131,22 +135,22 @@ export class Race {
     let turn;
     if (k.drift) turn = k.drift * SLIDE.hold + st * SLIDE.play;
     else { turn = st * lerp(2.3, 1.3, clamp(sp, 0, 1)) * clamp(sp * 5, 0, 1); if (!k.air && !boosting && sp > 0.8 && Math.abs(st) > 0.75) k.v -= 2.4 * dt; } // full lock scrubs a little speed: long bends are for drifting
-    turn *= k.stat.turn * Math.sqrt(this.cls.speed / 30) * (k.air ? 0.5 : 1);
+    turn *= k.stat.turn * Math.sqrt(this.cls.speed / 30) * (k.air ? 0.5 : 1) * (0.35 + 0.65 * gr);
     k.a = wrapAngle(k.a - turn * dt * (k.v < 0 ? -1 : 1));
     k.lean += ((k.drift ? k.drift * 0.5 + st * 0.16 : st * 0.10 * Math.min(1, sp)) - k.lean) * Math.min(1, 9 * dt);
 
     /* move, then snap to the course */
     const px = k.x, pz = k.z;
-    k.slide = (k.slide ?? 0) * Math.exp(-3.5 * dt); const out = k.drift && !k.air ? k.drift * k.slide * 3.2 : 0; // the back end steps out as a slide begins
+    k.slide = (k.slide ?? 0) * Math.exp(-3.5 * dt); const out = k.drift && !k.air ? k.drift * k.slide * 3.2 + k.drift * (1 - gr) * 5 : k.air || gr === 1 ? 0 : st * sp * (1 - gr) * 13; // the back end steps out as a slide begins
     k.x += (Math.sin(k.a) * k.v + Math.cos(k.a) * out + k.kx) * dt; k.z += (Math.cos(k.a) * k.v - Math.sin(k.a) * out + k.kz) * dt;
     const f = Math.exp(-4.5 * dt); k.kx *= f; k.kz *= f;
     k.path.locate(k.x, k.z, k.loc.i, k.loc); this.roads(k);
-    const R2 = k.path, L = R2.limit - 1.1;
-    if (Math.abs(k.loc.lat) > L && !k.also) {
+    const R2 = k.path, L = R2.limit - 1.1, wild = live ? live.roam(k, dt, px, pz) : false; if (k.held) return;
+    if (!wild && Math.abs(k.loc.lat) > L && !k.also) {
       const side = Math.sign(k.loc.lat), p = R2.point(k.loc.s, side * L), da = wrapAngle(k.a - k.loc.a), into = Math.max(0, -Math.sin(da) * side * Math.sign(k.v || 1));
       k.x = p.x; k.z = p.z; k.loc.lat = side * L;
       if (into > 0.05) {
-        if (k.wall <= 0 && Math.abs(k.v) > 6) this.emit('wall', k, { f: into }); k.wall = 0.4;
+        if (k.wall <= 0 && Math.abs(k.v) > 6) this.emit('wall', k, { f: into }); if (into > 0.72 && k.wall <= 0 && Math.abs(k.v) > this.cls.speed * 0.72 && live?.crash(k, -Math.cos(k.loc.a) * -side, Math.sin(k.loc.a) * -side, 0.8)) { k.spin = k.fall; this.emit('spin', k, { why: 'wall' }); } k.wall = 0.4;
         k.v *= 1 - Math.min(0.5, into * 0.7) * (k.assist === 'off' ? 1 : 0.4);
         if (Math.abs(da) < 1.7) k.a = wrapAngle(k.a - da * Math.min(1, 7 * dt)); // slide along the barrier instead of sticking to it
         const q = 5 * into * side; k.kx += Math.cos(k.loc.a) * q; k.kz -= Math.sin(k.loc.a) * q; k.drift = 0; k.driftT = 0; k.tier = 0;
@@ -155,10 +159,10 @@ export class Race {
     const ms = T.lapS(k.path, k.loc.s); k.prog += T.delta(k.ms, ms); k.ms = ms;
 
     /* up and down */
-    const h = R2.height(k.loc.s, k.loc.lat);
+    const h = wild ? live.floor(k) : R2.height(k.loc.s, k.loc.lat);
     if (!k.air) {
       const next = k.y + k.vy * dt;
-      const crest = k.v > this.cls.speed * 0.7 && !k.drift && !k.spin ? R2.crest(k.loc.s) : 0;
+      const crest = !wild && k.v > this.cls.speed * 0.7 && !k.drift && !k.spin ? R2.crest(k.loc.s) : 0;
       if (crest > 0.02 && k.v * k.v * crest > GRAV * 1.12 && k.crest <= 0) { k.crest = 0.9; k.air = true; k.airT = 0; k.trick = 0; k.vy = Math.max(3.4, k.v * ((R2.sample(R2.y, k.loc.s + 1) - R2.sample(R2.y, k.loc.s - 1)) / 2) + 3); k.y = h + 0.02; this.emit('jump', k, { crest: true }); }
       else if (next - h > 0.35 && (k.v > 8 || k.y - h > 1.2)) { k.air = true; k.airT = 0; k.trick = 0; k.vy = k.v > 8 ? clamp(k.vy, 3, 11) : 0; k.y += k.vy * dt; this.emit('jump', k); }
       else { k.vy = lerp(k.vy, (h - k.y) / dt, 0.5); k.vy = clamp(k.vy, -14, 14); if (k.swap && Math.abs(k.y - h) > 0.3) k.dy = k.y - h; k.dy = (k.dy ?? 0) * 0.86; k.y = h + k.dy; } k.swap = false;
@@ -172,7 +176,7 @@ export class Race {
 
     /* things on the road */
     if (!k.air) for (const p of T.pads) if (k.pad <= 0 && p.path === k.path && Math.abs(R2.delta(p.s, k.loc.s)) < 3.2 && Math.abs(k.loc.lat - p.lat) < 2.6) { k.pad = 0.8; this.boost(k, 1.0, 1.38); this.emit('pad', k); }
-    for (const z of T.hazards) if (k.path === T && Math.abs(T.delta(z.s, k.loc.s)) < z.r + 0.7 && Math.abs(k.loc.lat - z.lat) < z.r + 0.9 && k.y - h < 2.5) this.hit(k, null, z.kind);
+    for (const z of T.hazards) if (k.path === T && !wild && Math.abs(T.delta(z.s, k.loc.s)) < z.r + 0.7 && Math.abs(k.loc.lat - z.lat) < z.r + 0.9 && k.y - h < 2.5) this.hit(k, null, z.kind);
 
     /* slipstream */
     if (k.v > this.cls.speed * 0.6 && !k.drift && !k.done) {
@@ -187,7 +191,10 @@ export class Race {
 
     /* wrong way and laps */
     k.wrong = Math.cos(k.a - k.loc.a) < -0.3 && k.v > 3 ? k.wrong + dt : 0;
-    const lap = Math.floor(k.prog / T.length) + 1;
+    this.laps1(k);
+  }
+  laps1(k) {
+    const T = this.track, lap = Math.floor(k.prog / T.length) + 1; if (this.extra?.endless) return;
     if (lap > k.lap && !k.done) {
       if (k.lap > 0) { k.lapTimes.push(this.time - k.lapStart); }
       k.lap = lap; k.lapStart = this.time;
@@ -198,7 +205,7 @@ export class Race {
 
   assist(k, inp, dt) {
     const T = this.track, little = k.assist === 'little', ai = k.ai;
-    if (little) for (const b of T.branches) { // pushing the stick towards a side road just before it is how a small child picks the way
+    if (little) for (const b of T.branches) { if (b.shut) continue; // pushing the stick towards a side road just before it is how a small child picks the way
       const g = T.delta(k.ms, b.from); if (k.path === T && g < 26 && g > -b.z0 * b.ds * 0.45 && Math.abs(inp.steer) > 0.3) ai.take = Math.sign(inp.steer) === b.side ? b : ai.take === b ? null : ai.take;
     }
     const g = k._auto ?? (k._auto = blank()); think(this, k, g, dt, true);
@@ -218,12 +225,12 @@ export class Race {
     const ks = this.karts;
     for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
       const a = ks[i], b = ks[j], dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
-      if (d2 > 4 * R * R || Math.abs(a.y - b.y) > 2 || d2 < 1e-6) continue;
+      if (d2 > 4 * R * R || Math.abs(a.y - b.y) > 2 || d2 < 1e-6 || a.held || b.held) continue;
       const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, wa = a.stat.weight, wb = b.stat.weight, pa = wb / (wa + wb), pb = 1 - pa, o = 2 * R - d;
       a.x -= nx * o * pa; a.z -= nz * o * pa; b.x += nx * o * pb; b.z += nz * o * pb;
       const rel = (Math.sin(a.a) * a.v - Math.sin(b.a) * b.v) * nx + (Math.cos(a.a) * a.v - Math.cos(b.a) * b.v) * nz, q = clamp(rel, 0, 12) * 0.55 + 1.5;
       a.kx -= nx * q * pa; a.kz -= nz * q * pa; b.kx += nx * q * pb; b.kz += nz * q * pb;
-      if (rel > 2.5) this.emit('bump', a, { o: b });
+      if (rel > 2.5) this.emit('bump', a, { o: b }); if (rel > 9 && this.live?.px) { const w = wa < wb ? a : b; if (!w.air && !w.fall && !w.held && w.assist !== 'little') { w.air = true; w.airT = 0; w.trick = 0; w.vy = 4.5; w.y += 0.05; } }
       if (a.comet > 0) this.hit(b, a, 'comet'); else if (b.comet > 0) this.hit(a, b, 'comet');
     }
   }
@@ -277,7 +284,7 @@ export class Race {
       case 'missile': case 'missile3': shot({ kind: 'missile', v: this.cls.speed * 1.85, tgt: rest.filter((o) => o.rank < k.rank).sort((a, b) => b.rank - a.rank)[0], life: 9 }); break;
       case 'hen': shot({ kind: 'hen', v: this.cls.speed * 2.3, tgt: rest.sort((a, b) => a.rank - b.rank)[0], life: 22 }); break;
       case 'bubble': k.bubble = 10; this.boost(k, 0.5, 1.25); break;
-      case 'boom': this.boost(k, 0.7, 1.28); for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
+      case 'boom': this.live?.boom(k.x, k.y + 0.5, k.z, 14, 16); this.boost(k, 0.7, 1.28); for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
       case 'comet': k.comet = 3.4; k.safe = 3.9; k.spin = 0; break;
       case 'roar': for (const o of rest) if (o.rank < k.rank) { if (o.bubble > 0) { o.bubble = 0; this.emit('pop', o); } else if (!o.comet) { o.slow = o.assist === 'little' ? 0.8 : 2.0; o.drift = 0; o.driftT = 0; this.emit('roared', o); } } break;
     }

@@ -8,8 +8,8 @@ import { SLIDE } from './race.js';
 export function think(race, k, inp, dt, quiet = false) {
   const T = race.track, P = k.path, s = k.loc.s, ai = k.ai, per = quiet ? {} : ai.per, look = 9 + Math.max(0, k.v) * 0.42;
   if (P === T) {
-    const b0 = ai.take; if (b0 && T.delta(b0.from, s) > b0.z0 * b0.ds + 4) ai.take = null; // missed the turning
-    if (!quiet) for (const b of T.branches) { const g = T.delta(s, b.from); if (g > 0 && g < 45 && ai.ask[b.id] !== k.lap) { ai.ask[b.id] = k.lap; const want = b.kind === 'short' ? (per.short ?? 0.4) * (k.item === 'soda' || k.item === 'soda3' ? 1.4 : b.belt ? 0.5 : 1) : per.split ?? 0.4; ai.take = race.rnd() < want ? b : null; } }
+    const b0 = ai.take; if (b0 && b0.shut) ai.take = null; else if (b0 && T.delta(b0.from, s) > b0.z0 * b0.ds + 4) ai.take = null; // missed the turning
+    if (!quiet) for (const b of T.branches) { if (b.shut) continue; const g = T.delta(s, b.from); if (g > 0 && g < 45 && ai.ask[b.id] !== k.lap) { ai.ask[b.id] = k.lap; const want = b.kind === 'short' ? (per.short ?? 0.4) * (k.item === 'soda' || k.item === 'soda3' ? 1.4 : b.belt ? 0.5 : 1) : per.split ?? 0.4; ai.take = race.rnd() < want ? b : null; } }
   }
   const [R, rs] = race.ahead(k, look), here = (o) => (o.path ?? T) === R; let lat = R.sample(R.line, rs) + (quiet ? 0 : (ai.off * 0.55 * (R.hw / T.hw) + Math.sin(race.time * (0.5 + (per.wob ?? 1) * 0.22) + ai.wob) * 1.1 * Math.min(R.hw / 6, 1)) * (per.wob ?? 1) * (per.wob === 0 ? 0 : 1));
   const see = 34 * (per.dodge ?? 1), dodge = (o, ol, r) => { const g = R.delta(rs - look, o.s); if (g > 1 && g < see && Math.abs(ol - lat) < r) lat = ol + (Math.abs(ol) > 1.5 ? -Math.sign(ol) : k.loc.lat >= ol ? 1 : -1) * r; };
@@ -18,8 +18,9 @@ export function think(race, k, inp, dt, quiet = false) {
     if (per.bully && Math.abs(g) < 3.2 && Math.abs(l) < 5 && o.safe <= 0) lat = o.loc.lat + Math.sign(l) * 1.2; else if (per.tail && g > 4 && g < 24) lat += (o.loc.lat - lat) * 0.75; else if (per.block && g < -3 && g > -13 && Math.abs(P.sample(P.k, s + 14)) < 0.012) lat += (o.loc.lat - lat) * 0.7 * per.block;
   }
   if (!quiet && !k.item && k.roll <= 0) for (const r of T.rows) if (here(r)) { const g = R.delta(rs - look, r.s); if (g > 4 && g < 45) { const b = r.boxes[(k.id * 7) % r.boxes.length]; if (b.off <= 0) lat = b.lat; } }
-  if (per.coin && k.coins < 10) { let best = 40; for (const c of T.coins) if (c.off <= 0 && here(c)) { const g = R.delta(rs - look, c.s); if (g > 3 && g < best) { best = g; lat = c.lat; } } }
+  if (per.coin && k.coins < 10) { let best = 40; for (const c of T.coins) if (c.off <= 0 && !c.wild && here(c)) { const g = R.delta(rs - look, c.s); if (g > 3 && g < best) { best = g; lat = c.lat; } } }
   if (R === T) for (const h of T.hazards) { const g = T.delta(rs - look, h.s); if (g > 1 && g < see + 6) dodge(h, T.hazardLat(h, race.time + g / Math.max(12, k.v)), h.r + 2.4); }
+  if (race.live) { for (const o of race.live.things) if (o.path === R) dodge(o, o.lat, o.r + 1.8); if (!quiet && race.live.w.wet > 0.4) for (const o of race.live.puddles) if (o.path === R) dodge(o, o.lat, o.r * 0.9); }
   for (const g of race.drops) if (here(g)) dodge(g, g.lat, 2.6);
   lat = clamp(lat, -R.hw + 1.6, R.hw - 1.6);
   const p = R.point(rs, lat, (k._p ??= {})), want = Math.atan2(p.x - k.x, p.z - k.z), err = -wrapAngle(want - k.a); // + = steer right
