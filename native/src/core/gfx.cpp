@@ -6,6 +6,8 @@
 #include <map>
 #include <fstream>
 #include <sstream>
+#include <chrono>
+#include <future>
 #include "MapHelper.hpp"
 #include "ShaderSourceFactoryUtils.h"
 using namespace Diligent;
@@ -44,7 +46,9 @@ static void size(int w, int h) {
 }
 
 // ---------- pipelines
-static RefCntAutoPtr<IShader> shader(const char* e, SHADER_TYPE t) { static std::map<std::string, RefCntAutoPtr<IShader>> c; auto k = std::string(e) + char('0' + samples); if (c.count(k)) return c[k]; ShaderCreateInfo i; i.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL; i.Desc.UseCombinedTextureSamplers = true; i.Desc.Name = e; i.Desc.ShaderType = t; i.EntryPoint = e; i.FilePath = "kart.hlsl"; i.pShaderSourceStreamFactory = SF; i.CompileFlags = SHADER_COMPILE_FLAG_NONE; ShaderMacro m[] = {{"SAMPLES", samples == 8 ? "8" : samples == 4 ? "4" : "2"}}; i.Macros = {m, 1}; RefCntAutoPtr<IDataBlob> err; RefCntAutoPtr<IShader> s; D->CreateShader(i, &s, &err); if (!s) { H.log(e); if (err) H.log(static_cast<const char*>(err->GetConstDataPtr())); } return c[k] = s; }
+static std::map<std::string, RefCntAutoPtr<IShader>> SH;
+static RefCntAutoPtr<IShader> compile(const char* e, SHADER_TYPE t) { ShaderCreateInfo i; i.SourceLanguage = SHADER_SOURCE_LANGUAGE_HLSL; i.Desc.UseCombinedTextureSamplers = true; i.Desc.Name = e; i.Desc.ShaderType = t; i.EntryPoint = e; i.FilePath = "kart.hlsl"; i.pShaderSourceStreamFactory = SF; i.CompileFlags = SHADER_COMPILE_FLAG_NONE; ShaderMacro m[] = {{"SAMPLES", samples == 8 ? "8" : samples == 4 ? "4" : "2"}}; i.Macros = {m, 1}; RefCntAutoPtr<IDataBlob> err; RefCntAutoPtr<IShader> s; D->CreateShader(i, &s, &err); if (!s) { H.log(e); if (err) H.log(static_cast<const char*>(err->GetConstDataPtr())); } return s; }
+static RefCntAutoPtr<IShader> shader(const char* e, SHADER_TYPE t) { auto it = SH.find(e); return it != SH.end() ? it->second : SH[e] = compile(e, t); }
 enum Geo { GNone, GMesh, GPart, GUi };
 enum Blend { BOff, BAlpha, BPre, BAdd };
 struct PD { const char *n, *vs, *ps; Geo g; Blend b; int rt; int ms; bool cull; int depth; }; // rt: 0 none 1 hdr 2 out 3 r8 4 r32 5 bloom; depth: 0 off 1 write greater 2 test only 3 shadow 4 always write
@@ -60,7 +64,7 @@ static bool pipe(const PD& d) {
 }
 static const PD PDS[] = {
     {"opaque", "vsMain", "psMain", GMesh, BOff, 1, 1, true, 2}, {"opaque2", "vsMain", "psMain", GMesh, BOff, 1, 1, false, 2}, {"depth", "vsMain", "psDepth", GMesh, BOff, 0, 1, true, 1}, {"depth2", "vsMain", "psDepth", GMesh, BOff, 0, 1, false, 1}, {"shadow", "vsShadow", "psShadow", GMesh, BOff, 0, 0, false, 3},
-    {"mirror", "vsMain", "psMirror", GMesh, BOff, 1, 0, false, 1}, {"mirrorsky", "vsFull", "psMirrorSky", GNone, BOff, 1, 0, false, 2}, {"vol", "vsFull", "psVol", GNone, BOff, 1, 0, false, 0}, {"volmix", "vsFull", "psVolMix", GNone, BPre, 1, 1, false, 0}, {"detail", "vsFull", "psDetail", GNone, BOff, 6, 0, false, 0},
+    {"mirror", "vsMain", "psMirror", GMesh, BOff, 1, 0, false, 1}, {"mirrorsky", "vsFull", "psMirrorSky", GNone, BOff, 1, 0, false, 2}, {"vol", "vsFull", "psVol", GNone, BOff, 1, 0, false, 0}, {"volmix", "vsFull", "psVolMix", GNone, BPre, 1, 1, false, 0}, {"height", "vsFull", "psHeight", GNone, BOff, 1, 0, false, 0}, {"detail", "vsFull", "psDetail", GNone, BOff, 6, 0, false, 0},
     {"glass", "vsMain", "psGlass", GMesh, BPre, 1, 1, false, 2}, {"sky", "vsFull", "psSky", GNone, BOff, 1, 1, false, 2}, {"wipe", "vsFull", "psNone", GNone, BOff, 0, 1, false, 4}, {"rain", "vsRain", "psRain", GNone, BPre, 1, 1, false, 2}, {"part", "vsPart", "psPart", GPart, BPre, 1, 1, false, 2},
     {"dres", "vsFull", "psDepthResolve", GNone, BOff, 4, 0, false, 0}, {"ao", "vsFull", "psAO", GNone, BOff, 3, 0, false, 0}, {"aoblur", "vsFull", "psBlurAO", GNone, BOff, 3, 0, false, 0}, {"resolve", "vsFull", "psResolve", GNone, BOff, 1, 0, false, 0}, {"down", "vsFull", "psDown", GNone, BOff, 5, 0, false, 0}, {"up", "vsFull", "psUp", GNone, BAdd, 5, 0, false, 0}, {"shaft", "vsFull", "psShaft", GNone, BOff, 3, 0, false, 0}, {"final", "vsFull", "psFinal", GNone, BOff, 2, 0, false, 0}, {"ui", "vsUI", "psUI", GUi, BPre, 2, 0, false, 0}};
 static void set(Pipe& p, const char* n, IDeviceObject* o) { if (!o) return; for (auto t : {SHADER_TYPE_VERTEX, SHADER_TYPE_PIXEL}) if (auto* v = p.b->GetVariableByName(t, n)) v->Set(o); }
@@ -76,9 +80,13 @@ bool init(const Host& h, IRenderDevice* d, IDeviceContext* c, IEngineFactory* f,
     TextureDesc a; a.Name = "painted"; a.Type = RESOURCE_DIM_TEX_2D_ARRAY; a.Width = a.Height = 1024; a.ArraySize = 8; a.MipLevels = 0; a.Format = TEX_FORMAT_RGBA8_UNORM_SRGB; a.BindFlags = BIND_SHADER_RESOURCE | BIND_RENDER_TARGET; a.MiscFlags = MISC_TEXTURE_FLAG_GENERATE_MIPS; D->CreateTexture(a, nullptr, &texArr); { SamplerDesc s; s.MinFilter = s.MagFilter = s.MipFilter = FILTER_TYPE_ANISOTROPIC; s.AddressU = s.AddressV = TEXTURE_ADDRESS_WRAP; s.MaxAnisotropy = 16; RefCntAutoPtr<ISampler> q; D->CreateSampler(s, &q); texArr->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE)->SetSampler(q); }
     return vb && ib && sb && db && shadowT && texArr;
 }
-bool step() { static size_t i = 0; if (i < std::size(PDS)) { if (!pipe(PDS[i])) return false; i++; return false; }
+bool step() {
+    // every shader compiles at once, each on its own thread; the picture on screen keeps moving meanwhile
+    using Job = std::pair<std::string, std::future<RefCntAutoPtr<IShader>>>; static std::vector<Job> jobs; static int stage = 0; static auto t0 = std::chrono::steady_clock::now(); if (stage == 0) { std::map<std::string, SHADER_TYPE> u; for (auto& d : PDS) { u[d.vs] = SHADER_TYPE_VERTEX; if (d.ps) u[d.ps] = SHADER_TYPE_PIXEL; } for (auto& [n, t] : u) { if (n == "vsUI" || n == "psUI") continue; jobs.emplace_back(n, std::async(std::launch::async, [n = n, t = t] { return compile(n.c_str(), t); })); } for (auto& d : PDS) if (std::string(d.n) == "ui" && !pipe(d)) return false; /* enough to draw a waiting picture */ stage = 1; return false; }
+    if (stage == 1) { for (auto& j : jobs) if (j.second.valid()) { if (j.second.wait_for(std::chrono::milliseconds(15)) != std::future_status::ready) return false; SH[j.first] = j.second.get(); char b[96]; snprintf(b, sizeof b, "  %s by %.1fs", j.first.c_str(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count()); H.log(b); } jobs.clear(); stage = 2; return false; }
+    static size_t i = 0; if (i < std::size(PDS)) { if (!P.count(PDS[i].n) && !pipe(PDS[i])) return false; if (++i == std::size(PDS)) bindAll(); return false; }
     // rock, bark, snow, wood ... worked out from noise on the graphics chip, one per call, instead of being shipped as pictures
-    static int k = 0; if (k < DETN) { auto& p = P["detail"]; set(p, "Post", cbPost); { MapHelper<float> m(X, cbPost, MAP_WRITE, MAP_FLAG_DISCARD); float v[8] = {float(k), float(DET), 0, 0, 0, 0, 0, 0}; memcpy(m, v, 32); } TextureViewDesc v; v.ViewType = TEXTURE_VIEW_RENDER_TARGET; v.TextureDim = RESOURCE_DIM_TEX_2D_ARRAY; v.MostDetailedMip = 0; v.NumMipLevels = 1; v.FirstArraySlice = k; v.NumArraySlices = 1; RefCntAutoPtr<ITextureView> r; detailT->CreateView(v, &r); ITextureView* q = r; X->SetRenderTargets(1, &q, nullptr, TR); Viewport vp; vp.Width = vp.Height = float(DET); X->SetViewports(1, &vp, DET, DET); X->SetPipelineState(p.p); X->CommitShaderResources(p.b, TR); X->Draw(DrawAttribs(3, DRAW_FLAG_NONE)); X->Flush(); if (++k == DETN) X->GenerateMips(detailT->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE)); return k == DETN; } return true; }
+    static int k = 0; static Target hgt; if (k < DETN) { if (!hgt.t) hgt = make("heights", DET, DET, TEX_FORMAT_RGBA16_FLOAT); auto& p0 = P["height"]; auto& p = P["detail"]; set(p0, "Post", cbPost); set(p, "Post", cbPost); set(p, "gHeight", hgt.sr); { MapHelper<float> m(X, cbPost, MAP_WRITE, MAP_FLAG_DISCARD); float v[8] = {float(k), float(DET), 0, 0, 0, 0, 0, 0}; memcpy(m, v, 32); } TextureViewDesc v; v.ViewType = TEXTURE_VIEW_RENDER_TARGET; v.TextureDim = RESOURCE_DIM_TEX_2D_ARRAY; v.MostDetailedMip = 0; v.NumMipLevels = 1; v.FirstArraySlice = k; v.NumArraySlices = 1; RefCntAutoPtr<ITextureView> r; detailT->CreateView(v, &r); ITextureView* q = r; Viewport vp; vp.Width = vp.Height = float(DET); X->SetRenderTargets(1, &hgt.rt, nullptr, TR); X->SetViewports(1, &vp, DET, DET); X->SetPipelineState(p0.p); X->CommitShaderResources(p0.b, TR); X->Draw(DrawAttribs(3, DRAW_FLAG_NONE)); X->SetRenderTargets(1, &q, nullptr, TR); X->SetViewports(1, &vp, DET, DET); X->SetPipelineState(p.p); X->CommitShaderResources(p.b, TR); X->Draw(DrawAttribs(3, DRAW_FLAG_NONE)); X->Flush(); if (++k == DETN) { X->GenerateMips(detailT->GetDefaultView(TEXTURE_VIEW_SHADER_RESOURCE)); hgt = Target(); } return k == DETN; } return true; }
 
 // ---------- things to draw
 int mesh(const Vtx* v, uint32_t n, const uint32_t* idx, uint32_t c) {

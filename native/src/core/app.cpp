@@ -115,12 +115,17 @@ static bool startScripts() {
 namespace app {
 bool init(Host h, IRenderDevice* d, IDeviceContext* c, IEngineFactory* f, TEXTURE_FORMAT o) { H = std::move(h); if (!gfx::init(H, d, c, f, o)) { H.log("renderer failed"); return false; } audio::init(logc); phys::init(logc); return true; }
 bool load() {
-    static int at = 0; if (at == 0) { static int steps = 0; if (gfx::step()) at = 1; else if (++steps > 200) { H.log("shaders failed"); dead = true; return true; } return false; }
-    if (at == 1) { fonts(); auto b = slurp(H.assets + "icons.png"); int w, h2, n; if (auto* p = b.empty() ? nullptr : stbi_load_from_memory(b.data(), int(b.size()), &w, &h2, &n, 4)) { gfx::iconAtlas(p, w, h2); stbi_image_free(p); } at = 2; return false; }
+    static int at = 0; if (at == 0) { fonts(); auto b = slurp(H.assets + "icons.png"); int w, h2, n; if (auto* p = b.empty() ? nullptr : stbi_load_from_memory(b.data(), int(b.size()), &w, &h2, &n, 4)) { gfx::iconAtlas(p, w, h2); stbi_image_free(p); } at = 1; return false; }
+    if (at == 1) { static int steps = 0; if (gfx::step()) at = 2; else if (++steps > 20000) { H.log("shaders failed"); dead = true; return true; } return false; }
     if (at == 2) { if (!startScripts()) dead = true; at = 3; } return true;
 }
+/** Something to look at while the shaders warm up: the name and three hopping dots. */
+static void waiting() {
+    float k = H.height / 1080.f; const float gold[4] = {.96f, .72f, .12f, 1}, cream[4] = {1, .95f, .84f, 1}, none[4] = {0, 0, 0, 0}; const char* t = "Mowgli Kart"; float sz = 130, x = 960 - textW(t, 0, sz) / 2, pa[4] = {1, k * sz / FS * PAD * 255.f / 128.f, 0, 0}; for (const char* q = t; *q;) { auto i = F[0].g.find(utf8(q)); if (i == F[0].g.end()) continue; auto& g = i->second; if (g.w > 0) quad(x + g.ox * sz, 520 + g.oy * sz, g.w * sz, g.h * sz, g.u0, g.v0, g.u1, g.v1, cream, pa, none); x += g.adv * sz; }
+    for (int i = 0; i < 3; i++) { float r = 17, X = 960 + (i - 1) * 62.f, Y = 640 - std::fabs(float(std::sin(clockT * 4.5 - i * .6))) * 34, b[4] = {0, r * k, r * k, r * k}, e = r + 2; quad(X - e, Y - e, 2 * e, 2 * e, -e * k, -e * k, e * k, e * k, gold, b, none); }
+}
 void frame(double dt, const Pad* p, ITextureView* rtv) {
-    clockT += dt; auto t0 = std::chrono::steady_clock::now(); if (C && !dead) { float b[4 * 8]; for (int i = 0; i < 4; i++) { float q[8] = {float(p[i].on), p[i].lx, p[i].ly, p[i].rx, p[i].ry, p[i].lt, p[i].rt, float(p[i].btn)}; memcpy(b + i * 8, q, 32); } JSValue ab = JS_NewArrayBufferCopy(C, reinterpret_cast<uint8_t*>(b), sizeof b); JSValue a[2] = {JS_NewFloat64(C, dt), ab}; JSValue r = JS_Call(C, frameFn, JS_UNDEFINED, 2, a); JS_FreeValue(C, ab); static int bad = 0; if (oops(r)) { if (++bad > 20) dead = true; } else bad = 0; JSContext* q; while (JS_ExecutePendingJob(R, &q) > 0) {} }
+    clockT += dt; if (!C && !dead) waiting(); auto t0 = std::chrono::steady_clock::now(); if (C && !dead) { float b[4 * 8]; for (int i = 0; i < 4; i++) { float q[8] = {float(p[i].on), p[i].lx, p[i].ly, p[i].rx, p[i].ry, p[i].lt, p[i].rt, float(p[i].btn)}; memcpy(b + i * 8, q, 32); } JSValue ab = JS_NewArrayBufferCopy(C, reinterpret_cast<uint8_t*>(b), sizeof b); JSValue a[2] = {JS_NewFloat64(C, dt), ab}; JSValue r = JS_Call(C, frameFn, JS_UNDEFINED, 2, a); JS_FreeValue(C, ab); static int bad = 0; if (oops(r)) { if (++bad > 20) dead = true; } else bad = 0; JSContext* q; while (JS_ExecutePendingJob(R, &q) > 0) {} }
     auto t1 = std::chrono::steady_clock::now(); gfx::present(rtv, clockT); auto t2 = std::chrono::steady_clock::now(); msJS += (std::chrono::duration<double, std::milli>(t1 - t0).count() - msJS) * .1; msGfx += (std::chrono::duration<double, std::milli>(t2 - t1).count() - msGfx) * .1;
 }
 void suspend(bool on) { audio::pause(on); if (C && !dead) oops(JS_Eval(C, on ? "globalThis.away?.(true)" : "globalThis.away?.(false)", on ? 23 : 24, "suspend", JS_EVAL_TYPE_GLOBAL)); }

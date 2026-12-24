@@ -25,7 +25,7 @@ run 0.05
 shot shallows
 js T.view.eye=null;N.log("load "+N.stats())
 js T.quick("yeti",{sky:"storm",time:"day"});T.skip(24)
-wav storm 4
+wav storm 1
 shot blizzard
 js T.quick("robot",{sky:"power"});T.skip(19)
 run 0.05

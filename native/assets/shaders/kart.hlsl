@@ -147,7 +147,9 @@ float2 stuff(int k, float2 u) { // height, colour
 cbuffer Post { float4 gP; float4 gQ; };
 static const float RELIEF[16] = {.05, .085, .075, .022, .03, .045, .05, .010, .012, .02, .022, .06, .018, .012, .008, .02};
 struct DOut { float4 pos : SV_POSITION; float2 uv : UV0; };
-float4 psDetail(DOut i) : SV_TARGET { int k = int(gP.x + .5); float2 u = i.pos.xy / gP.y; float e = 1. / gP.y; float2 a = stuff(k, u); float hx = stuff(k, frac(u + float2(e, 0))).x, hy = stuff(k, frac(u + float2(0, e))).x; float2 g = -float2(hx - a.x, hy - a.x) / e * RELIEF[k]; g /= sqrt(1 + dot(g, g)); return saturate(float4(g * .5 + .5, a.x, a.y)); }
+Texture2D gHeight;
+float4 psHeight(DOut i) : SV_TARGET { return float4(stuff(int(gP.x + .5), i.pos.xy / gP.y), 0, 1); }
+float4 psDetail(DOut i) : SV_TARGET { int k = int(gP.x + .5), m = int(gP.y + .5); float e = 1. / gP.y; int2 q = int2(i.pos.xy); float2 a = gHeight.Load(int3(q, 0)).rg; float hx = gHeight.Load(int3((q.x + 1) % m, q.y, 0)).r, hy = gHeight.Load(int3(q.x, (q.y + 1) % m, 0)).r; float2 g = -float2(hx - a.x, hy - a.x) / e * RELIEF[k]; g /= sqrt(1 + dot(g, g)); return saturate(float4(g * .5 + .5, a.x, a.y)); }
 
 /** Lay a surface over a shape from three sides, so nothing needs unwrapping. Bends n; returns height and colour. */
 float2 cover(int k, inout float3 n, float3 wp, float size, float bend) {
