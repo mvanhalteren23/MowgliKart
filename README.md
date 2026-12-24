@@ -24,6 +24,9 @@ A course is a page of the book, told in three laps. The page turns for everybody
 - `over: true`: a side road that crosses water on card legs, so no land is raised under it.
 - The ten courses of version 2 live in `tests/fixtures/` only, to test the driving against roads we know.
 
+## Draw your own course (`src/sim/draw.js`)
+A finger's loop on squared paper becomes a course: tight bends are opened up, roads that touch are pushed apart, a crossing becomes a bridge, then a lake, a gap to fly over, jumps, parcels and coins are added, and a computer driver test-drives it before it is offered. The drawing (48 points and a name) is the only thing stored, as 130 letters, so it fits in a link: `?draw=<code>`, or `?draw=<code>&go` to start racing at once. Names come from a list, so a link can't carry anybody's text. Up to twelve are kept on the device. *Surprise me* makes one up, for TVs and controllers.
+
 ## The paper look (`src/view/paper.js`)
 One material for all card: grain, chapter colours and the pop-up folding are done on the graphics chip. `Paper` cuts and folds shapes; `World.pops` puts up many copies in one draw call. `themes.js` holds colours, chapters and scenery per page; `folds.js` the boat and plane. Version 3 needs about a third fewer draw calls than version 2.
 

@@ -82,13 +82,14 @@ export class World {
 
   /* ---------- land: sheets of card stacked like a contour map */
   shape() {
-    this.pts = []; this.dig = []; const T = this.T; for (const P of this.roads) for (let i = 0; i < P.n; i += 2) { const f = T.form(P, i * P.ds), o = [P.x[i], P.z[i], P.y[i], P.limit]; if (f === 'boat') this.dig.push([...o, -1.6, 8]); else if (f === 'plane') this.dig.push([...o, P.y[i] - 8, 4]); else if (P.def.over && P !== T && P.mi[i] < 0) this.dig.push([...o, P.y[i] - 3.2, 0]); else this.pts.push(o); }
+    this.pts = []; this.dig = []; const T = this.T; for (const P of this.roads) { P.up = new Uint8Array(P.n); if (P === T && T.def.mine) for (let i = 0; i < P.n; i++) for (let j = 0; j < P.n; j += 2) if (P.y[i] - P.y[j] > 6.5 && Math.hypot(P.x[i] - P.x[j], P.z[i] - P.z[j]) < P.limit * 2 + 5) { P.up[i] = 1; break; } } // where a drawn road crosses itself, the upper one is a bridge
+    for (const P of this.roads) for (let i = 0; i < P.n; i += 2) { const f = T.form(P, i * P.ds), o = [P.x[i], P.z[i], P.y[i], P.limit]; if (f === 'boat') this.dig.push([...o, -1.6, 8]); else if (f === 'plane') this.dig.push([...o, P.y[i] - 8, 4]); else if (P.up[i]) continue; else if (P.def.over && P !== T && P.mi[i] < 0) this.dig.push([...o, P.y[i] - 3.2, 0]); else this.pts.push(o); }
   }
   /** Height of the land before it is cut into sheets; below zero is sea. */
   field(x, z) {
     const D = this.T.def, th = this.th; let near = Infinity, ny = 0, low = Infinity; for (const [px, pz, py, lim] of this.pts) { const d = Math.hypot(px - x, pz - z) - lim; if (d < near) { near = d; ny = py; } if (d < 8 && py < low) low = py; }
     const n = noise(x / 38, z / 38) * 0.7 + noise(x / 14, z / 14) * 0.3, base = (low < Infinity ? low : ny) - 1.5, wide = (th.shore ?? 24) + n * 34; let h = lerp(base, th.floor ?? -5, smooth((near - 5) / wide)); for (const [hx, hz, r, top] of D.hills ?? []) { const q = 1 - Math.hypot(x - hx, z - hz) / (r * (0.8 + n * 0.4)); if (q > 0) h = Math.max(h, lerp(h, top * smooth(q * 1.25), smooth((near - 6) / 16))); }
-    if (th.rolling) h = lerp(h, LOW + 0.4 + Math.max(0, n - 0.42) * th.rolling, smooth((near - 12) / 40)); for (const [px, pz, , lim, y, m] of this.dig) { const d = Math.hypot(px - x, pz - z) - lim; if (d < m) h = Math.min(h, y); else if (d < m + 9) h = Math.min(h, lerp(y, Math.max(h, y), (d - m) / 9)); } this._near = near; return h;
+    if (th.rolling) h = lerp(h, LOW + 0.4 + Math.max(0, n - 0.42) * th.rolling, smooth((near - 12) / 40)); for (const [px, pz, , lim, y, m] of this.dig) { const d = Math.hypot(px - x, pz - z) - lim; if (d < m) h = Math.min(h, y); else if (d < m + 9) h = Math.min(h, lerp(y, Math.max(h, y), (d - m) / 9)); } if (th.page) { const c = this.center(), e = Math.max(Math.abs(x - c.x) - c.w / 2, Math.abs(z - c.z) - c.d / 2) - 84 + n * 22; if (e > 0) h = Math.min(h, lerp(h, -4, smooth(e / 16))); } this._near = near; return h;
   }
   /** Top of the sheet you would stand on here, or null over water. */
   top(x, z) { const h = this.field(x, z); return h < LOW ? null : LOW + Math.floor((h - LOW) / STEP) * STEP; }
@@ -100,7 +101,7 @@ export class World {
         for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], A = a[2] >= L, B = b[2] >= L; if (A) poly.push([a[0], L, a[1], a[2]]); if (A !== B) { const u = (L - a[2]) / (b[2] - a[2]), p = [lerp(a[0], b[0], u), L, lerp(a[1], b[1], u), L]; poly.push(p); cutE.push([p, A]); } }
         const s0 = P.p.length / 3; P.face([...poly].reverse(), col); for (let v = s0; v < P.p.length / 3; v++) { const y = P.p[v * 3], zz = P.p[v * 3 + 2]; const up = clamp((this.at(F, x0, z0, g, nx, nz, y, zz) - L) / STEP, 0, 1), k = (0.985 + hash(i >> 2, j >> 2) * 0.03) * (1 - 0.2 * smooth((up - 0.6) / 0.4)); for (let e = 0; e < 3; e++) P.c[v * 3 + e] *= k; P.n[v * 3] = 0; P.n[v * 3 + 1] = 1; P.n[v * 3 + 2] = 0; } // soft shade where the next sheet lies on this one
         if (cutE.length >= 2) for (let e = 0; e + 1 < cutE.length; e += 2) { let [a, b] = [cutE[e], cutE[e + 1]]; const p = a[0], r = b[0], d = L - 0.5, bot = L - STEP; P.face([[p[0], L, p[2]], [r[0], L, r[2]], [r[0], d, r[2]], [p[0], d, p[2]]], under); P.face([[p[0], d, p[2]], [r[0], d, r[2]], [r[0], bot, r[2]], [p[0], bot, p[2]]], side); } } }
-    const m = this.mesh(P.geometry(), this.mat); m.frustumCulled = false;
+    const m = this.mesh(P.geometry(), th.page ? this.keep(card({ page: true, extraF: '{ vec2 q=abs(fract(vW.xz/4.)-.5), w=fwidth(vW.xz/4.); float l=max(smoothstep(.5-.022-w.x,.5-.012,q.x),smoothstep(.5-.022-w.y,.5-.012,q.y))*step(vW.y,.7)*(1.-smoothstep(.15,.5,max(w.x,w.y))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.62,.86),l*.55); }' })) : this.mat); m.frustumCulled = false; // squared paper
   }
   at(F, x0, z0, g, nx, nz, x, z) { const u = clamp((x - x0) / g, 0, nx - 0.001), v = clamp((z - z0) / g, 0, nz - 0.001), i = Math.floor(u), j = Math.floor(v), n = nx + 1; return lerp(lerp(F[j * n + i], F[j * n + i + 1], u - i), lerp(F[(j + 1) * n + i], F[(j + 1) * n + i + 1], u - i), v - j); }
 
@@ -133,11 +134,11 @@ export class World {
     const T = this.T, th = this.th, tex = this.keep(roadTexture(th)); this.side = new Map();
     for (const P of this.roads) {
       const b = P !== T, hw = P.hw, L = P.limit, skip = (i) => this.gone(P, i), own = { rise: { value: 1 } }, lift = b ? 0.07 : 0, trim = b ? 0 : null, cross = []; for (let i = 0; i <= 6; i++) cross.push([-hw + (i / 3) * hw, 0.02]);
-      const rm = this.keep(card(b ? { cut: true, rise: true, map: 1 } : { map: 1 }, { map: tex }, own)), vm = b ? this.keep(card({ cut: true, rise: true }, {}, own)) : this.mat, parts = [], high = (i) => skip(i) || (b && P.def.over && P.mi[i] < 0);
+      const rm = this.keep(card(b ? { cut: true, rise: true, map: 1 } : { map: 1 }, { map: tex }, own)), vm = b ? this.keep(card({ cut: true, rise: true }, {}, own)) : this.mat, parts = [], high = (i) => skip(i) || P.up[i] || (b && P.def.over && P.mi[i] < 0);
       for (const s of [-1, 1]) { const [k1, k2] = th.kerb, v = th.verge, e = '#fffaf0', d = new THREE.Color(v).multiplyScalar(0.8).getStyle();
         parts.push(this.ribbon(P, [[s * (hw - 0.05), 0.04, k1, k2], [s * (hw + 0.75), 0.05, k1, k2]], { period: 1, skip, trim, lift }), this.ribbon(P, [[s * (hw + 0.75), 0.0, d], [s * (hw + 1.7), 0, v], [s * (L - 0.9), 0, v], [s * L, 0, d]], { skip, trim, lift }), this.ribbon(P, [[s * L, 0, e, e], [s * L, -0.55, e, e]], { skip, trim, lift }));
         parts.push(this.ribbon(P, [[s * L, -0.55, d], [s * (L + 4.5), -4.4, d]], { skip: high, trim, lift }));
-        if (b) parts.push(this.ribbon(P, [[s * L, -0.55, d], [0, -0.55, d]], { skip: (i) => !high(i) || skip(i), trim, lift })); }
+        if (b || P.up.includes(1)) parts.push(this.ribbon(P, [[s * L, -0.55, d], [0, -0.55, d]], { skip: (i) => !high(i) || skip(i), trim, lift })); }
       const m1 = this.mesh(this.ribbon(P, cross, { uv: true, skip, trim, lift }), rm), m2 = this.mesh(mergeGeometries(parts), vm, false); if (b) { const pap = new Paper(); this.side.set(P, { own, pap, ms: [m1, m2], show: T.here(P) ? 1 : 0 }); this.trestle(P, pap); } }
     for (const P of this.roads) { const p = P === T ? this.stat : this.side.get(P).pap, up = P === T ? 0.05 : 0.12; for (const r of P.ramps) { // painted arrows and a lip on every jump
       for (let j = 0; j < 2; j++) for (let i = -1; i <= 1; i++) { const s = r.s + 2 + j * 4.6, q = (ds, lat) => { const o = P.point(s + ds, i * P.hw * 0.6 + lat); return [o.x, o.y + up, o.z]; }; for (const e of [-1, 1]) p.face([q(1.5, 0), q(0, e * 1.5), q(1, e * 1.5), q(2.5, 0)], '#ff7a45', 0.7); }

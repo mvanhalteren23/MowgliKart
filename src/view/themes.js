@@ -51,19 +51,46 @@ export const THEMES = {
       const boats = spots(w, 46, { seed: 14, min: 9, spread: 90, gap: 9, sea: true }); [['#e4553c', '#fff3dc'], ['#fffaf0', '#f3b229'], ['#3fae7a', '#ffc2a8']].forEach(([a, b], k) => w.pops(sailboat(a, b), all(boats.filter((_, i) => i % 3 === k), (o) => ({ a: o.r * 6.28, s: 1.3 + o.r * 0.9, far: 420, w: 0.012 }))));
       const wave = new Paper(); for (const [z, s, c] of [[0, 1, '#2f86b8'], [1.1, 0.8, '#5fb3d6']]) wave.cut([[-4.6, -1.5], [4.6, -1.5], [3.4, 0.6], [2.2, 2.6], [0.6, 3.7], [-1.1, 3.4], [-1.9, 2.5], [-1.5, 1.8], [-0.6, 2.3], [0.2, 1.8], [-0.4, 0.8], [-2.6, 0.2]].map(([x, y]) => [x * s, y * s]), c, { z, th: 0.22, border: 0.22 }); const sw = [];
       for (const z of T.zones) if (z.form === 'boat') for (let s = z.s0 - 6; s < z.s1 + 6; s += 11) for (const e of [-1, 1]) { const q = T.point(s, e * (T.limit + 4 + r() * 9)); if (w.top(q.x, q.z) === null) sw.push({ x: q.x, y: -0.3, z: q.z, a: q.a + Math.PI / 2 + e * 0.5 + (r() - 0.5), s: 0.9 + r() * 0.9, mask: 2, far: 230, w: 0.05 }); } for (let i = 0; i < 40; i++) { const o = boats[i % boats.length], x = o.x + (r() - 0.5) * 70, z = o.z + (r() - 0.5) * 70; if (w.top(x, z) === null && !w.dig.some(([px, pz, , l]) => Math.hypot(px - x, pz - z) < l + 5)) sw.push({ x, y: -0.4, z, a: r() * 6.28, s: 1 + r(), mask: 2, far: 330, w: 0.05 }); } w.pops(wave, sw);
-      // buoys mark the water road
-      const buoy = new Paper().tube('#f2553c', 0.75, 0.42, 1.1, 8, [0, -0.2, 0], { col2: '#fffaf0' }).tube('#fffaf0', 0.4, 0.001, 0.9, 6, [0, 0.9, 0], { lit: 1 }), bl = []; for (const z of T.zones) if (z.form === 'boat') for (let s = z.s0 + 10; s < z.s1 - 8; s += 9) for (const e of [-1, 1]) { const q = T.point(s, e * (T.limit - 0.2)); bl.push({ x: q.x, y: q.y, z: q.z, far: 240, w: 0.05 }); } w.pops(buoy, bl, false);
-      // lamps along the road, lit after dark
-      const lamp = new Paper().cut(rect(0.2, 4.6), '#5b6a86', { th: 0.16, border: 0 }).cut([[0, 4.3], [1.5, 4.5], [1.5, 4.7], [0, 4.7]], '#5b6a86', { th: 0.16, border: 0 }).at([1.3, 3, 0], null, 0.95, (k) => lanternInto(k, '#ff8a4a')), ll = []; for (let s = 12; s < T.length; s += 27) { const i = T.I(Math.round(s / T.ds)); if (w.gone(T, i)) continue; const e = Math.round(s / 27) % 2 ? 1 : -1, q = T.point(s, e * (T.limit + 0.9)); if (!w.mouth(i, e)) ll.push({ x: q.x, y: q.y - 0.2, z: q.z, a: q.a + (e > 0 ? 0 : Math.PI), far: 210 }); } w.pops(lamp, ll, false);
+      buoys(w); lamps(w);
       // night only: lanterns drifting on the bay, stars on threads. Day: fair clouds. Storm: heavy ones, with card lightning
       const nl = spots(w, 90, { seed: 22, min: 1, spread: 80, gap: 2.4, sea: true }), lan = (c) => new Paper().cut([[-0.8, 0], [0.8, 0], [0.8, 0.12], [-0.8, 0.12]], '#8a6244', { th: 1.6, border: 0 }).at([0, 0.12, 0], null, 1.1, (k) => lanternInto(k, c)); ['#ff7a45', '#ffb63a'].forEach((c, k) => w.pops(lan(c), all(nl.filter((_, i) => i % 2 === k), (o) => ({ s: 1 + o.r * 0.8, mask: 4, far: 460, w: 0.06 })), false));
-      const c = w.center(), ring = (n, r0, r1, y0, y1, f) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832 + r() * 0.35, d = lerp(r0, r1, r()), x = c.x + Math.sin(a) * (d + c.w * 0.32), z = c.z + Math.cos(a) * (d + c.d * 0.2); return { x, y: lerp(y0, y1, r()), z, a: Math.atan2(c.x - x, c.z - z), far: 4000, w: 0.004, ...f(i) }; });
-      w.pops(cloud('#ffffff', '#f3f8fb'), ring(13, 40, 190, 38, 66, () => ({ s: 1.5 + r() * 1.6, mask: 1 })), false); w.pops(cloud('#7f8da6', '#5f6c86', 1), ring(20, 20, 190, 36, 58, () => ({ s: 2 + r() * 1.9, mask: 2 })), false); w.pops(cloud('#6a6fc0', '#4f55a4', 2), ring(8, 60, 200, 44, 66, () => ({ s: 1.4 + r(), mask: 4 })), false);
-      const st = new Paper().cut(star(1.5), '#ffe28a', { th: 0.2, border: 0.18, lit: 0.9 }).face([[0, 1.4, 0], [0.09, 1.4, 0], [0.09, 90, 0], [0, 90, 0]], EDGE); w.pops(st, ring(46, 0, 210, 24, 62, () => ({ s: 0.8 + r() * 1.1, mask: 4 })), false); const bolt = new Paper().cut([[0, 0], [2.6, 6], [1, 6], [3.4, 12], [-1.4, 5], [0.4, 5]], '#ffd93a', { th: 0.3, border: 0.3, lit: 1 }); w.pops(bolt, ring(9, 60, 190, 20, 32, () => ({ s: 1.6 + r(), mask: 2 })), false);
-      w.gulls(12); lighthouse(w); greatCrane(w); rain(w);
+      hangings(w, r); w.gulls(12); lighthouse(w); greatCrane(w); rain(w);
+    },
+  },
+  /** A page somebody drew themselves: squared paper, with the things from a pencil case standing about. */
+  sketch: {
+    road: '#f1dcc0', ink: '#6b7896', lane: '#fffaf0', kerb: ['#2f8fd0', '#fff6e4'], verge: '#a5dba0', wall: ['#f2553c', '#3fae7a'], legs: '#d99a5e', page: '#fff3dc', rolling: 26, shore: 8, floor: 1,
+    ground: ['#fff3dc', '#ffe0a8', '#ffc9b0', '#f7b0c0', '#cdb6ea', '#a9c8f0', '#ffffff'], sea: ['#2b9fd0', '#48b6dc', '#2389bd'], dir: [0.45, 0.74, -0.42],
+    chapters: null,
+    dress(w) {
+      const T = w.T, r = rng(9), all = (l, f) => l.map((o, i) => ({ ...o, ...f(o, i) })), pick = (l, i) => l[i % l.length], INK = ['#f2553c', '#2f8fd0', '#3fae7a', '#f3b229', '#7a56c8', '#f08ab0'];
+      const pencil = new Paper().tube('#ffffff', 0.62, 0.62, 9, 6, [0, 0, 0], { cap: false }).tube('#f3d9b0', 0.62, 0.2, 1.5, 6, [0, 9, 0], { cap: false }).tube('#4a4f66', 0.2, 0.001, 0.55, 6, [0, 10.5, 0]); w.pops(pencil, all(spots(w, 44, { seed: 2, min: 5, spread: 55, gap: 4.5 }), (o, i) => ({ s: 0.8 + o.r * 0.9, a: r() * 6.28, rz: (r() - 0.5) * 0.24, rx: (r() - 0.5) * 0.2, far: 230, c: pick(INK, i) })));
+      const rubber = new Paper().box('#fff3dc', 5, 2, 2.6, [0, 0, 0]).box('#ffffff', 3.2, 2.15, 2.75, [0.9, -0.05, 0]); w.pops(rubber, all(spots(w, 16, { seed: 3, min: 7, spread: 45, gap: 6 }), (o, i) => ({ s: 0.9 + o.r * 0.6, a: r() * 6.28, far: 220, c: pick(['#ff9fb0', '#8fc8ec', '#a8dca0'], i) })));
+      const pin = new Paper().tube('#c9d2dc', 0.1, 0.16, 2, 5, [0, 0, 0], { cap: false }).tube('#ffffff', 1, 0.7, 0.4, 8, [0, 2, 0]).tube('#ffffff', 0.55, 0.62, 1.5, 8, [0, 2.4, 0]).tube('#ffffff', 1, 0.8, 0.5, 8, [0, 3.9, 0]); w.pops(pin, all(spots(w, 34, { seed: 4, min: 3.5, spread: 40, gap: 3.4 }), (o, i) => ({ s: 0.8 + o.r * 0.7, rz: (r() - 0.5) * 0.3, far: 190, c: pick(INK, i + 2) })));
+      const note = new Paper().cut([[-1.9, 0], [1.9, 0], [1.9, 3.1], [1.2, 3.8], [-1.9, 3.8]], '#ffffff', { th: 0.08, border: 0 }); for (let i = 0; i < 4; i++) note.face([[-1.4, 0.7 + i * 0.7, 0.06], [i ? 1.3 : 0.4, 0.7 + i * 0.7, 0.06], [i ? 1.3 : 0.4, 0.82 + i * 0.7, 0.06], [-1.4, 0.82 + i * 0.7, 0.06]], '#6b7896'); w.pops(note, all(spots(w, 34, { seed: 5, min: 4, spread: 34, gap: 4 }), (o, i) => ({ s: 0.9 + o.r * 0.7, a: o.a + (r() - 0.5), far: 210, w: 0.012, c: pick(['#ffe66b', '#ffb3c6', '#a9e5bb', '#a9d8f5'], i) })));
+      w.pops(tree('#5fbf6a', '#3fa56a'), all(spots(w, 46, { seed: 6, min: 4.5, spread: 60, gap: 3.6 }), (o) => ({ a: r() * 6.28, s: 0.8 + o.r * 0.7, far: 210, w: 0.008 })), !w.lite); w.pops(tree('#ff9f5a', '#f7bf4a'), all(spots(w, 24, { seed: 7, min: 4.5, spread: 60, gap: 3.6 }), (o) => ({ a: r() * 6.28, s: 0.8 + o.r * 0.6, far: 210, w: 0.008 })), !w.lite);
+      w.pops(house('#e4553c'), all(spots(w, 12, { seed: 8, min: 7, spread: 40, gap: 8 }), (o, i) => ({ s: 0.95 + o.r * 0.5, far: 250, c: pick(['#ffd9b0', '#cfe9e0', '#f9d2dc', '#fbe39a'], i) }))); if (!w.lite) w.pops(grass(), all(spots(w, 260, { seed: 10, min: 0.8, spread: 18, gap: 0.8 }), (o, i) => ({ a: r() * 6.28, s: 0.8 + o.r * 0.8, far: 100, w: 0.05, c: pick(['#8fd06a', '#5db56a', '#f0a8b8'], i) })), false);
+      const boats = spots(w, 18, { seed: 14, min: 6, spread: 90, gap: 8, sea: true, far: true }); w.pops(sailboat('#e4553c', '#fff3dc'), all(boats, (o) => ({ a: o.r * 6.28, s: 1.3 + o.r * 0.8, far: 420, w: 0.012 }))); buoys(w); lamps(w); hangings(w, r); w.gulls(9); rain(w);
     },
   },
 };
+THEMES.sketch.chapters = THEMES.harbour.chapters.map((c) => ({ ...c }));
+function buoys(w) {
+  const T = w.T;
+  // buoys mark the water road
+      const buoy = new Paper().tube('#f2553c', 0.75, 0.42, 1.1, 8, [0, -0.2, 0], { col2: '#fffaf0' }).tube('#fffaf0', 0.4, 0.001, 0.9, 6, [0, 0.9, 0], { lit: 1 }), bl = []; for (const z of T.zones) if (z.form === 'boat') for (let s = z.s0 + 10; s < z.s1 - 8; s += 9) for (const e of [-1, 1]) { const q = T.point(s, e * (T.limit - 0.2)); bl.push({ x: q.x, y: q.y, z: q.z, far: 240, w: 0.05 }); } w.pops(buoy, bl, false);
+}
+function lamps(w) {
+  const T = w.T;
+  // lamps along the road, lit after dark
+  const lamp = new Paper().cut(rect(0.2, 4.6), '#5b6a86', { th: 0.16, border: 0 }).cut([[0, 4.3], [1.5, 4.5], [1.5, 4.7], [0, 4.7]], '#5b6a86', { th: 0.16, border: 0 }).at([1.3, 3, 0], null, 0.95, (k) => lanternInto(k, '#ff8a4a')), ll = []; for (let s = 12; s < T.length; s += 27) { const i = T.I(Math.round(s / T.ds)); if (w.gone(T, i)) continue; const e = Math.round(s / 27) % 2 ? 1 : -1, q = T.point(s, e * (T.limit + 0.9)); if (!w.mouth(i, e)) ll.push({ x: q.x, y: q.y - 0.2, z: q.z, a: q.a + (e > 0 ? 0 : Math.PI), far: 210 }); } w.pops(lamp, ll, false);
+}
+/** Clouds, stars and lightning on threads, each in its own chapter. */
+function hangings(w, r) {
+  const c = w.center(), ring = (n, r0, r1, y0, y1, f) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832 + r() * 0.35, d = lerp(r0, r1, r()), x = c.x + Math.sin(a) * (d + c.w * 0.32), z = c.z + Math.cos(a) * (d + c.d * 0.2); return { x, y: lerp(y0, y1, r()), z, a: Math.atan2(c.x - x, c.z - z), far: 4000, w: 0.004, ...f(i) }; });
+  w.pops(cloud('#ffffff', '#f3f8fb'), ring(13, 40, 190, 38, 66, () => ({ s: 1.5 + r() * 1.6, mask: 1 })), false); w.pops(cloud('#7f8da6', '#5f6c86', 1), ring(20, 20, 190, 36, 58, () => ({ s: 2 + r() * 1.9, mask: 2 })), false); w.pops(cloud('#6a6fc0', '#4f55a4', 2), ring(8, 60, 200, 44, 66, () => ({ s: 1.4 + r(), mask: 4 })), false);
+  const st = new Paper().cut(star(1.5), '#ffe28a', { th: 0.2, border: 0.18, lit: 0.9 }).face([[0, 1.4, 0], [0.09, 1.4, 0], [0.09, 90, 0], [0, 90, 0]], EDGE); w.pops(st, ring(46, 0, 210, 24, 62, () => ({ s: 0.8 + r() * 1.1, mask: 4 })), false); const bolt = new Paper().cut([[0, 0], [2.6, 6], [1, 6], [3.4, 12], [-1.4, 5], [0.4, 5]], '#ffd93a', { th: 0.3, border: 0.3, lit: 1 }); w.pops(bolt, ring(9, 60, 190, 20, 32, () => ({ s: 1.6 + r(), mask: 2 })), false);
+}
 function lanternInto(k, c) { const n = 6, R = [0.38, 0.72, 0.72, 0.38], Y = [0, 0.35, 0.95, 1.3]; for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const q = (a, b) => [Math.sin((a / n) * 6.2832) * R[b], Y[b], Math.cos((a / n) * 6.2832) * R[b]]; k.face([q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)], i % 2 ? c : '#ffe9a8', 1); } }
 
 /** Striped lighthouse on the headland. Its beam turns after dark. */
