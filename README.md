@@ -1,6 +1,6 @@
 # Mowgli Kart 3
 
-Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Ten courses, sixteen drivers, three cups. Nothing to install: it runs on computers, phones and
+Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. One page so far (Origami Harbour), sixteen drivers. Nothing to install: it runs on computers, phones and
 the Xbox's Microsoft Edge browser, with keyboard, touch or controllers.
 
 **This is the `v3` branch**, a new version that began as a copy of `web` (3ecb128). Read `V3.md` first: it has the direction and the rules. Version 2 lives on `web` and must not be changed from here.
@@ -11,16 +11,21 @@ The game works out which screen it is on. The buttons on the title page (or Sett
 - **Phone**: the kart drives itself forward. Slide the left thumb to steer (or tilt, in Settings); DRIFT, ITEM, BRAKE and BACK on the right. Lighter graphics. On an iPhone use *Add to Home Screen* for full screen.
 - **TV**: bigger display, clearer menus, controllers for 1-4 players. A plain TV remote works too: arrows steer, up drifts, OK uses items, Back pauses.
 
-## Courses with a trick of their own (`src/sim/tracks-wild.js`)
-| Course | Trick |
+## The page and its chapters (`src/sim/pages.js`)
+A course is a page of the book, told in three laps. The page turns for everybody when the leader starts a new lap (`turnPage` in `src/sim/race.js`).
+| Origami Harbour | What changes |
 | --- | --- |
-| Ember Island | rows of lava jets that fire in turn; one lane is always safe |
-| Sugar Rush | jelly to bounce on, sticky syrup behind it |
-| Moon Base | low gravity |
-| Witching Wood | drifting portals that skip you ahead |
-| Rattler Canyon | a train that crosses the road |
+| 1. A Sunny Morning | the bridge is down |
+| 2. The Storm Folds In | the bridge is gone, big waves, wind, an extra tug in the way |
+| 3. Lantern Night | the loading crane unfolds into a bird; a launch ramp opens and you fly across behind her |
 
-The loops are sketched in `art/courses.mjs`; `node art/courses.mjs [id]` turns a sketch into a full course and test-drives its side roads. `src/view/wild.js` holds their scenery and moving parts. Gold rings hang over every jump on all ten courses.
+- `folds`: stretches of road where every kart becomes a boat or a plane. Boats slide a little and are pushed down the front of waves. Planes climb while DRIFT is held (slower) and glide when it is let go (faster); they can't fall.
+- `in: [..]` on side roads, hazards and hoops: the chapters they exist in. Someone already on a road that closes may finish it.
+- `over: true`: a side road that crosses water on card legs, so no land is raised under it.
+- The ten courses of version 2 live in `tests/fixtures/` only, to test the driving against roads we know.
+
+## The paper look (`src/view/paper.js`)
+One material for all card: grain, chapter colours and the pop-up folding are done on the graphics chip. `Paper` cuts and folds shapes; `World.pops` puts up many copies in one draw call. `themes.js` holds colours, chapters and scenery per page; `folds.js` the boat and plane. Version 3 needs about a third fewer draw calls than version 2.
 
 ## Grand Prix upgrades (`src/sim/gadgets.js`)
 After every Grand Prix race each player, and each computer driver, picks a gadget. It charges by itself during the next races. Picking it again raises its level (three at most), two can be carried, and a swap keeps the level. Turn it off on the Grand Prix page.
@@ -32,7 +37,7 @@ After every Grand Prix race each player, and each computer driver, picks a gadge
 | Pogo Springs | leaps over trouble, lands with a boost | bad timing before a bend |
 | Super Vacuum | takes the nearest racer's item and coins | the bin lid, a bubble |
 
-`node art/balance.mjs [races] [level]` races them all against each other; `node art/balance.mjs 500 sets` compares ways to spend four picks. Aim: average places within about half a place. `?track=surf&gear=hook2,oil` tries gadgets in a single race.
+`node art/balance.mjs [races] [level]` races them all against each other; `node art/balance.mjs 500 sets` compares ways to spend four picks. Aim: average places within about half a place. `?track=harbour&gear=hook2,oil` tries gadgets in a single race.
 
 ## Play it on the Xbox
 1. Open **Microsoft Edge** on the console and go to the game's web address.
@@ -63,7 +68,7 @@ Speed, Pickup, Corners, Grip and Weight always add up to 60. Karts start at 60; 
 (the kart goes by itself, steering is optional, any button uses items).
 
 ## Modes
-Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (Family Cup, Wild Cup or the ten-race Grand Tour, trophies per speed), Quick Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
+Every race has ten racers: one to four people, the rest driven by the computer. Harbour Cup (three races, the story told three ways, a sticker per speed), Quick Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode. On a phone the kart drives itself, so press DRIFT just before GO for the rocket start.
 
 ## Work on it
 ```
@@ -71,10 +76,10 @@ npm install
 npm run dev      # also reachable from other devices on the same Wi-Fi
 npm run check    # tests + production build into dist/
 ```
-- `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `tracks.js` holds the courses (`branches` are shortcuts and second routes).
+- `src/sim/` all rules and driving, no graphics. `roster.js` holds kart stats, drivers, item odds; `pages.js` holds the courses (`branches` are second routes).
 - `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
 - `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3`, `cast2.mp3`, `gear.mp3` and `say-*.mp3` (one per driver) hold the drivers' voices, item and gadget sounds; `soundbank.js` maps the clips).
 - `art/` holds the drivers and karts as Blender scripts (`kit.py` tools, `drivers.py`, `karts.py`). `pip install bpy`, then `python3 art/build.py` (or `python3 art/build.py mowgli truck` for some of them, keeping the rest) rebuilds `src/assets/models.bin`. Each model has named parts with colour, finish and contact shade baked in, and a light far-away version.
 - `src/view/models3d.js` loads those parts; `src/view/characters.js` rigs and animates the sixteen drivers.
 - `tests/` runs full ten-kart races on every course and speed, plus the assists, items, start timing and lap counting.
-- Test links: `?track=surf&players=2`, `&mode=trial`, `&mode=watch`, `&cls=0..2`, `&laps=1`, `&parts=donut,kettle,duck`.
+- Test links: `?track=harbour&players=2`, `&mode=trial`, `&mode=watch`, `&cls=0..2`, `&laps=1`, `&parts=donut,kettle,duck`.

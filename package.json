@@ -1,6 +1,6 @@
 {
-  "name": "mowgli-kart-web",
-  "version": "2.0.0",
+  "name": "mowgli-kart-v3",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,9 +11,11 @@
     "check": "npm test && npm run build"
   },
   "dependencies": {
-    "@fontsource/lilita-one": "^5.0.0",
-    "@fontsource/nunito": "^5.0.0",
+    "@fontsource/londrina-solid": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1",
     "three": "^0.187.0"
   },
-  "devDependencies": { "vite": "^6.0.0" }
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
 }

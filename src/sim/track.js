@@ -84,10 +84,14 @@ export class Track extends Path {
     this.jelly = (def.jelly ?? []).flatMap((j) => j.lats.map((l) => ({ s: at(j.t), lat: l * m, r: 2.3 }))); this.goo = (def.jelly ?? []).map((j) => ({ s: at(j.t) + 7, len: 10 })); // bounce on the jelly to clear the syrup behind it
     this.doors = (def.doors ?? []).map((d, i) => ({ s: at(d.t), amp: d.amp ?? 4.6, speed: d.speed ?? 0.9, phase: i * 2.1, to: d.to, lat: 0 })); // drifting portals
     this.trains = (def.trains ?? []).map((q, i) => ({ s: at(q.t), dir: (q.dir ?? 1) * m, len: 21, speed: q.speed ?? 17, reach: 50, gap: q.gap ?? 168, off: i * 77 })); // a train that crosses the road
+    // version 3: a course is a story in chapters. `folds` are stretches where karts become boats or planes; anything with `in: [..]` exists only in those chapters
+    this.chapters = def.chapters ?? [{}]; this.chapter = 0; this.swellAmp = this.chapters[0].swell ?? 0; const zones = (P, l) => (P.zones = (l ?? []).map((f) => ({ s0: f.a * P.length, s1: f.b * P.length, form: f.form }))); zones(this, def.folds);
     this.near = Array.from({ length: this.n }, () => []);
-    this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m));
+    this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m)); for (const b of this.branches) { zones(b, b.def.folds); b.in = b.def.in; }
+    for (const [i, h] of (def.hazards ?? []).entries()) this.hazards[i].amp = h.amp * m;
     this.boxes = this.rows.flatMap((r) => r.boxes);
     this.rings = [...[this, ...this.branches].flatMap((P) => P.ramps.map((r) => ({ path: P, s: r.s + r.len + 9, lat: 0, up: 3.9 }))), ...(def.jelly ?? []).map((j) => ({ path: this, s: at(j.t) + 11, lat: j.lats[Math.floor(j.lats.length / 2)] * m, up: 2.9 }))].map((r) => ({ ...r, off: 0 })); // gold rings hang over every jump
+    for (const [P, l] of [[this, def.hoops], ...this.branches.map((b) => [b, b.def.hoops])]) for (const h of l ?? []) this.rings.push({ path: P, s: h.t * P.length, lat: h.lat * m, up: h.up, off: 0, fly: true, in: h.in }); // hoops to steer a paper plane through
     for (const o of this.rings) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y + o.up; o.a = p.a; }
     for (const o of [...this.boxes, ...this.coins, ...this.pads]) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y; }
   }
@@ -111,12 +115,24 @@ export class Track extends Path {
     for (const t of d.boxes ?? []) this.rows.push(this.row(b, u(t), d.kind === 'short' ? 2 : 3)); for (const c of d.coins ?? []) for (let i = 0; i < c.n; i++) this.coins.push({ path: b, s: u(c.t) + i * 4, lat: c.lat * m, off: 0 });
     return b;
   }
+  /** Is this in the chapter being raced now? Works for side roads, hazards, hoops, anything with an `in` list. */
+  here(o, c = this.chapter) { return !o.in || o.in.includes(c); }
+  /** What a kart is on this bit of road: 'kart', 'boat' or 'plane'. */
+  form(P, s) { for (const z of P.zones) if (s >= z.s0 && s <= z.s1) return z.form; return 'kart'; }
+  /** How far into a water stretch this is, 0 at its banks: waves fade in from there. */
+  wet(P, s) { for (const z of P.zones) if (z.form === 'boat' && s >= z.s0 && s <= z.s1) return Math.min(1, Math.min(s - z.s0, z.s1 - s) / 14); return 0; }
+  /** Height of the waves here and now. The picture uses the same sum, so boats sit on the waves you see. */
+  swell(P, s, lat, time) { const w = P.zones.length ? this.wet(P, s) : 0; return w ? w * this.swellAmp * (Math.sin(s * 0.2 - time * 2.1) + 0.35 * Math.sin(s * 0.11 + lat * 0.16 + time * 1.3)) : 0; }
+  /** Road or water surface under a kart. */
+  surface(P, s, lat, time) { return P.height(s, lat) + this.swell(P, s, lat, time); }
+  /** Sideways push of the wind on paper planes. */
+  gust(time) { const g = this.chapters[this.chapter].gust ?? 0; return g ? g * Math.max(0, Math.sin(time * 0.9)) * Math.sign(Math.sin(time * 0.45)) : 0; }
   /** Lap position (metres round the lap) of a place on any road. */
   lapS(path, s) { return path === this ? s : this.wrap(path.from + path.sample(path.map, s)); }
   /** The other road overlapping this spot, if any: writes the position on it to `out` and returns the road. */
-  beside(path, i, x, z, out) {
+  beside(path, i, x, z, out, pass) {
     if (path !== this) { const j = path.mi[i]; if (j < 0) return null; this.locate(x, z, j, out); return this; }
-    for (const { b, j } of this.near[i]) { b.locate(x, z, j, out); if (out.s > 0.5 && out.s < b.length - 0.5) return b; }
+    for (const { b, j } of this.near[i]) { if (!this.here(b) && b !== pass) continue; b.locate(x, z, j, out); if (out.s > 0.5 && out.s < b.length - 0.5) return b; }
     return null;
   }
   jetOn(j, v, time) { return (((time / j.period + v.phase) % 1) + 1) % 1 < 0.36; }

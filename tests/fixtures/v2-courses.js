@@ -1,7 +1,8 @@
+// The ten courses of version 2, kept only to test the driving rules against roads we know well. The game itself uses src/sim/pages.js.
 // Course data. Points are [x, z, height] about every 22 m; everything placed along a course uses `t` (0..1 round the lap)
 // and `lat` (metres right of the centre line). waves = rollers.
 // branches = side roads that leave and rejoin the lap: 'short' cuts a corner on rough ground, 'split' is a full second route. Add a course by adding an entry here.
-import { WILD } from './tracks-wild.js';
+import { WILD } from './v2-courses-wild.js';
 export const TRACKS = [
   {
     id: 'yeti', name: 'Yeti Peak', place: 'Whistler', blurb: 'Climb the switchbacks, then hang on for the drop.', theme: 'snow', music: 0,

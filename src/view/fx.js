@@ -14,3 +14,14 @@ export class Fx {
     const a = this.pts.geometry.attributes; a.position.needsUpdate = a.col.needsUpdate = a.size.needsUpdate = true;
   }
 }
+
+/** Dark rubber left behind by drifting karts: one mesh, oldest marks reused first and fading by themselves. */
+export class Skids {
+  constructor(scene, max = 700) {
+    this.max = max; this.i = 0; const g = (this.g = new THREE.BufferGeometry()); this.p = new Float32Array(max * 12); this.b = new Float32Array(max * 4).fill(-99); const idx = []; for (let i = 0; i < max; i++) { const o = i * 4; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('born', new THREE.BufferAttribute(this.b, 1)); g.setIndex(idx);
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { t: { value: 0 } }, vertexShader: 'attribute float born; varying float a; uniform float t; void main(){ a=.42*smoothstep(9.,2.,t-born); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying float a; void main(){ if(a<.01) discard; gl_FragColor=vec4(.03,.03,.045,a); }' }); this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.renderOrder = 1; scene.add(this.m); this.last = new Map();
+  }
+  mark(key, x, y, z, a, time) { const w = 0.17, c = Math.cos(a) * w, s = -Math.sin(a) * w, n = [x - c, y, z - s, x + c, y, z + s], q = this.last.get(key); this.last.set(key, { n, time }); if (!q || time - q.time > 0.12) return; const o = this.i * 12; this.p.set(q.n, o); this.p.set(n, o + 6); this.b.fill(time, this.i * 4, this.i * 4 + 4); this.i = (this.i + 1) % this.max; this.dirty = true; }
+  update(time) { this.mat.uniforms.t.value = time; if (this.dirty) { this.dirty = false; this.g.attributes.position.needsUpdate = this.g.attributes.born.needsUpdate = true; } }
+}

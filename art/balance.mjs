@@ -5,7 +5,7 @@
 //   node art/balance.mjs [races] parts        every kart part on its own
 //   node art/balance.mjs [races] builds       the most lopsided karts people could put together
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'; import { availableParallelism } from 'node:os';
-import { Race } from '../src/sim/race.js'; import { TRACKS } from '../src/sim/tracks.js'; import { KARTS, DRIVERS, CLASSES, POINTS, PARTS, SLOTS, STATS, points } from '../src/sim/roster.js'; import { GADGET_IDS } from '../src/sim/gadgets.js';
+import { Race } from '../src/sim/race.js'; import { TRACKS } from '../tests/fixtures/v2-courses.js'; import { KARTS, DRIVERS, CLASSES, POINTS, PARTS, SLOTS, STATS, points } from '../src/sim/roster.js'; import { GADGET_IDS } from '../src/sim/gadgets.js';
 /** Drivers, karts and grid places are dealt out evenly, so only the gadgets differ. */
 export function trial(from, to, sets, cls = CLASSES[1]) {
   const names = Object.keys(sets), place = {}, use = {}, ev = {}; let time = 0;

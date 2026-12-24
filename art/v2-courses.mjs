@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { Path, Track, clamp, lerp } from '../src/sim/track.js';
 import { Race, rng, STEP } from '../src/sim/race.js';
 import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js';
-const r1 = (v) => Math.round(v * 10) / 10, r4 = (v) => Math.round(v * 1e4) / 1e4, OUT = new URL('../src/sim/tracks-wild.js', import.meta.url);
+const r1 = (v) => Math.round(v * 10) / 10, r4 = (v) => Math.round(v * 1e4) / 1e4, OUT = new URL('../tests/fixtures/v2-courses-wild.js', import.meta.url);
 
 const SPECS = {
   ember: { meta: { name: 'Ember Island', place: 'Inside a volcano', blurb: 'Lava jets fire up through the road. Watch the glow, pick the quiet lane.', theme: 'lava', music: 6, hw: 9, laps: 2, stars: 2 }, ramps: 2, waves: 1, split: 1, short: 2,

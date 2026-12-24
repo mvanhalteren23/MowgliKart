@@ -3,17 +3,8 @@ import * as THREE from 'three';
  * Finishing pass: the scene is drawn into a high-range buffer, bright parts bleed into a soft glow, then the picture is
  * tone-mapped and colour-graded per course. Every step after the first runs at quarter size or smaller.
  */
-export const GRADE = { // bloom threshold / strength, shadow tint, highlight tint, saturation, contrast, vignette
-  snow: { th: 1.5, st: 0.35, lo: '#e6eeff', hi: '#fff8ee', sat: 1.1, con: 1.06, vig: 0.22 },
-  beach: { th: 1.45, st: 0.4, lo: '#fff0f4', hi: '#fff3d8', sat: 1.12, con: 1.05, vig: 0.2 },
-  jungle: { th: 1.3, st: 0.45, lo: '#ecfff4', hi: '#fff6d2', sat: 1.08, con: 1.08, vig: 0.28 },
-  robot: { th: 1.0, st: 0.6, lo: '#e2f0ff', hi: '#fff2dc', sat: 1.14, con: 1.08, vig: 0.3 },
-  lava: { th: 1.05, st: 0.62, lo: '#ffe6ee', hi: '#fff0d6', sat: 1.14, con: 1.08, vig: 0.32 },
-  candy: { th: 1.6, st: 0.3, lo: '#fff0fa', hi: '#fff8ec', sat: 1.14, con: 1.03, vig: 0.16 },
-  moon: { th: 1.2, st: 0.55, lo: '#dfe8ff', hi: '#fffaf0', sat: 1.08, con: 1.1, vig: 0.32 },
-  witch: { th: 0.85, st: 0.8, lo: '#e6dcff', hi: '#f4ffe6', sat: 1.18, con: 1.08, vig: 0.4 },
-  canyon: { th: 1.45, st: 0.42, lo: '#fff0ea', hi: '#fff2d4', sat: 1.12, con: 1.07, vig: 0.24 },
-  night: { th: 0.85, st: 0.85, lo: '#e8e4ff', hi: '#ffeede', sat: 1.14, con: 1.08, vig: 0.38 },
+export const GRADE = { // bloom threshold / strength, shadow tint, highlight tint, saturation, contrast, vignette: printed paper under a warm lamp
+  paper: { th: 1.9, st: 0.3, lo: '#fff0e6', hi: '#fff9ec', sat: 1.07, con: 1.03, vig: 0.24 },
 };
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const mat = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });

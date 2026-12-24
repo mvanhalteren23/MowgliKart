@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRACKS } from '../src/sim/tracks.js';
+import { TRACKS } from './fixtures/v2-courses.js';
+import { PAGES } from '../src/sim/pages.js';
 import { Track } from '../src/sim/track.js';
 import { Race, blank, STEP } from '../src/sim/race.js';
 import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js';
@@ -80,7 +81,7 @@ test('sounds: every clip the game asks for exists', async () => {
   const { BANK } = await import('../src/soundbank.js'), { ITEMS } = await import('../src/sim/roster.js'), all = { ...BANK.sprite, ...BANK.cast, ...BANK.more, ...BANK.gear, ...BANK.talk }, miss = [];
   for (const g of ['g_hook', 'g_clang', 'g_oil', 'g_pogo', 'g_vac']) if (!all[g]) miss.push(g);
   for (const d of DRIVERS) for (const l of ['dog', 'rex', 'hen', 'fish', 'horse'].includes(d.voice) ? ['yay', 'yay2', 'sad'] : ['woohoo', 'yeah', 'whoa', 'ohno', 'gotcha', 'didit', 'pick']) if (!all[`${d.voice}_${l}`]) miss.push(`${d.voice}_${l}`);
-  for (const i of Object.keys(ITEMS)) { const n = i.replace('3', ''); if (n !== 'bubble' && !all[n]) miss.push(n); } for (const t of TRACKS) if (!BANK.music[t.id]) miss.push(t.id); assert.deepEqual(miss, []);
+  for (const i of Object.keys(ITEMS)) { const n = i.replace('3', ''); if (n !== 'bubble' && !all[n]) miss.push(n); } for (const t of PAGES) for (const m of t.music) if (!BANK.music[m]) miss.push(m); for (const t of PAGES) for (const c of t.chapters) if (c.name && !BANK.book['n_' + c.id]) miss.push(c.id); assert.deepEqual(miss, []);
 });
 
 const solo = (id, over = {}) => { const r = new Race({ def: TRACKS[0], cls: CLASSES[1], entries: grid(2, (i) => (i === 1 ? { human: 0, ...over } : {})), seed: 4 }); r.clock = -0.01; const b = blank(); b.gas = 1; for (let i = 0; i < 90; i++) { r.karts[1].assist = 'smart'; r.step([b]); } r.karts[1].assist = 'off'; const k = r.karts[1]; k.item = id; k.uses = 1; k.safe = 0; k.spin = 0; r.events.length = 0; return [r, k, b]; };
