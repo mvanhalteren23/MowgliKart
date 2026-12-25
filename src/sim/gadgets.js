@@ -36,8 +36,8 @@ export function useful(race, k, g) {
   switch (g.id) {
     case 'hook': return k.rank > 1 && !!hookTarget(race, k, g);
     case 'lid': return incoming(race, k, 30);
-    case 'oil': return !k.air && race.karts.some((o) => { const q = k.prog - o.prog; return o !== k && !o.done && q > 5 && q < 32 && o.path === P && Math.abs(o.loc.lat - k.loc.lat) < 5; });
-    case 'pogo': return !k.air && !k.drift && !k.also && k.v > race.cls.speed * 0.7 && !(k.boost > 0.3) && (flat || (incoming(race, k, 12) && Math.abs(P.sample(P.k, s + 12)) < 0.02));
+    case 'oil': return !k.air && k.form !== 'plane' && race.karts.some((o) => { const q = k.prog - o.prog; return o !== k && !o.done && q > 5 && q < 32 && o.path === P && Math.abs(o.loc.lat - k.loc.lat) < 5; });
+    case 'pogo': return !k.air && k.form !== 'plane' && !k.drift && !k.also && k.v > race.cls.speed * 0.7 && !(k.boost > 0.3) && (flat || (incoming(race, k, 12) && Math.abs(P.sample(P.k, s + 12)) < 0.02));
     case 'vac': { const o = vacTarget(race, k, g); return !!o && ((!!o.item && !k.item && k.roll <= 0) || (o.coins >= 3 && k.coins < 6)); }
   }
 }
@@ -46,8 +46,9 @@ export function fire(race, k, g) {
   if (!g || g.c < 1 || k.spin > 0 || k.comet > 0 || k.done) { if (g) race.emit('dud', k, { id: g.id }); return false; } const D = GADGETS[g.id], i = g.lv - 1;
   if (g.id === 'hook') { const o = hookTarget(race, k, g); if (!o) { race.emit('dud', k, { id: g.id, why: 'far' }); return false; } race.hooks.push({ id: race.uid++, by: k, tgt: o, age: 0, fly: clamp(near(o, k) / 85, 0.2, 0.55), hold: D.hold[i], on: false }); }
   else if (g.id === 'lid') k.lid = D.time[i];
+  else if (g.id === 'oil' && k.form === 'plane') { race.emit('dud', k, { id: g.id }); return false; }
   else if (g.id === 'oil') { const P = k.path, s = P.wrap(k.loc.s - 4.5), lat = clamp(k.loc.lat, 1.5 - P.hw, P.hw - 1.5), p = P.point(s, lat); race.slicks.push({ id: race.uid++, by: k, path: P, s, lat, x: p.x, y: p.y, z: p.z, a: p.a, r: D.size[i], slide: D.slide[i], life: 14, arm: 1.2 }); }
-  else if (g.id === 'pogo') { if (k.air) { race.emit('dud', k, { id: g.id }); return false; } k.air = true; k.airT = 0; k.trick = 1; k.vy = 13.5 * Math.sqrt(race.grav / 28); k.drift = 0; k.driftT = 0; k.tier = 0; k.pogo = D.land[i]; race.boost(k, 0.5, 1.2); }
+  else if (g.id === 'pogo') { if (k.air || k.form === 'plane') { race.emit('dud', k, { id: g.id }); return false; } k.air = true; k.airT = 0; k.trick = 1; k.vy = 13.5 * Math.sqrt(race.grav / 28); k.drift = 0; k.driftT = 0; k.tier = 0; k.pogo = D.land[i]; race.boost(k, 0.5, 1.2); }
   else if (g.id === 'vac') {
     const o = vacTarget(race, k, g); let got = null, n = 0; if (o) { if (o.lid > 0) race.emit('reflect', o, { by: k }); else if (o.bubble > 0) { o.bubble = 0; race.emit('pop', o); } else { n = Math.min(o.coins, D.coins[i]); o.coins -= n; k.coins = Math.min(10, k.coins + n); if (o.item && !k.item && k.roll <= 0) { got = o.item; k.item = o.item; k.uses = o.uses; k.ai.use = 1 + race.rnd() * 2; o.item = null; o.uses = 0; o.trail = false; } race.emit('robbed', o, { by: k, item: got }); } }
     for (const c of race.track.coins) if (c.off <= 0 && Math.hypot(c.x - k.x, c.z - k.z) < 16 && Math.abs(c.y - k.y) < 3) { c.off = 9; if (k.coins < 10) k.coins++; } k.vacT = 0.7; race.boost(k, 0.35, 1.2); race.emit('gadget', k, { id: 'vac', tgt: o, item: got, coins: n }); g.c = 0; return true;
