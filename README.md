@@ -45,7 +45,7 @@ A finger's loop on squared paper becomes a course: tight bends are opened up, ro
 - `src/sim/tale.js`: nine stops on a folded map, each with two or three comic panels. A race lets you on once you have finished it; a boss has to be beaten, and gets slower with every loss (`ease`), so nobody gets stuck.
 - `src/sim/boss.js`: Captain Inkling (octopus), Old Flutterwick (dragon kite), Miss Quillfeather (heron librarian). A boss runs the lap at a pace that stretches with the players, and strikes at the road; a red ring shows where, more than a second ahead. Side roads, planes and a hop are safe. Items and bananas daze a boss. Win = a player is home first.
 - `src/view/bosses.js`: how they look. They turn to face whoever is nearest, and fade when they would block the view.
-- `src/sim/stickers.js`: 30 stickers. They open papers for the boat and plane (`folds.js`) and hats (`src/view/hats.js`), chosen in the kart workshop.
+- `src/sim/stickers.js`: 32 stickers. They open papers for the boat and plane (`folds.js`) and hats (`src/view/hats.js`), chosen in the kart workshop.
 - Tests: `tests/tale.test.mjs` plays every boss at every speed. Test links: `?track=harbour&boss=octopus`, `?track=x&mode=tale&stop=0..8`.
 
 ## The paper look (`src/view/paper.js`)
@@ -92,6 +92,7 @@ Speed, Pickup, Corners, Grip and Weight always add up to 60. Karts start at 60; 
 (the kart goes by itself, steering is optional, any button uses items).
 
 ## Modes
+**Knockout** (`src/sim/knockout.js`): one drive through five pages, a lap of each in a chosen chapter. Ten karts become 8, 6, 4, 2, then a duel (two to a kart: 8, 6, 4, 3, 2). `Race` takes `cut` (how many go through) and `roll` (no countdown: karts arrive in finishing order with their coins and items). Split screen shrinks as players drop out. **Two in a Kart** (`src/sim/pair.js`): players 1+2 share a kart, 3+4 another; `pair()` merges their controls, `Race.sidecar()` runs the second item, aiming, leaning and the computer partner that lone players get. Holding look back together swaps seats. The sidecar is built in `models.js`; in a boat or plane the partner sits beside the driver. Test links: `&mode=ko&route=0..3`, `&duo`. Tests: `tests/pair.test.mjs`.
 Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (six cups of three to six races, a sticker for each), Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode. On a phone the kart drives itself, so press DRIFT just before GO for the rocket start.
 
 ## Work on it
@@ -104,6 +105,7 @@ npm run check    # tests + production build into dist/
 - `src/view/` the 3D world, models and cameras. `src/hud.js`, `src/main.js`, `src/style.css` the display and menus.
 - `src/input.js` controllers and the Xbox-specific handling. `src/audio.js` music, effects and voices (files in `public/audio`, made with ElevenLabs; `cast.mp3`, `cast2.mp3`, `gear.mp3` and `say-*.mp3` (one per driver) hold the drivers' voices, item and gadget sounds; `soundbank.js` maps the clips).
 - `art/` holds the drivers and karts as Blender scripts (`kit.py` tools, `drivers.py`, `karts.py`). `pip install bpy`, then `python3 art/build.py` (or `python3 art/build.py mowgli truck` for some of them, keeping the rest) rebuilds `src/assets/models.bin`. Each model has named parts with colour, finish and contact shade baked in, and a light far-away version.
+- `src/view/scenery.js` lays the finer things over every page: block prints on the land (`printed`), flowers, animals, streams, windmills, balloons, arrow boards on sharp bends and the far horizon. `PAGE` says what each page gets. `World.footing()` draws the soft dark patch under each piece.
 - `src/view/models3d.js` loads those parts; `src/view/characters.js` rigs and animates the sixteen drivers.
 - `tests/` runs full ten-kart races on every course and speed, plus the assists, items, start timing and lap counting.
 - Test links: `?track=harbour&players=2`, `&mode=trial`, `&mode=watch`, `&cls=0..2`, `&laps=1`, `&parts=donut,kettle,duck`.

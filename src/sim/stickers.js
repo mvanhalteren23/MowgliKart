@@ -4,7 +4,7 @@ const boss = (id, name, how) => ({ id: 'b-' + id, name, how, pic: 'boss:' + id, 
 const cup = (id, name) => ({ id: 'c-' + id, name, how: 'Finish this cup in the top three', pic: 'icon:cup', test: (f, s) => Object.entries(s.trophies ?? {}).some(([k, v]) => k.startsWith(id + '-') && v <= 3) });
 const act = (id, name, how, pic, test) => ({ id, name, how, pic, test });
 export const STICKERS = [
-  act('first', 'First Page', 'Finish any race', 'icon:coin', (f) => f.type === 'race' || f.type === 'boss'),
+  act('first', 'First Page', 'Finish any race', 'icon:coin', (f) => ['race', 'boss', 'ko'].includes(f.type)),
   page('harbour', 'Harbour Master'), page('sky', 'Top of the World'), page('theatre', 'Leading Role'), page('blueprint', 'Architect'), page('carnival', 'Ringmaster'), page('unfinished', 'Painter'), page('mine', 'Bright Spark'), page('gorge', 'Look, No Road'), page('wood', 'Wise Owl'), page('snow', 'Snow Problem'),
   boss('octopus', 'Shook Eight Hands', 'Beat Captain Inkling'), boss('kite', 'A New String', 'Beat Old Flutterwick'), boss('librarian', 'One More Chapter', 'Beat Miss Quillfeather'),
   cup('harbour', 'Harbour Cup'), cup('day', 'Seaside Cup'), cup('dark', 'Midnight Cup'), cup('back', 'Back to Front Cup'), cup('twist', 'Twisty Cup'), cup('tour', 'Long Read Cup'),
@@ -17,7 +17,9 @@ export const STICKERS = [
   act('leap', 'Mind the Gap', 'Clear four big gaps in one race without touching a net', 'icon:pogo', (f) => (f.leap ?? 0) >= 4),
   act('mirror', 'Backwards Reader', 'Win a mirrored race', 'icon:lid', (f) => f.type === 'race' && f.mirror && f.rank === 1),
   act('wild', 'Fast Reader', 'Win at Wild speed', 'icon:missile', (f) => f.type === 'race' && f.cls === 'wild' && f.rank === 1),
-  act('crowd', 'Story Time', 'Race with four players', 'icon:hen', (f) => (f.type === 'race' || f.type === 'boss') && f.players === 4),
+  act('ko', 'Last Kart Rolling', 'Win a Knockout drive', 'icon:star', (f) => f.type === 'ko' && f.won),
+  act('duo', 'Side by Side', 'Win a race with two in a kart', 'icon:hook', (f) => f.duo && (f.type === 'race' || f.type === 'ko') && f.rank === 1),
+  act('crowd', 'Story Time', 'Race with four players', 'icon:hen', (f) => (f.type === 'race' || f.type === 'boss' || f.type === 'ko') && f.players === 4),
 ];
 /** Stick in whatever has been earned; returns only the new ones. */
 export function earn(save, f = {}) { const have = (save.stickers ??= []), got = STICKERS.filter((q) => !have.includes(q.id) && q.test(f, save)); have.push(...got.map((q) => q.id)); return got; }

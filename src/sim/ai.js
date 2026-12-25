@@ -53,12 +53,13 @@ export function think(race, k, inp, dt, quiet = false) {
   if (k.air && k.form !== 'plane' && !k.trick && k.airT > 0.12 && ((k.id + race.cls.speed) % 3 > 0.5 || eager > 1)) inp.driftP = true;
 
   if (k.item && !k.done && k.roll <= 0) {
-    ai.use -= dt;
-    if (ai.use <= 0) {
-      const near = (lo, hi, w) => race.karts.some((o) => { const g = o.prog - k.prog; return o !== k && !o.done && g > lo && g < hi && o.path === P && Math.abs(o.loc.lat - k.loc.lat) < w; });
-      const ahead = near(5, 45, 3), behind = near(-25, -3, 9), straight = Math.abs(c) < 0.008 || k.rough || P.belt, threat = race.shots.some((q) => (q.tgt === k || q.v > 0) && q.by !== k && k.prog - q.prog > 0 && k.prog - q.prog < 40 && (q.tgt === k || q.path === P)), id = k.item, long = -6 * (per.hold ?? 1);
-      const ok = { soda: straight, soda3: straight, banana: behind || threat, banana3: behind, sling: near(4, 38, 2.2), snow: ahead, missile: k.rank > 1, missile3: k.rank > 1, hen: k.rank > 2, bubble: threat || ai.use < long, boom: threat || near(-9, 9, 9), roar: k.rank > 2, comet: true }[id];
-      if (ok || (per.wild && race.rnd() < 0.02) || ai.use < long - 4) { inp.itemP = true; inp.fwd = !!per.wild && race.rnd() < 0.5; ai.use = (id === 'sling' ? 0.35 : 1.2 + race.rnd() * 2) * Math.min(1.3, per.hold ?? 1); }
-    }
+    ai.use -= dt; if (ai.use <= 0) { const id = k.item; if (moment(race, k, id, ai.use, per) || (per.wild && race.rnd() < 0.02)) { inp.itemP = true; inp.fwd = !!per.wild && race.rnd() < 0.5; ai.use = (id === 'sling' ? 0.35 : 1.2 + race.rnd() * 2) * Math.min(1.3, per.hold ?? 1); } }
   }
+}
+/** Is this a good moment to use that item? `wait` counts down below zero the longer it has been held. */
+export function moment(race, k, id, wait = 0, per = {}) {
+  const P = k.path, long = -6 * (per.hold ?? 1), [Q, q] = race.ahead(k, 14), c = Q.sample(Q.k, q);
+  const near = (lo, hi, w) => race.karts.some((o) => { const g = o.prog - k.prog; return o !== k && !o.done && g > lo && g < hi && o.path === P && Math.abs(o.loc.lat - k.loc.lat) < w; });
+  const straight = Math.abs(c) < 0.008 || k.rough || P.belt, threat = race.shots.some((s) => (s.tgt === k || s.v > 0) && s.by !== k && k.prog - s.prog > 0 && k.prog - s.prog < 40 && (s.tgt === k || s.path === P)), foe = race.boss && k.human >= 0 && !race.boss.done && race.boss.prog - k.prog > 0 && race.boss.prog - k.prog < 60;
+  return { soda: straight, soda3: straight, banana: near(-25, -3, 9) || threat, banana3: near(-25, -3, 9), sling: near(4, 38, 2.2) || foe, snow: near(5, 45, 3) || foe, missile: k.rank > 1 || foe, missile3: k.rank > 1 || foe, hen: k.rank > 2 || foe, bubble: threat || wait < long, boom: threat || near(-9, 9, 9), roar: k.rank > 2 || foe, comet: true }[id] || wait < long - 4;
 }

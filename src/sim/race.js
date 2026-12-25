@@ -1,7 +1,8 @@
 import { Track, clamp, lerp, wrapAngle } from './track.js';
 import { ITEMS, ITEM_IDS, combine } from './roster.js';
 import { rng } from './random.js';
-import { think } from './ai.js';
+import { think, moment } from './ai.js';
+import { LEAN, AIM } from './pair.js';
 import { newBoss, stepBoss, hitBoss } from './boss.js';
 import { gear, stepGadgets, reflect, rebound, START } from './gadgets.js';
 
@@ -11,7 +12,7 @@ const GRAV = 28, R = 1.25; // kart radius for bumps
 export const TIERS = [{ t: 0.7, boost: 0.75 }, { t: 1.5, boost: 1.3 }, { t: 2.6, boost: 2.1 }];
 /** Drift turning: `hold` with the stick centred, plus or minus `play`. Close it right up or run wide with the stick. */
 export const SLIDE = { hold: 1.0, play: 0.86 };
-export const blank = () => ({ steer: 0, gas: 0, brake: 0, drift: false, driftP: false, item: false, itemP: false, back: false, fwd: false, g1P: false, g2P: false, one: false, soft: false });
+export const blank = () => ({ steer: 0, gas: 0, brake: 0, drift: false, driftP: false, item: false, itemP: false, back: false, fwd: false, g1P: false, g2P: false, one: false, soft: false, aim: 0, swapP: false });
 
 const b_mouth = (P) => P.z0 * 0.8;
 export { rng };
@@ -21,12 +22,13 @@ export { rng };
  * step(inputs) advances 1/60 s. Things worth showing or hearing are pushed to `events`.
  */
 export class Race {
-  constructor({ def, cls, entries, seed = 1, mode = 'race', laps, mirror = false, order, boss, ease }) {
+  constructor({ def, cls, entries, seed = 1, mode = 'race', laps, mirror = false, order, boss, ease, cut = 0, roll = false }) {
     this.track = new Track(def, mirror); this.cls = cls; this.mode = mode; this.laps = laps ?? def.laps; this.rnd = rng(seed);
     this.grav = def.grav ?? GRAV; this.time = 0; this.clock = -3.6; this.state = 'count'; this.events = []; this.shots = []; this.drops = []; this.hooks = []; this.slicks = []; this.finishers = []; this.uid = 1; this.countN = 4; this.page = 0; this.order3 = order ?? this.track.chapters.map((_, i) => i); this.track.chapter = this.order3[0]; this.track.swellAmp = this.track.chapters[this.track.chapter].swell ?? 0;
+    this.cut = cut; /* knockout: only this many go through */ let from = -7;
     if (mode === 'trial') { this.track.boxes = []; this.track.rows = []; }
     this.karts = entries.map((e, i) => {
-      const s = -7 - i * 3.3, lat = (i % 2 ? 1 : -1) * 3.6, p = this.track.point(s, lat);
+      if (i) from -= roll ? (e.carry?.gap ?? 0.5) * cls.speed * 0.8 : 3.3; const s = from, lat = (i % 2 ? 1 : -1) * 3.6, p = this.track.point(s, lat);
       const k = {
         id: i, ...e, stat: combine(e.kart, e.driver, e.parts), human: e.human ?? -1, assist: e.assist ?? 'off', in: blank(),
         x: p.x, y: p.y, z: p.z, a: p.a, v: 0, vy: 0, kx: 0, kz: 0, loc: { i: this.track.I(Math.round(s / this.track.ds)), s: this.track.wrap(s), lat, a: p.a }, path: this.track, form: 'kart', foldT: 0, alt: 0, valt: 0, ms: this.track.wrap(s), prog: s, st: 0,
@@ -36,9 +38,10 @@ export class Race {
         coins: 0, item: null, uses: 0, roll: 0, rank: i + 1, lap: 0, lapStart: 0, lapTimes: [], done: false, finish: 0, revT: 0, wrong: 0, off: false, wall: 0, stuck: 0,
         ai: { off: (this.rnd() - 0.5) * 5, wob: this.rnd() * 9, skill: cls.ai * (1.012 - 0.0065 * this.rnd() * i), use: 0, take: null, ask: {}, ...{ per: e.driver.ai ?? {} } },
       };
-      if (mode === 'trial') { k.item = 'soda3'; k.uses = 3; }
+      if (mode === 'trial') { k.item = 'soda3'; k.uses = 3; } k.item2 = null; k.uses2 = 0; k.roll2 = 0; k.coop = 2; k.heave = 0; if (e.carry) { Object.assign(k, { coins: e.carry.coins, item: e.carry.item, uses: e.carry.uses, item2: e.carry.item2 ?? null, uses2: e.carry.uses2 ?? 0 }); delete k.carry; } if (roll) k.v = cls.speed * 0.75;
       return k;
     });
+    if (roll) { this.state = 'race'; this.clock = 0; this.emit('go', null, { roll: true }); }
     if (boss) this.boss = newBoss(this, boss, ease);
     this.rankKarts();
   }
@@ -88,6 +91,7 @@ export class Race {
   isOver() {
     const hum = this.karts.filter((k) => k.human >= 0), all = this.karts.every((k) => k.done);
     if (all) return true;
+    if (this.cut) { const f = this.finishers; return f.length >= this.cut ? this.time > f[this.cut - 1].finish + (this.cut === 1 ? 2.6 : 1.4) : hum.length > 0 && hum.every((k) => k.done) && this.time > Math.max(...hum.map((k) => k.finish)) + 2.2; }
     if (this.boss?.done && !hum.some((k) => k.done)) return this.time > this.boss.finish + 3.5; // beaten: no need to drive on to the line
     if (hum.length && hum.every((k) => k.done)) return this.time > Math.max(...hum.map((k) => k.finish)) + 3;
     return this.finishers.length >= 1 && this.time > this.finishers[0].finish + (this.patience ?? 75); // nobody waits forever
@@ -118,6 +122,7 @@ export class Race {
     else if (raw && k.assist !== 'off') this.assist(k, inp, dt);
     for (const f of ['foldT', 'warp', 'spin', 'safe', 'slow', 'boost', 'pad', 'wall', 'bubble', 'comet', 'hop', 'crest', 'lid', 'slick', 'tug', 'vacT']) if (k[f] > 0) k[f] = Math.max(0, k[f] - dt);
     if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) this.giveItem(k); }
+    if (k.duo) this.sidecar(k, inp, dt);
 
     { const f = T.form(k.path, k.loc.s); if (f !== k.form) this.fold(k, f, T.surface(k.path, k.loc.s, k.loc.lat, this.time)); } const fly = k.form === 'plane', boat = k.form === 'boat';
     /* speed */
@@ -153,7 +158,7 @@ export class Race {
     if (k.drift && inp.soft && k.slideT < 0.6 && st * k.drift < -0.35) { k.drift = 0; k.driftT = 0; k.tier = 0; k.sure = 0; }
     if (inp.drift && !k.drift && !k.air && !fly && !k.slick && k.hop <= 0.06 && Math.abs(st) > (inp.soft ? 0.35 : 0.25) && (!inp.soft || Math.abs(k.sure) > 0.11) && k.v > this.cls.speed * 0.42 && !k.spin && !k.off) { k.drift = Math.sign(st); k.driftT = 0; k.slideT = 0; k.slide = inp.soft ? 0.3 : 1; k.tier = 0; this.emit('drift', k); }
     if (k.drift) {
-      if (!k.air) k.driftT += dt * (1 + 2 * (k.stat.turn - 1)) * (0.7 + 0.6 * Math.max(0, st * k.drift));
+      if (!k.air) k.driftT += dt * (1 + 2 * (k.stat.turn - 1)) * (0.7 + 0.6 * Math.max(0, st * k.drift)) * (1 + LEAN * Math.max(0, k.heave * k.drift));
       const t = TIERS.filter((q) => k.driftT >= q.t).length; if (t > k.tier) { k.tier = t; this.emit('tier', k, { tier: t }); }
       if (!inp.drift || k.v < this.cls.speed * 0.3 || k.off && k.boost <= 0) {
         if (k.tier && !k.off) { const perfect = k.driftT - TIERS[k.tier - 1].t < 0.24; this.boost(k, TIERS[k.tier - 1].boost * (perfect ? 1.35 : 1), perfect ? 1.36 : 1.3); this.emit('mini', k, { tier: k.tier, perfect }); /* let go just as the sparks change colour for a bigger kick */ }
@@ -232,7 +237,7 @@ export class Race {
     if (lap > k.lap && !k.done) {
       if (k.lap > 0) { k.lapTimes.push(this.time - k.lapStart); }
       k.lap = lap; k.lapStart = this.time;
-      if (lap > this.laps) { k.done = true; k.lap = this.laps; k.finish = this.time; k.item = null; this.finishers.push(k); this.emit('finish', k, { rank: this.finishers.length }); }
+      if (lap > this.laps) { k.done = true; k.lap = this.laps; k.finish = this.time; k.keep = [k.item, k.uses]; k.item = null; this.finishers.push(k); this.emit('finish', k, { rank: this.finishers.length }); }
       else if (lap > 1) this.emit('lap', k, { lap });
     }
   }
@@ -275,9 +280,9 @@ export class Race {
   bump() {
     const ks = this.karts;
     for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
-      const a = ks[i], b = ks[j], dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
-      if (d2 > 4 * R * R || Math.abs(a.y - b.y) > 2 || d2 < 1e-6) continue;
-      const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, wa = a.stat.weight, wb = b.stat.weight, pa = wb / (wa + wb), pb = 1 - pa, o = 2 * R - d;
+      const a = ks[i], b = ks[j], dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz, W = 2 * R + (a.duo ? 0.45 : 0) + (b.duo ? 0.45 : 0); // a sidecar needs elbow room
+      if (d2 > W * W || Math.abs(a.y - b.y) > 2 || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, wa = a.stat.weight, wb = b.stat.weight, pa = wb / (wa + wb), pb = 1 - pa, o = W - d;
       a.x -= nx * o * pa; a.z -= nz * o * pa; b.x += nx * o * pb; b.z += nz * o * pb;
       const rel = (Math.sin(a.a) * a.v - Math.sin(b.a) * b.v) * nx + (Math.cos(a.a) * a.v - Math.cos(b.a) * b.v) * nz, q = clamp(rel, 0, 12) * 0.55 + 1.5;
       a.kx -= nx * q * pa; a.kz -= nz * q * pa; b.kx += nx * q * pb; b.kz += nz * q * pb;
@@ -290,18 +295,27 @@ export class Race {
     const T = this.track;
     for (const b of T.boxes) if (b.off > 0) b.off -= dt; else for (const k of this.karts) {
       const dx = k.x - b.x, dz = k.z - b.z; if (dx * dx + dz * dz > 5.5 || Math.abs(k.y - b.y) > 3) continue;
-      b.off = 2.2; this.emit('box', k, { x: b.x, y: b.y, z: b.z }); if (!k.item && k.roll <= 0 && !k.done) k.roll = k.human >= 0 ? 1.1 : 0.6; break;
+      b.off = 2.2; this.emit('box', k, { x: b.x, y: b.y, z: b.z }); if (!k.item && k.roll <= 0 && !k.done) k.roll = k.human >= 0 ? 1.1 : 0.6; else if (k.duo && !k.item2 && k.roll2 <= 0 && !k.done) k.roll2 = k.human >= 0 ? 1.1 : 0.6; break;
     }
     for (const c of T.coins) if (c.off > 0) c.off -= dt; else for (const k of this.karts) {
       const dx = k.x - c.x, dz = k.z - c.z; if (dx * dx + dz * dz > (k.assist === 'little' ? 9 : 3.6) || Math.abs(k.y - c.y) > 3) continue;
       c.off = 9; if (k.coins < 10) k.coins++; this.emit('coin', k); break;
     }
   }
-  giveItem(k) {
+  giveItem(k, second) {
+    if (second) { const a = k.item, b = k.uses; k.roll2 = 0; this.giveItem(k); k.item2 = k.item; k.uses2 = k.uses; k.item = a; k.uses = b; return; }
     k.roll = 0; const n = this.karts.length, f = n > 1 ? (k.rank - 1) / (n - 1) : 0.5; // 0 = leading, 1 = last
     const w = ITEM_IDS.map((id) => { const a = ITEMS[id].w; return f < 0.5 ? lerp(a[0], a[1], f * 2) : lerp(a[1], a[2], f * 2 - 1); });
     let r = this.rnd() * w.reduce((a, b) => a + b, 0), i = 0; while ((r -= w[i]) > 0) i++;
     k.item = ITEM_IDS[i]; k.uses = ITEMS[k.item].uses ?? 1; k.ai.use = (0.8 + this.rnd() * 3) * (k.ai.per.hold ?? 1); this.emit('item', k, { item: k.item });
+  }
+  /** Two in a kart: a second item in the sidecar, a thrower who can swap them, aim and lean, and a computer partner for people on their own. */
+  sidecar(k, inp, dt) {
+    const want = k.cop || k.human < 0 ? k.drift || k.st * 0.4 : inp.aim ?? 0; k.heave += clamp(want - k.heave, -7 * dt, 7 * dt);
+    if (k.roll2 > 0) { k.roll2 -= dt; if (k.roll2 <= 0) this.giveItem(k, true); }
+    const turn = () => { [k.item, k.item2] = [k.item2, k.item]; [k.uses, k.uses2] = [k.uses2, k.uses]; };
+    if (k.item2 && !k.trail && k.roll <= 0 && (!k.item && !k.cop || inp.swapP)) { turn(); this.emit('swap', k); }
+    if (k.cop && k.item2 && !k.done && !k.trail && k.spin <= 0) { k.coop -= dt; if (k.coop <= 0) { if (moment(this, k, k.item2, k.coop)) { const fire = () => { turn(); this.useItem(k, k.item === 'banana' || k.item === 'banana3', false); turn(); }; fire(); this.emit('cop', k); k.coop = k.item2 === 'sling' ? 0.4 : 1.6; } } } else if (!k.item2) k.coop = 1 + this.rnd() * 1.5;
   }
   /** Which road is this kart on? Where two overlap it belongs to whichever it is nearer the middle of. */
   roads(k) {
@@ -326,7 +340,7 @@ export class Race {
   useItem(k, back, fwd) {
     const it = k.item; if (!it || k.spin > 0 || k.comet > 0) return;
     if (--k.uses <= 0) k.item = null; this.emit('use', k, { item: it });
-    const shot = (o) => this.shots.push({ id: this.uid++, by: k, life: 6, path: k.path, s: k.loc.s, ms: k.ms, prog: k.prog, lat: k.loc.lat, vl: 0, x: k.x, y: k.y, z: k.z, ...o }), aim = -Math.sin(wrapAngle(k.a - k.loc.a)), rest = this.karts.filter((o) => o !== k && !o.done), foe = this.boss && k.human >= 0 && !this.boss.done && this.boss.prog > k.prog; // in a boss race a player's missiles and hens go for the boss
+    const shot = (o) => this.shots.push({ id: this.uid++, by: k, life: 6, path: k.path, s: k.loc.s, ms: k.ms, prog: k.prog, lat: k.loc.lat, vl: 0, x: k.x, y: k.y, z: k.z, ...o }), aim = -Math.sin(wrapAngle(k.a - k.loc.a)) + (k.duo ? k.heave * AIM : 0), rest = this.karts.filter((o) => o !== k && !o.done), foe = this.boss && k.human >= 0 && !this.boss.done && this.boss.prog > k.prog; // in a boss race a player's missiles and hens go for the boss
     switch (it) {
       case 'soda': this.boost(k, 1.5, 1.45); break;
       case 'soda3': this.boost(k, 0.95, 1.4); break; // three smaller cans
