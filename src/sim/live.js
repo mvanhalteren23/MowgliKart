@@ -5,7 +5,8 @@ export const WEATHER = {
   clear: { name: 'Clear', note: 'Dry road, full grip' }, rain: { name: 'Rain', note: 'Puddles slide. Dodge the shiny patches' }, storm: { name: 'Storm', note: 'Wind, lightning and blocked roads' },
   snow: { name: 'Snow', note: 'It settles as you race' }, fog: { name: 'Fog', note: 'Follow the lights' }, power: { name: 'Power cuts', note: 'Lights out, and the conveyor stops' },
 };
-export const SKY = { snow: ['clear', 'snow', 'storm', 'fog'], beach: ['clear', 'rain', 'storm', 'fog'], jungle: ['clear', 'rain', 'storm', 'fog'], night: ['clear', 'rain', 'storm', 'fog'], robot: ['clear', 'power'] };
+export const SKY = { snow: ['clear', 'snow', 'storm', 'fog'], beach: ['clear', 'rain', 'storm', 'fog'], jungle: ['clear', 'rain', 'storm', 'fog'], night: ['clear', 'rain', 'storm', 'fog'], robot: ['clear', 'power'],
+  lava: ['clear', 'fog'], candy: ['clear', 'snow', 'rain', 'storm'], moon: ['clear'], witch: ['clear', 'fog', 'rain', 'storm'], canyon: ['clear', 'fog', 'rain', 'storm'] };
 export const HOURS = { dawn: 6.4, day: 11, sunset: 17.7, night: 21.5 };
 /** What lives beyond the barriers, what comes tumbling down, and what is stacked beside the road. */
 export const LAND = {
@@ -14,7 +15,14 @@ export const LAND = {
   jungle: { giant: 'gorilla', who: 'The gorilla', slide: 'rock', warn: 'Rockslide!', tree: true, props: [['pot', 5], ['crate', 4], ['melon', 2], ['drum', 2], ['tnt', 1]] },
   night: { giant: 'dragon', who: 'The dragon', slide: 'barrel', warn: 'Runaway barrels!', props: [['lantern', 5], ['pot', 4], ['crate', 3], ['drum', 1], ['tnt', 2]] },
   robot: { giant: 'crane', who: 'The crane', slide: 'marble', warn: 'Marbles loose!', props: [['block', 6], ['pin', 4], ['tyre', 2], ['ball', 2], ['tnt', 1]] },
+  lava: { giant: 'dragon', who: 'The dragon', slide: 'rock', warn: 'Falling rocks!', props: [['crate', 3], ['drum', 4], ['tyre', 3], ['cone', 2], ['tnt', 3]] },
+  candy: { giant: 'gorilla', who: 'The gorilla', slide: 'beachball', warn: 'Runaway gumballs!', props: [['ball', 6], ['block', 4], ['melon', 2], ['pin', 2], ['cone', 2]] },
+  moon: { giant: 'crane', who: 'The crane', slide: 'marble', warn: 'Meteors!', props: [['drum', 4], ['crate', 4], ['ball', 2], ['tyre', 2], ['cone', 2]] },
+  witch: { giant: 'yeti', who: 'The yeti', slide: 'barrel', warn: 'Runaway barrels!', props: [['pot', 5], ['lantern', 4], ['crate', 3], ['tnt', 1]] },
+  canyon: { giant: 'gorilla', who: 'The gorilla', slide: 'rock', warn: 'Rockslide!', props: [['crate', 4], ['drum', 3], ['pot', 3], ['tnt', 3], ['tyre', 1]] },
 };
+/** Some places have only one hour: the Moon has no weather or dusk, and the wood is always at midnight. */
+const FIXED = { moon: 11, witch: 22.5 };
 /** mass decides how much a hit slows you; danger = it knocks you over when it is moving. */
 export const THING = { crate: { m: 16, box: 1 }, drum: { m: 24 }, tnt: { m: 14, bang: 1 }, cone: { m: 2 }, tyre: { m: 9 }, snow1: { m: 14 }, snow2: { m: 9 }, snow3: { m: 5 }, ball: { m: 2 }, pot: { m: 8, box: 1 }, melon: { m: 4 }, blockA: { m: 7 }, blockM: { m: 7 }, blockK: { m: 7 }, lantern: { m: 2 }, pin: { m: 3 }, fence: { m: 30 }, log: { m: 180, danger: 1 }, snowball: { m: 400, danger: 1, r: 1.45 }, rock: { m: 500, danger: 1, r: 1.35 }, barrel: { m: 120, danger: 1, r: 1.2 }, marble: { m: 200, danger: 1, r: 1.1 }, beachball: { m: 14, r: 1.6, shove: 1 } };
 
@@ -30,7 +38,7 @@ export function openLand(T) {
 
 export class Live {
   constructor(race, { sky = 'clear', hour = 11, rate = 1 / 26, px = null, wild = true, slides = true, stars = [] } = {}) {
-    this.race = race; const T = (this.T = race.track); this.theme = T.def.theme; this.land = LAND[this.theme]; this.px = px; this.rnd = race.rnd; this.sky = sky; this.hour = hour; this.rate = rate; this.t = 0;
+    this.race = race; const T = (this.T = race.track); this.theme = T.def.theme; this.land = LAND[this.theme]; this.px = px; this.rnd = race.rnd; this.sky = sky; this.hour = FIXED[this.theme] ?? hour; this.rate = FIXED[this.theme] ? 0 : rate; this.t = 0;
     this.w = { rain: 0, snow: 0, fog: 0, wet: sky === 'rain' ? 0.45 : sky === 'storm' && this.theme !== 'snow' ? 0.6 : 0, white: sky === 'snow' ? 0.35 : 0, wind: 0, gust: 0, flash: 0, power: 1 }; this.bolt = 5 + this.rnd() * 5; this.cut = 9 + this.rnd() * 6;
     this.things = []; this.giants = []; this.moving = []; this.puddles = []; this.stars = []; this.trees = new Map(); this.solid = []; this.warned = {}; this.props = [];
     if (sky === 'rain' || sky === 'storm') for (let s = 40; s < T.length - 20; s += 38 + this.rnd() * 40) this.puddles.push(this.pool(T, s)); for (const b of T.branches) if (this.puddles.length && b.length > 80) this.puddles.push(this.pool(b, b.length * 0.5));
@@ -52,7 +60,7 @@ export class Live {
       const i = P.I(Math.round(s / P.ds)); if (P === T ? T.near[i].length : P.mi[i] >= 0) continue; const side = rnd() < 0.5 ? -1 : 1, lat = side * (P.hw + 1.5 + rnd() * Math.max(0, P.limit - P.hw - 3.2)); this.stack(pick(), P, s, lat);
     }
     if (T.def.arena) { for (let i = 0; i < 30; i++) { const s = rnd() * T.length, lat = (rnd() - 0.5) * T.hw * 1.5; if (T.ramps.some((q) => Math.abs(T.delta(q.s + 6, s)) < 11) || T.boxes.some((b) => { const p = T.point(s, lat); return Math.hypot(p.x - b.x, p.z - b.z) < 4; })) continue; this.stack(pick(), T, s, lat); } return; }
-    for (const r of T.rows.slice(0, 5)) if (r.path === T) { const s = T.wrap(r.s + 46), i = T.I(Math.round(s / T.ds)); if (T.near[i].length || T.ramps.some((q) => Math.abs(T.delta(q.s, s)) < 24)) continue; const side = rnd() < 0.5 ? -1 : 1; for (let q = 0; q < 3; q++) this.stack(this.theme === 'robot' ? 'block' : this.theme === 'jungle' || this.theme === 'night' ? 'pot' : 'crate', T, s, side * (T.hw * 0.28 + q * 1.6), 1); } // a wall across half the road, asking to be driven through
+    for (const r of T.rows.slice(0, 5)) if (r.path === T) { const s = T.wrap(r.s + 46), i = T.I(Math.round(s / T.ds)); if (T.near[i].length || T.ramps.some((q) => Math.abs(T.delta(q.s, s)) < 24)) continue; const side = rnd() < 0.5 ? -1 : 1; for (let q = 0; q < 3; q++) this.stack({ robot: 'block', candy: 'block', jungle: 'pot', night: 'pot', witch: 'pot' }[this.theme] ?? 'crate', T, s, side * (T.hw * 0.28 + q * 1.6), 1); } // a wall across half the road, asking to be driven through
     for (const z of this.zones) {
       const m = (z.s + z.e) / 2; for (let i = 0; i < 7; i++) this.coin(m - 18 + i * 6, z.side * (T.limit + 7 + Math.sin((i / 6) * Math.PI) * (z.room - 12))); for (const q of [-4, 4]) { const p = this.spot(m + q, z.side * (T.limit + z.room * 0.62)); if (p) T.boxes.push({ path: T, s: T.wrap(m), lat: 0, off: 0, wild: true, x: p.x, y: p.y, z: p.z }); }
       for (const q of [z.s + 3, z.e - 3]) this.stack('cone', T, q, z.side * (T.limit - 0.6), 1); for (let i = 0; i < 4; i++) { const p = this.spot(z.s + rnd() * (z.e - z.s), z.side * (T.limit + 12 + rnd() * (z.room - 14))); if (p) this.put(pick(), p.x, p.y, p.z, rnd() * 6, 3); }

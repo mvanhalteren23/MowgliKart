@@ -78,9 +78,17 @@ export class Track extends Path {
     this.pads = (def.pads ?? []).map((p) => ({ path: this, s: at(p.t), lat: p.lat * m })); this.rows = def.boxes.map((t) => this.row(this, at(t), 4));
     this.coins = def.coins.flatMap((c) => Array.from({ length: c.n }, (_, i) => ({ path: this, s: (at(c.t) + i * 4) % this.length, lat: c.lat * m, off: 0 })));
     this.hazards = (def.hazards ?? []).map((h, i) => ({ ...h, s: at(h.t), phase: i * 1.7, lat: 0 }));
+    // course features, one kind per course: see tracks-wild.js
+    this.grav = def.grav; // low gravity (Moon Base)
+    this.jets = (def.jets ?? []).map((j) => ({ s: at(j.t), period: j.period ?? 2.6, r: 1.9, vents: j.lats.map((l, i) => ({ lat: l * m, phase: (j.phase ?? 0) + i * (j.step ?? 0.34) })) })); // rows of lava vents that go off in turn
+    this.jelly = (def.jelly ?? []).flatMap((j) => j.lats.map((l) => ({ s: at(j.t), lat: l * m, r: 2.3 }))); this.goo = (def.jelly ?? []).map((j) => ({ s: at(j.t) + 7, len: 10 })); // bounce on the jelly to clear the syrup behind it
+    this.doors = (def.doors ?? []).map((d, i) => ({ s: at(d.t), amp: d.amp ?? 4.6, speed: d.speed ?? 0.9, phase: i * 2.1, to: d.to, lat: 0 })); // drifting portals
+    this.trains = (def.trains ?? []).map((q, i) => ({ s: at(q.t), dir: (q.dir ?? 1) * m, len: 21, speed: q.speed ?? 17, reach: 50, gap: q.gap ?? 168, off: i * 77 })); // a train that crosses the road
     this.near = Array.from({ length: this.n }, () => []);
     this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m));
     this.boxes = this.rows.flatMap((r) => r.boxes);
+    this.rings = [...[this, ...this.branches].flatMap((P) => P.ramps.map((r) => ({ path: P, s: r.s + r.len + 9, lat: 0, up: 3.9 }))), ...(def.jelly ?? []).map((j) => ({ path: this, s: at(j.t) + 11, lat: j.lats[Math.floor(j.lats.length / 2)] * m, up: 2.9 }))].map((r) => ({ ...r, off: 0 })); // gold rings hang over every jump
+    for (const o of this.rings) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y + o.up; o.a = p.a; }
     for (const o of [...this.boxes, ...this.coins, ...this.pads]) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y; }
   }
   row(path, s, n) { return { path, s, boxes: Array.from({ length: n }, (_, i) => ({ path, s, lat: ((i + 0.5) / n - 0.5) * 1.76 * path.hw, off: 0 })) }; }
@@ -111,5 +119,8 @@ export class Track extends Path {
     for (const { b, j } of this.near[i]) { if (b.shut) continue; b.locate(x, z, j, out); if (out.s > 0.5 && out.s < b.length - 0.5) return b; }
     return null;
   }
+  jetOn(j, v, time) { return (((time / j.period + v.phase) % 1) + 1) % 1 < 0.36; }
+  /** The stretch of road the train covers right now, as [low, high] metres right of the centre line, and how far its nose is from the middle. */
+  trainAt(q, time) { const f = ((time * q.speed + q.off) % q.gap) - q.reach, a = f * q.dir, b = (f - q.len) * q.dir; return { lo: Math.min(a, b), hi: Math.max(a, b), nose: f, on: f - q.len < q.reach }; }
   hazardLat(h, time) { return Math.sin(time * h.speed + h.phase) * h.amp; }
 }

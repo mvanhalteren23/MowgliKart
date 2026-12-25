@@ -8,7 +8,7 @@ import { SLIDE } from './race.js';
 export function think(race, k, inp, dt, quiet = false) {
   const T = race.track, P = k.path, s = k.loc.s, ai = k.ai, per = quiet ? {} : ai.per, look = 9 + Math.max(0, k.v) * 0.42;
   if (P === T) {
-    const b0 = ai.take; if (b0 && b0.shut) ai.take = null; else if (b0 && T.delta(b0.from, s) > b0.z0 * b0.ds + 4) ai.take = null; // missed the turning
+    const b0 = ai.take; if (b0 && b0.shut) ai.take = null; else if (b0 && (T.delta(b0.from, s) > b0.z0 * b0.ds + 4 || (k.wall > 0 && !k.also && T.delta(b0.from, s) > 0))) ai.take = null; // missed the turning, or up against the barrier beside it
     if (!quiet) for (const b of T.branches) { if (b.shut) continue; const g = T.delta(s, b.from); if (g > 0 && g < 45 && ai.ask[b.id] !== k.lap) { ai.ask[b.id] = k.lap; const want = b.kind === 'short' ? (per.short ?? 0.4) * (k.item === 'soda' || k.item === 'soda3' ? 1.4 : b.belt ? 0.5 : 1) : per.split ?? 0.4; ai.take = race.rnd() < want ? b : null; } }
   }
   const [R, rs] = race.ahead(k, look), here = (o) => (o.path ?? T) === R; let lat = R.sample(R.line, rs) + (quiet ? 0 : (ai.off * 0.55 * (R.hw / T.hw) + Math.sin(race.time * (0.5 + (per.wob ?? 1) * 0.22) + ai.wob) * 1.1 * Math.min(R.hw / 6, 1)) * (per.wob ?? 1) * (per.wob === 0 ? 0 : 1));
@@ -23,10 +23,19 @@ export function think(race, k, inp, dt, quiet = false) {
   if (race.live) { for (const o of race.live.things) if (o.path === R) dodge(o, o.lat, o.r + 1.8); if (!quiet && race.live.w.wet > 0.4) for (const o of race.live.puddles) if (o.path === R) dodge(o, o.lat, o.r * 0.9); }
   for (const g of race.drops) if (here(g)) dodge(g, g.lat, 2.6);
   const foe = race.extra?.mark; if (foe && !quiet && k.item && R === T && foe.prog - k.prog > 3 && foe.prog - k.prog < 60) lat = foe.loc.lat;
+  for (const g of race.slicks) if (here(g) && (g.id * 7 + k.id) % 5 < 2) dodge(g, g.lat, g.r + 1.4); // only some spot the oil in time
+  inp.wait = false;
+  if (R === T && P === T) { // course features
+    const eta = (g) => race.time + g / Math.max(12, k.v);
+    for (const j of T.jelly) { const g = T.delta(s, j.s); if (g > 2 && g < 42 && Math.abs(j.lat - k.loc.lat) < 3.2) lat = j.lat; }
+    for (const j of T.jets) { const g = T.delta(s, j.s); if (g > 1 && g < 46) { const t = eta(g), safe = j.vents.filter((v) => ![-0.18, 0, 0.18].some((e) => T.jetOn(j, v, t + e))); if (safe.length) lat = safe.sort((a, b) => Math.abs(a.lat - k.loc.lat) - Math.abs(b.lat - k.loc.lat))[0].lat; } }
+    for (const q of T.trains) { const g = T.delta(s, q.s); if (g > 1 && g < 60) { const t = T.trainAt(q, eta(g)), lo = t.lo - 3.4, hi = t.hi + 3.4; if (t.on && lat > lo && lat < hi) { const L = R.hw - 1.6, a = lo > -L ? lo : null, b = hi < L ? hi : null; if (a !== null && (b === null || Math.abs(a - k.loc.lat) < Math.abs(b - k.loc.lat))) lat = a; else if (b !== null) lat = b; else if (g < 30) inp.wait = true; } } }
+    for (const [i, d] of T.doors.entries()) { const g = T.delta(s, d.s); if (g > 0 && g < 60) { if (ai.ask['d' + i] !== k.lap) { ai.ask['d' + i] = k.lap; ai.door = race.rnd() < (quiet ? 0.7 : 0.25 + 0.5 * (per.short ?? 0.4)) ? d : null; } if (ai.door === d) lat = T.hazardLat(d, eta(g)); } }
+  }
   lat = clamp(lat, -R.hw + 1.6, R.hw - 1.6);
   const p = R.point(rs, lat, (k._p ??= {})), want = Math.atan2(p.x - k.x, p.z - k.z), err = -wrapAngle(want - k.a); // + = steer right
-  inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false;
-  if (Math.abs(err) > 0.9 && k.v > 14) inp.gas = 0.4;
+  inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false; inp.g1P = inp.g2P = false;
+  if (Math.abs(err) > 0.9 && k.v > 14) inp.gas = 0.4; if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
   if (quiet) { inp.drift = false; return; }
 
   const bend = (d) => { const [Q, q] = race.ahead(k, d); return Q.sample(Q.k, q); }, c = bend(14), c2 = bend(34), eager = per.drift ?? 1;

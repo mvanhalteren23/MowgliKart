@@ -1,6 +1,7 @@
 // Course data. Points are [x, z, height] about every 22 m; everything placed along a course uses `t` (0..1 round the lap)
 // and `lat` (metres right of the centre line). waves = rollers.
 // branches = side roads that leave and rejoin the lap: 'short' cuts a corner on rough ground, 'split' is a full second route. Add a course by adding an entry here.
+import { WILD } from './tracks-wild.js';
 export const TRACKS = [
   {
     id: 'yeti', name: 'Yeti Peak', place: 'Whistler', blurb: 'Climb the switchbacks, then hang on for the drop.', theme: 'snow', music: 0,
@@ -81,5 +82,12 @@ export const TRACKS = [
     hazards: [{"kind":"spring","t":0.0378,"amp":-6,"speed":0.9,"r":1.8},{"kind":"gear","t":0.202,"amp":6,"speed":1.02,"r":1.8},{"kind":"spring","t":0.4021,"amp":-6,"speed":1.14,"r":1.8},{"kind":"gear","t":0.7533,"amp":6,"speed":1.26,"r":1.8}],
     branches: [{"kind":"short","hw":4.5,"belt":0.27,"points":[[146.4,-142.7,11.2],[139.1,-154.9,11],[137.1,-174.5,10.6],[138.3,-199.2,10.1],[140.9,-226.3,9.6],[143,-253.4,9.1],[142.6,-278,8.6],[137.9,-297.7,8],[127,-309.8,7.6],[108,-311.9,7.2],[78.9,-301.5,6.9]],"coins":[{"t":0.456,"lat":0,"n":5}]}],
   },
+  ...WILD,
 ];
+/** Grand Prix cups: which courses, in what order. The first keeps its old trophy names in saved games. */
+export const CUPS = [
+  { id: 'family', name: 'Family Cup', note: 'The five classic courses', tracks: ['yeti', 'surf', 'jungle', 'dragon', 'robot'] },
+  { id: 'wild', name: 'Wild Cup', note: 'Five new courses, each with a trick of its own', tracks: ['candy', 'canyon', 'ember', 'moon', 'witch'] },
+  { id: 'grand', name: 'Grand Tour', note: 'All ten, back to back', tracks: ['yeti', 'candy', 'surf', 'canyon', 'jungle', 'ember', 'robot', 'moon', 'dragon', 'witch'] },
+].map((c) => ({ ...c, tracks: c.tracks.map((id) => TRACKS.findIndex((t) => t.id === id)) }));
 export const trackById = (id) => TRACKS.find((t) => t.id === id) ?? TRACKS[0];

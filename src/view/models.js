@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, MAT } from './kit.js';
 import { character, dizzy } from './characters.js';
-import { mesh, part, MODEL } from './models3d.js';
+import { mesh, part, has, MODEL } from './models3d.js';
 import { cog } from './world.js';
 const H = Math.PI / 2;
 
@@ -10,14 +10,17 @@ const H = Math.PI / 2;
 /** Seat height, wheel style, wheel radius and half track width of each kart; the shapes come from art/karts.py. */
 const RIDE = { cart: [0.72, 'sport'], coop: [0.92, 'wood'], tub: [0.62, 'sport'], dog: [1.0, 'sport'], barrel: [1.12, 'wood'], jet: [0.82, 'sport'], skate: [0.78, 'skate'], taco: [0.85, 'sport'], truck: [0.84, 'truck'], sub: [0.86, 'sport'], mine: [0.84, 'wood'], ufo: [0.86, 'sport'] };
 const flameGeo = new THREE.ConeGeometry(0.2, 1.3, 10, 1, true).rotateX(-H).translate(0, 0, -0.65), bubGeo = new THREE.SphereGeometry(1.75, 24, 16), bubMat = new THREE.MeshStandardMaterial({ color: '#9fe8ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false }); for (const g of [flameGeo, bubGeo]) g.userData.shared = true;
-export function kartModel(def, drv) {
+/** Where bolt-on parts sit on each kart: engine [height, back], extra [height, forward]. */
+const MOUNT = { cart: [0.66, -1.02, 0.98, 0.98], coop: [0.66, -1.05, 1.0, 1.0], tub: [0.7, -1.05, 0.9, 1.0], dog: [0.7, -1.1, 1.0, 1.0], barrel: [0.7, -1.1, 1.1, 1.0], jet: [0.7, -1.05, 0.9, 1.0], skate: [0.7, -1.05, 0.8, 1.0], taco: [0.7, -1.05, 0.9, 1.0], truck: [0.7, -1.05, 0.9, 1.0], sub: [0.7, -1.1, 0.95, 1.0] };
+export function kartModel(def, drv, parts = {}) {
   const [seat, kind] = RIDE[def.id], big = kind === 'wood', r = big ? 0.42 : 0.36, x = big ? 0.92 : 0.8, root = new THREE.Group(), body = new THREE.Group(), d = character(drv), h = d.userData.rig.c.h; body.add(mesh(def.id + '.body'), d); root.add(body);
   d.position.set(0, seat + Math.max(0, 1 - h) * 0.9, -0.42); d.scale.setScalar(1.24); let cu = null; if (h < 0.95) { cu = mesh('cushion', null, false); cu.position.copy(d.position); body.add(cu); } /* short drivers get a booster cushion */
-  const wheel = (px, py, pz, to) => { const m = mesh('wheel.' + kind, drv.helmet); m.position.set(px, py, pz); to.add(m); return m; }, front = [], rear = new THREE.Group(); for (const s of [-1, 1]) { const m = wheel(s * x, r, 0.86, root); m.rotation.order = 'YXZ'; front.push(m); wheel(s * x, 0, 0, rear); } rear.position.set(0, r, -0.86); root.add(rear);
+  const custom = has('wheel.' + parts.wheels) && parts.wheels !== 'stock', bolt = [], put = (id, y, z, k) => { if (!has('part.' + id)) return; const m = mesh('part.' + id); m.position.set(0, y, z); m.scale.setScalar(k); body.add(m); bolt.push(m); }, [ey, ez, xy, xz] = MOUNT[def.id]; put(parts.engine, ey, ez, 0.95); put(parts.extra, xy, xz, 0.95);
+  const wheel = (px, py, pz, to) => { const m = mesh('wheel.' + (custom ? parts.wheels : kind), drv.helmet); if (custom) m.scale.setScalar(r / 0.36); m.position.set(px, py, pz); to.add(m); return m; }, front = [], rear = new THREE.Group(); for (const s of [-1, 1]) { const m = wheel(s * x, r, 0.86, root); m.rotation.order = 'YXZ'; front.push(m); wheel(s * x, 0, 0, rear); } rear.position.set(0, r, -0.86); root.add(rear);
   const fm = new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), flames = new THREE.Group(); for (const s of [-1, 1]) { const f = new THREE.Mesh(flameGeo, fm); f.position.set(s * 0.35, 0.62, -1.15); flames.add(f); } flames.visible = false; flames.userData.mat = fm; root.add(flames);
   const bub = new THREE.Mesh(bubGeo, bubMat); bub.position.y = 0.95; bub.visible = false; root.add(bub); const stars = dizzy(); stars.position.set(0, seat + 1.75, -0.4); stars.visible = false; root.add(stars);
   // far version: kart and driver in one mesh, a single draw call
-  d.updateMatrix(); const parts = [part(def.id + '.far', drv.helmet).clone(), part(drv.id + '.far').clone().applyMatrix4(d.matrix)], far = new THREE.Mesh(mergeGeometries(parts), MODEL); far.castShadow = true; far.visible = false; root.add(far); const near = [body, rear, ...front];
+  d.updateMatrix(); const pair = [part(def.id + '.far', drv.helmet).clone(), part(drv.id + '.far').clone().applyMatrix4(d.matrix)], far = new THREE.Mesh(mergeGeometries(pair), MODEL); far.castShadow = true; far.visible = false; root.add(far); const near = [body, rear, ...front];
   return { root, far, near, body, driver: d, rig: d.userData.rig, stars, front, rear, flames, bub, r };
 }
 

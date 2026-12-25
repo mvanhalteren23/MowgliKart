@@ -220,3 +220,11 @@ def write(path, parts):
         head[name] = [off, n, len(idx), [round(float(x), 5) for x in lo], [round(float(x), 5) for x in sz]]
     j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     z = gzip.compress(struct.pack('<I', len(j)) + j + blob, 9, mtime=0); open(path, 'wb').write(z); return len(z)
+
+def read(path):
+    """The reverse of write(): so a few models can be rebuilt without redoing them all."""
+    z = gzip.decompress(open(path, 'rb').read()); n, = struct.unpack('<I', z[:4]); head = json.loads(z[4:4 + n]); blob = z[4 + n:]; out = {}; pad = lambda v: (v + 3) & ~3
+    for name, (off, c, ni, lo, sz) in head.items():
+        pos = np.frombuffer(blob, '<u2', c * 3, off).reshape(-1, 3); o = off + pad(c * 6); nor = np.frombuffer(blob, 'i1', c * 4, o).reshape(-1, 4); ton = np.frombuffer(blob, 'u1', c * 4, o + c * 4).reshape(-1, 4) / 255; fin = np.frombuffer(blob, 'u1', c * 4, o + c * 8).reshape(-1, 4) / 255; idx = np.frombuffer(blob, '<u2', ni, o + c * 12)
+        out[name] = dict(p=np.array(lo) + pos / 65535 * np.array(sz), n=nor[:, :3] / 127, c=ton[:, :3] ** 2, f=np.column_stack([ton[:, 3], fin[:, 0], fin[:, 1], fin[:, 3]]), a=fin[:, 2], i=idx)
+    return out

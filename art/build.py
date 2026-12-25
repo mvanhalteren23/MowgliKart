@@ -36,8 +36,27 @@ def driver(n):
         if k == 'wheel' and n != 'mowgli': continue
         w_ = spin(p, M, pos, sc); q = bake(w_, occ, .4, own=bvh(w_.solid())); inv = np.array(sc); out[('drv.wheel' if k == 'wheel' else f'{n}.{k}')] = {**q, 'p': ((q['p'] - np.array(pos)) @ M) / inv, 'n': (q['n'] @ M) * inv}
     out[f'{n}.far'] = bake(whole, occ, .4, tris=1100); print(f"{n}: {tris(whole)} triangles, {sum(len(q['i']) for q in out.values()) // 3} visible, far {len(out[f'{n}.far']['i']) // 3}", flush=True); return out
+def stand(n):
+    """Standing parts for the character select: n.stand, n.leg, n.foot (left; the game mirrors them)."""
+    P = D.CAST[n](); w, h = D.SIZE[n]; hip, leg, foot, more = D.under(n); b = Part()
+    for g, *q in P['body'].l:
+        c = g.v.mean(0); z1 = g.v[:, 2].max(); x = abs(c[0]) > .09
+        if x and (c[1] < .14 and c[2] > .06 and z1 > .1 or c[1] < .26 and c[2] > .235 and n in ('matt', 'nick', 'mowgli', 'mads')): continue
+        if n == 'matt' and c[2] < -.3: continue  # the board is under his feet instead
+        b.l.append((g, *q))
+    if hip: b.join(hip)
+    I = np.eye(3); whole = Part(); B = spin(b, I, (0, 0, 0), (w, h, w)); hd = spin(P['head'], I, (0, .8 * h * .98 + .02, .02)); L = spin(leg, look(np.array((0, -1, 0.0001))), (.13, -.05, 0), (1, 1, .42)); whole.l = [*B.l, *hd.l, *L.l]; occ = bvh(whole.solid()); out = {}
+    q = bake(B, occ, .4, own=bvh(B.solid())); s = np.array((w, h, w)); out[n + '.stand'] = {**q, 'p': q['p'] / s, 'n': q['n'] * s}
+    for k, p in (('leg', leg), ('foot', foot), *more.items()): out[f'{n}.{k}'] = bake(p, bvh(p.solid()), .2, own=bvh(p.solid()))
+    print(n, 'standing', sum(len(v['i']) for v in out.values()) // 3, flush=True); return out
 cos_ = math.cos
-if __name__ == '__main__':
+if __name__ == '__main__' and sys.argv[1:2] == ['stand']:  # python3 art/build.py stand [names]  ->  stand.bin, fetched when the character select opens
+    f = OUT.replace('models.bin', 'stand.bin'); parts = read(f) if os.path.exists(f) else {}
+    for n in sys.argv[2:] or D.CAST: parts.update(stand(n))
+    print(len(parts), 'parts', write(f, parts) // 1024, 'KB')
+elif __name__ == '__main__' and sys.argv[1:2] == ['parts']:
+    import parts as W; q = read(OUT); q.update(W.build()); print(len(q), 'parts', write(OUT, q) // 1024, 'KB')
+elif __name__ == '__main__':
     try: import karts as K
     except ImportError: K = None
     want = sys.argv[1:]; jobs = [*D.CAST, *(K.KARTS if K else [])] + (['wheels'] if K else [])
@@ -46,7 +65,7 @@ if __name__ == '__main__':
         if want and n not in want and os.path.exists(f): continue
         if want and n not in want: continue
         t = time.time(); pickle.dump(driver(n) if n in D.CAST else K.build(n, tris), open(f, 'wb')); print(f'  {time.time() - t:.1f}s', flush=True)
-    parts = {}
+    parts = read(OUT) if want and os.path.exists(OUT) else {}
     for n in jobs:
         if os.path.exists(f'{TMP}/{n}.pkl'): parts.update(pickle.load(open(f'{TMP}/{n}.pkl', 'rb')))
     os.makedirs(os.path.dirname(OUT), exist_ok=True); print(len(parts), 'parts', write(OUT, parts) // 1024, 'KB')
