@@ -5,15 +5,16 @@ const cup = (id, name) => ({ id: 'c-' + id, name, how: 'Finish this cup in the t
 const act = (id, name, how, pic, test) => ({ id, name, how, pic, test });
 export const STICKERS = [
   act('first', 'First Page', 'Finish any race', 'icon:coin', (f) => f.type === 'race' || f.type === 'boss'),
-  page('harbour', 'Harbour Master'), page('sky', 'Top of the World'), page('theatre', 'Leading Role'), page('blueprint', 'Architect'), page('carnival', 'Ringmaster'), page('unfinished', 'Painter'),
+  page('harbour', 'Harbour Master'), page('sky', 'Top of the World'), page('theatre', 'Leading Role'), page('blueprint', 'Architect'), page('carnival', 'Ringmaster'), page('unfinished', 'Painter'), page('mine', 'Bright Spark'), page('gorge', 'Look, No Road'), page('wood', 'Wise Owl'), page('snow', 'Snow Problem'),
   boss('octopus', 'Shook Eight Hands', 'Beat Captain Inkling'), boss('kite', 'A New String', 'Beat Old Flutterwick'), boss('librarian', 'One More Chapter', 'Beat Miss Quillfeather'),
-  cup('harbour', 'Harbour Cup'), cup('day', 'Seaside Cup'), cup('dark', 'Midnight Cup'), cup('back', 'Back to Front Cup'), cup('tour', 'The Whole Book'),
+  cup('harbour', 'Harbour Cup'), cup('day', 'Seaside Cup'), cup('dark', 'Midnight Cup'), cup('back', 'Back to Front Cup'), cup('twist', 'Twisty Cup'), cup('tour', 'Long Read Cup'),
   act('drawn', 'Road Builder', 'Draw a course of your own', 'icon:pencil', (f, s) => (s.mine ?? []).length > 0),
   act('home', 'Home Advantage', 'Win on a course you drew', 'icon:pencil', (f) => f.type === 'race' && f.mine && f.rank === 1),
   act('ghost', 'Ghost Hunter', 'Beat your own ghost in a time trial', 'icon:bubble', (f) => f.type === 'trial' && f.beat),
   act('perfect', 'Right on Time', 'Five perfect drifts in one race', 'icon:soda', (f) => (f.perfect ?? 0) >= 5),
   act('rings', 'Threading Needles', 'Fly through twelve gold rings in one race', 'icon:comet', (f) => (f.rings ?? 0) >= 12),
   act('dodge', 'Missed Me!', 'Hop over something thrown at you', 'icon:sling', (f) => (f.dodge ?? 0) >= 1),
+  act('leap', 'Mind the Gap', 'Clear four big gaps in one race without touching a net', 'icon:pogo', (f) => (f.leap ?? 0) >= 4),
   act('mirror', 'Backwards Reader', 'Win a mirrored race', 'icon:lid', (f) => f.type === 'race' && f.mirror && f.rank === 1),
   act('wild', 'Fast Reader', 'Win at Wild speed', 'icon:missile', (f) => f.type === 'race' && f.cls === 'wild' && f.rank === 1),
   act('crowd', 'Story Time', 'Race with four players', 'icon:hen', (f) => (f.type === 'race' || f.type === 'boss') && f.players === 4),

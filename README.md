@@ -1,6 +1,6 @@
 # Mowgli Kart 3
 
-Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Six pages and as many as you care to draw, sixteen drivers. Nothing to install: it runs on computers, phones and
+Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Ten pages and as many as you care to draw, sixteen drivers. Nothing to install: it runs on computers, phones and
 the Xbox's Microsoft Edge browser, with keyboard, touch or controllers.
 
 **This is the `v3` branch**, a new version that began as a copy of `web` (3ecb128). Read `V3.md` first: it has the direction and the rules. Version 2 lives on `web` and must not be changed from here.
@@ -20,10 +20,17 @@ A course is a page of the book, told in three laps. The page turns for everybody
 | The Shadow Theatre | silhouettes on a lit screen | puppets snap across the road | blackout: footlights, and a way backstage |
 | Blueprint City | the first draft's side road | that road is crossed out, a red one is drawn | both open, windows lit |
 | Cut-Out Carnival | paper wheels turn across the road | they turn faster | the coaster opens |
+| Glow-Worm Mine | into the hill and out on wings | glow-worms light up | a crystal seam cuts the corner |
+| Ribbon Gorge | gaps in the road, two flights | dust storm | a ledge along the cliff |
+| The Whispering Wood | through hollow logs | mist | a road in the treetops |
+| Snowflake Pass | ice cave, long glide | blizzard | an ice bridge under paper northern lights |
 | The Unfinished Page | grey pencil, coloured in behind the leader | the bridge is rubbed out: fly | full colour, painted side road |
 
 - `make()` takes the loop and the special pieces by hand; `furnish()` in `sketch.js` places jumps, boost pads, parcels and coins. `beside()` draws a side road next to the lap.
 - `wheels`: a wheel of three blades across the road. A blade spins you round, a gap gives a boost and a coin. `spin` in a chapter sets the pace.
+- `caves`: the lap goes through a hill (`high`, and `deep` where you fly through). `World.caves` builds the walls, `field()` raises the hill and `hollow()` cuts the hole; the light dims per camera (`mood`) and sounds echo.
+- `gaps`: no road after a big jump. Too slow and a net throws you on, so nobody can fall. `furnish(..., leaps)` finds places for them.
+- `wind`: makes a stretch of the lap snake. `tune: [track, rate]` borrows another page's music.
 - `lift`: how much faster a longer side road is, so that it is worth taking.
 - `folds`: stretches of road where every kart becomes a boat or a plane. Boats slide a little and are pushed down the front of waves. Planes climb while DRIFT is held (slower) and glide when it is let go (faster); they can't fall.
 - `in: [..]` on side roads, hazards and hoops: the chapters they exist in. Someone already on a road that closes may finish it.
@@ -37,11 +44,11 @@ A finger's loop on squared paper becomes a course: tight bends are opened up, ro
 - `src/sim/tale.js`: nine stops on a folded map, each with two or three comic panels. A race lets you on once you have finished it; a boss has to be beaten, and gets slower with every loss (`ease`), so nobody gets stuck.
 - `src/sim/boss.js`: Captain Inkling (octopus), Old Flutterwick (dragon kite), Miss Quillfeather (heron librarian). A boss runs the lap at a pace that stretches with the players, and strikes at the road; a red ring shows where, more than a second ahead. Side roads, planes and a hop are safe. Items and bananas daze a boss. Win = a player is home first.
 - `src/view/bosses.js`: how they look. They turn to face whoever is nearest, and fade when they would block the view.
-- `src/sim/stickers.js`: 24 stickers. They open papers for the boat and plane (`folds.js`) and hats (`src/view/hats.js`), chosen in the kart workshop.
+- `src/sim/stickers.js`: 30 stickers. They open papers for the boat and plane (`folds.js`) and hats (`src/view/hats.js`), chosen in the kart workshop.
 - Tests: `tests/tale.test.mjs` plays every boss at every speed. Test links: `?track=harbour&boss=octopus`, `?track=x&mode=tale&stop=0..8`.
 
 ## The paper look (`src/view/paper.js`)
-One material for all card: grain, chapter colours and the pop-up folding are done on the graphics chip. `Paper` cuts and folds shapes; `World.pops` puts up many copies in one draw call. `themes.js` holds colours, chapters and scenery per page; `folds.js` the boat and plane. Version 3 needs about a third fewer draw calls than version 2.
+One material for all card: grain, chapter colours and the pop-up folding are done on the graphics chip. `Paper` cuts and folds shapes; `World.pops` puts up many copies in one draw call. `themes.js` holds colours, chapters and scenery per page; `folds.js` the boat and plane. Version 3 needs about a third fewer draw calls than version 2. `World.cull` passes on only the pop-ups some camera can see, and `tiles()` cuts big meshes into squares for the same reason; the sky and sea are painted last. `LOOK.fine` switches off paper fibres, cloud shadows and light through card on phones.
 
 ## Grand Prix upgrades (`src/sim/gadgets.js`)
 After every Grand Prix race each player, and each computer driver, picks a gadget. It charges by itself during the next races. Picking it again raises its level (three at most), two can be carried, and a swap keeps the level. Turn it off on the Grand Prix page.
@@ -84,7 +91,7 @@ Speed, Pickup, Corners, Grip and Weight always add up to 60. Karts start at 60; 
 (the kart goes by itself, steering is optional, any button uses items).
 
 ## Modes
-Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (five cups of three to six races, a sticker for each), Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode. On a phone the kart drives itself, so press DRIFT just before GO for the rocket start.
+Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (six cups of three to six races, a sticker for each), Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode. On a phone the kart drives itself, so press DRIFT just before GO for the rocket start.
 
 ## Work on it
 ```

@@ -102,7 +102,7 @@ body:not(.phone) .s-home .logo.sm{font-size:4.1rem;white-space:nowrap}.tv .s-hom
 
 /* stickers */
 .stk{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.15rem;min-width:0}.stk i{width:5.4rem;height:5.4rem;border-radius:50%;display:grid;place-items:center;overflow:hidden;border:.2rem dashed #2b335040;font:400 2.2rem "Londrina Solid";color:#2b335040}.stk.on i{border:.38rem solid #fff;background:#ffe9a8;box-shadow:0 .12rem .4rem #5a381870;transform:rotate(-4deg)}.stk.on:nth-child(2n) i{transform:rotate(5deg)}.stk svg{width:66%;height:66%}.stk svg.scene{width:100%;height:100%}.stk svg.face{width:88%;height:88%}.stk b{font:400 1.2rem/1.05 "Londrina Solid"}.stk small{font-size:.95rem;line-height:1.05}
-.stks{display:grid;grid-template-columns:repeat(8,1fr);gap:1.1rem .8rem;margin-bottom:1.4rem}.s-album,.s-tale,.s-comic{justify-content:center}.s-album .list{margin:0 auto}
+.stks{display:grid;grid-template-columns:repeat(10,1fr);gap:1.1rem .8rem;margin-bottom:1.4rem}.s-album,.s-tale,.s-comic{justify-content:center}.s-album .list{margin:0 auto}
 button.cups{display:block;text-align:left;width:100%;border:0}.cups h3 small{font:400 1.1rem "Patrick Hand"}.cups .stk i{width:5.8rem;height:5.8rem}.phone .cups .stk i{width:4.2rem;height:4.2rem;font-size:1.5rem}
 .won{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1.6rem;background:#ffe9a8;border-radius:.4rem;padding:.6rem 1.2rem;margin:0 0 1rem;animation:popmap .5s .3s cubic-bezier(.2,1.6,.4,1) both}.won>b{font:400 1.9rem "Londrina Solid";color:#c43a24}.won .stk{flex-direction:row;gap:.7rem}.won .stk i{width:3.6rem;height:3.6rem;flex:none}
 /* the story map */
@@ -125,3 +125,8 @@ button.cups{display:block;text-align:left;width:100%;border:0}.cups h3 small{fon
 @media (max-aspect-ratio:1/1){.pan .scene,.pan .burst,.pan .stage{height:100%;min-height:100%!important}.pan .scene{object-fit:cover}}
 @media (min-aspect-ratio:1/1){.phone .tell .burst{height:7rem;margin-bottom:.5rem}.phone .tell .strs i{width:3.2rem}.phone .tell .won{padding:.3rem 1rem;margin-bottom:.6rem}.phone .tell.panel{padding-top:1.2rem;padding-bottom:1.2rem}.phone .tell h2{font-size:2.2rem;margin-bottom:.5rem}}
 @media (min-aspect-ratio:1/1){.pan.slot{flex-flow:column nowrap!important}}.pan figcaption{width:100%}.hud:has(.foe) .warn{bottom:22%}
+
+/* ten pages and a drawing */
+.s-home .leaf.r{justify-content:space-evenly}
+@media (min-aspect-ratio:1/1){.s-home .book{grid-template-columns:1fr 1.3fr;width:min(100rem,100%)}.s-home .pages{grid-template-columns:repeat(6,1fr);gap:.8rem .7rem}.s-home .polaroid figcaption{font-size:1.02rem}.s-home .polaroid.blank i{font-size:2.6rem}.phone .s-home .polaroid figcaption{font-size:.82rem}.phone .s-home .pages{gap:.45rem}}
+.tv .stk b{font-size:1.1rem}.tv .stk small{font-size:.86rem}

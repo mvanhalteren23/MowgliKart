@@ -59,4 +59,13 @@ test('the rubbed-out bridge is a road, then a flight, then a road again', () => 
 
 test('every page has its own music, storyteller lines and side road', () => { for (const def of PAGES) { assert.ok(def.branches.length >= 1); assert.equal(def.music.length, 3); for (const c of def.chapters) assert.ok(c.line && c.name); } });
 
+test('big jumps: at racing speed you clear the gap, too slow and the net throws you on, and nobody is ever stuck', () => {
+  for (const def of PAGES.filter((d) => d.gaps?.length)) for (const cls of CLASSES) for (const [i] of def.gaps.entries()) { const go = (v) => { const r = solo(def, {}, {}); r.cls = cls; const k = r.karts[0], T = r.track, g = T.gaps[i], a = T.ramps.filter((q) => q.s < g.s0).sort((p, q) => q.s - p.s)[0]; set(r, k, T, a.s - 4, 0, v); k.assist = 'little'; k.ai.wob = 0; const got = { net: 0, gap: 0 }; for (let t = 0; t < 420 && !(T.delta(g.s1, k.ms) > 14 && !k.air); t++) { r.step([blank()]); for (const e of r.events) { if (e.net) got.net++; if (e.type === 'gap') got.gap++; } r.events.length = 0; } assert.ok(T.delta(g.s1, k.ms) > 12, `${def.id} gets across`); return got; }; const fast = go(cls.speed); assert.deepEqual(fast, { net: 0, gap: 1 }, `${def.id} ${cls.id}`); const slow = go(6); assert.equal(slow.gap + (slow.net ? 1 : 0) >= 1, true); }
+});
+
+test('the winding pages have a cave, a flight and a big jump each, and no cave mouth has anything standing in it', () => {
+  for (const id of ['mine', 'gorge', 'wood', 'snow']) { const def = PAGES.find((d) => d.id === id), T = new Track(def); let turn = 0; for (let i = 0; i < T.n; i++) turn += Math.abs(T.k[i]) * T.ds; assert.ok(turn > 15, `${id} turns ${turn.toFixed(1)} radians`); assert.ok(T.caves.length && T.gaps.length && T.zones.some((z) => z.form === 'plane'), id);
+    for (const c of T.caves) { assert.ok(c.s1 - c.s0 > 60); assert.equal(T.inside(c.s0 - 1), 0); assert.equal(T.inside((c.s0 + c.s1) / 2), 1); for (const z of T.zones) assert.ok(c.deep ? z.s0 < c.s0 - 15 && z.s1 > c.s1 + 15 : z.s1 < c.s0 - 10 || z.s0 > c.s1 + 10 || z.s1 < c.s0 || z.s0 > c.s1, `${id}: folds happen out of doors`); for (const b of T.branches) assert.ok(b.to < c.s0 || b.from > c.s1, `${id}: side roads stay out of caves`); } for (const g of T.gaps) for (const z of T.zones) assert.ok(z.s1 < g.s0 - 20 || z.s0 > g.s1 + 20); }
+});
+
 test('cups only use pages and chapters that exist', () => { for (const c of CUPS) for (const e of c.races) { assert.ok(PAGES[e.page]); if (e.order) assert.deepEqual([...e.order].sort(), PAGES[e.page].chapters.map((_, i) => i)); } });

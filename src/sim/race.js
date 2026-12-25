@@ -204,7 +204,7 @@ export class Race {
     } else {
       k.airT += dt; k.vy -= this.grav * dt; k.y += k.vy * dt;
       if (k.y <= h) {
-        k.y = h; k.vy = 0; k.air = false; this.emit('land', k, { t: k.airT });
+        k.y = h; k.vy = 0; k.air = false; this.emit('land', k, { t: k.airT }); if (k.over && !T.gap(k.loc.s)) { this.emit('gap', k); k.over = false; } if (!T.gap(k.loc.s)) k.netted = false;
         if (k.trick || (k.assist === 'little' && k.airT > 0.3)) { this.boost(k, k.pogo || 0.9, 1.3); this.emit('trickBoost', k); } k.trick = 0; k.pogo = 0;
       }
     }
@@ -243,6 +243,8 @@ export class Race {
     for (const r of T.rings) if (r.path === k.path && (k.ring !== r || this.time > k.ringT) && Math.abs(r.path.delta(r.s, s)) < 1.6 && T.here(r) && (r.fly ? k.form === 'plane' && Math.hypot(lat - r.lat, k.y + 0.8 - r.y) < (k.assist === 'little' ? 4 : 3.3) : Math.abs(lat - r.lat) < 2.7 && k.air && Math.abs(k.y + 0.6 - r.y) < 2.5)) { k.ring = r; k.ringT = this.time + 5; if (k.coins < 10) k.coins++; this.boost(k, 0.8, 1.32); this.emit('ring', k); r.off = 0.6; }
     if (k.path !== T) return;
     for (const w of T.wheels) if (T.here(w) && k.wheel !== w && Math.abs(T.delta(w.s, s)) < 1.4 && up < 6) { k.wheel = w; k.wheelT = this.time + 3; if (T.shut(w, lat)) this.hit(k, null, 'stone'); else { this.boost(k, 0.7, 1.3); if (k.coins < 10) k.coins++; this.emit('ring', k, { wheel: true }); } } if (k.wheel && this.time > k.wheelT) k.wheel = null;
+    if (k.air && T.gaps.length && T.gap(s) && !k.netted) k.over = true;
+    if (!k.air && k.form === 'kart' && T.gaps.length && T.gap(s)) { k.over = false; k.netted = true; k.air = true; k.airT = 0; k.trick = 0; k.vy = 9.5; k.y = h + 0.05; k.drift = 0; k.driftT = 0; k.tier = 0; if (!k.spin) k.v = Math.max(k.v, this.cls.speed * 0.7); this.emit('bounce', k, { s, net: true }); }
     if (!k.air) for (const j of T.jelly) if (Math.abs(T.delta(j.s, s)) < j.r && Math.abs(lat - j.lat) < j.r + 0.4) { k.air = true; k.airT = 0; k.trick = 0; k.vy = 11.8; k.y = h + 0.05; k.drift = 0; k.driftT = 0; k.tier = 0; if (!k.spin) k.v = Math.max(k.v, this.cls.speed * 0.8); this.emit('bounce', k, { s: j.s }); break; }
     for (const j of T.jets) if (Math.abs(T.delta(j.s, s)) < 2 && up < 4) for (const v of j.vents) if (Math.abs(lat - v.lat) < j.r && T.jetOn(j, v, this.time)) this.hit(k, null, 'jet');
     for (const q of T.trains) if (Math.abs(T.delta(q.s, s)) < 2.5 && up < 3.4) { const t = T.trainAt(q, this.time); if (t.on && lat > t.lo - 0.9 && lat < t.hi + 0.9) this.hit(k, null, 'train'); }

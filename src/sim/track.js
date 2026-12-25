@@ -87,11 +87,13 @@ export class Track extends Path {
     // version 3: a course is a story in chapters. `folds` are stretches where karts become boats or planes; anything with `in: [..]` exists only in those chapters
     this.chapters = def.chapters ?? [{}]; this.chapter = 0; this.swellAmp = this.chapters[0].swell ?? 0; const zones = (P, l) => (P.zones = (l ?? []).map((f) => ({ s0: f.a * P.length, s1: f.b * P.length, form: f.form, in: f.in }))); zones(this, def.folds);
     this.wheels = (def.wheels ?? []).map((w, i) => ({ s: at(w.t), n: 3, shut: 0.42, speed: (w.speed ?? 0.9) * m * (i % 2 ? -1 : 1), rot: i * 0.7, in: w.in })); // paper wheels turning across the road: drive through an open slice
+    this.caves = (def.caves ?? []).map((c) => ({ s0: at(c.a), s1: at(c.b), high: c.high ?? 9.5, deep: c.deep ?? 0 })); // the road goes through a hill; `deep` = how far down the floor drops where you fly through
+    this.gaps = (def.gaps ?? []).map((g) => ({ s0: at(g.a), s1: at(g.b) })); // no road after a big jump, only a net: land in it and it throws you on
     this.near = Array.from({ length: this.n }, () => []);
     this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m)); for (const b of this.branches) { zones(b, b.def.folds); b.in = b.def.in; }
     for (const [i, h] of (def.hazards ?? []).entries()) this.hazards[i].amp = h.amp * m;
     this.boxes = this.rows.flatMap((r) => r.boxes);
-    this.rings = [...[this, ...this.branches].flatMap((P) => P.ramps.map((r) => ({ path: P, s: r.s + r.len + 9, lat: 0, up: 3.9 }))), ...(def.jelly ?? []).map((j) => ({ path: this, s: at(j.t) + 11, lat: j.lats[Math.floor(j.lats.length / 2)] * m, up: 2.9 }))].map((r) => ({ ...r, off: 0 })); // gold rings hang over every jump
+    this.rings = [...[this, ...this.branches].flatMap((P) => P.ramps.map((r) => ({ path: P, s: r.s + r.len + 9, lat: 0, up: 3.9 + Math.max(0, r.h - 2.3) * 1.3 }))), ...(def.jelly ?? []).map((j) => ({ path: this, s: at(j.t) + 11, lat: j.lats[Math.floor(j.lats.length / 2)] * m, up: 2.9 }))].map((r) => ({ ...r, off: 0 })); // gold rings hang over every jump
     for (const [P, l] of [[this, def.hoops], ...this.branches.map((b) => [b, b.def.hoops])]) for (const h of l ?? []) this.rings.push({ path: P, s: h.t * P.length, lat: h.lat * m, up: h.up, off: 0, fly: true, in: h.in }); // hoops to steer a paper plane through
     for (const o of this.rings) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y + o.up; o.a = p.a; }
     for (const o of [...this.boxes, ...this.coins, ...this.pads]) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y; }
@@ -120,6 +122,10 @@ export class Track extends Path {
   here(o, c = this.chapter) { return !o.in || o.in.includes(c); }
   /** What a kart is on this bit of road: 'kart', 'boat' or 'plane'. */
   form(P, s) { for (const z of P.zones) if (s >= z.s0 && s <= z.s1 && this.here(z)) return z.form; return 'kart'; }
+  /** How far inside a cave this is: 0 outside, 1 from 16 m past either mouth. */
+  inside(s) { for (const c of this.caves) if (s > c.s0 && s < c.s1) return Math.min(1, Math.min(s - c.s0, c.s1 - s) / 16); return 0; }
+  /** Is there a net here instead of a road? */
+  gap(s) { return this.gaps.some((g) => s > g.s0 && s < g.s1); }
   /** How far into a water stretch this is, 0 at its banks: waves fade in from there. */
   wet(P, s) { for (const z of P.zones) if (z.form === 'boat' && s >= z.s0 && s <= z.s1) return Math.min(1, Math.min(s - z.s0, z.s1 - s) / 14); return 0; }
   /** Height of the waves here and now. The picture uses the same sum, so boats sit on the waves you see. */
