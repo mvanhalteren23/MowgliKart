@@ -48,13 +48,13 @@ export class Race {
       const n = Math.ceil(-this.clock); if (n !== this.countN && n <= 3 && n >= 1) { this.countN = n; this.emit('count', null, { n }); }
       for (const k of this.karts) {
         const inp = k.human >= 0 ? inputs[k.human] : null;
-        if (inp?.gas > 0.3) k.revT += dt; else k.revT = 0;
+        if (inp?.soft ? inp.drift : inp?.gas > 0.3) k.revT += dt; else k.revT = 0;
       }
       if (this.clock >= 0) {
         this.state = 'race'; this.emit('go');
-        for (const k of this.karts) { // press gas just before GO for a rocket start; holding it far too long stalls
+        for (const k of this.karts) { // press gas just before GO for a rocket start; holding it far too long stalls. Phones drive themselves (`soft`), so there DRIFT is the button to press and nobody stalls
           const t = k.human >= 0 && k.assist !== 'little' ? k.revT : 0.1 + this.rnd() * 0.9;
-          if (t > 0.03 && t < 0.85) { this.boost(k, 1.1, 1.32); this.emit('launch', k); } else if (t > 2.2) { k.slow = 1.4; this.emit('stall', k); }
+          if (t > 0.03 && t < 0.85) { this.boost(k, 1.1, 1.32); this.emit('launch', k); } else if (t > 2.2 && !inputs[k.human]?.soft) { k.slow = 1.4; this.emit('stall', k); }
         }
       }
       return;

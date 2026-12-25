@@ -158,3 +158,8 @@ test('voices: seven extra lines each, dealt out so nothing repeats back to back'
 const fs = await import('node:fs'), { createHash } = await import('node:crypto'), dir = new URL('../public/audio/', import.meta.url);
   for (const f of fs.readdirSync(dir)) assert.equal(BANK.v[f.slice(0, -4)], createHash('sha1').update(fs.readFileSync(new URL(f, dir))).digest('hex').slice(0, 8), `${f} changed: update its mark in soundbank.js`); for (const d of DRIVERS) { assert.ok(BANK.v['say-' + d.voice]); const l = Object.entries(BANK.talk).filter(([k]) => k.startsWith(d.voice + '_')).map(([, c]) => c).sort((x, y) => x[0] - y[0]); l.forEach((c, i) => assert.ok(!i || c[0] >= l[i - 1][0] + l[i - 1][1], 'clips overlap')); }
 });
+
+test('phones: the kart drives itself, so it never stalls at the start, and DRIFT gives the rocket start', () => {
+  const go = (from, soft = true) => { const r = new Race({ def: TRACKS[0], cls: CLASSES[1], entries: grid(1, () => ({ human: 0 })) }); let hit = ''; while (r.time < 1) { const b = blank(); b.gas = 1; b.soft = soft; b.drift = r.clock > from; r.step([b]); for (const e of r.events) if (['launch', 'stall'].includes(e.type)) hit = e.type; r.events.length = 0; } return hit; };
+  assert.equal(go(9), ''); assert.equal(go(-0.5), 'launch'); assert.equal(go(-3.5), ''); assert.equal(go(9, false), 'stall', 'with a controller, holding the gas far too long still stalls');
+});
