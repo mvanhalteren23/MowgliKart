@@ -46,7 +46,7 @@ function navigate(e) {
   else if ((e.name === 'left' || e.name === 'right') && c.change) { c.change(e.name === 'left' ? -1 : 1); audio.play('move'); }
   else if (e.name === 'ok') { if (c.go) { audio.play('ok'); c.go(e); } else if (c.change) { c.change(1); audio.play('move'); } } else if (e.name === 'back' && menu.back) { audio.play('back'); menu.back(); }
 }
-const page = (name, html) => { G.screen = name; menu = null; ui.className = 's-' + name; document.body.classList.toggle('done', name === 'results' || name === 'upgrade'); ui.innerHTML = html; };
+const page = (name, html) => { G.screen = name; menu = null; ui.className = 's-' + name; document.body.classList.toggle('done', name === 'results' || name === 'upgrade'); document.body.classList.toggle('driving', name === 'race'); if (name !== 'race') input.letGo?.(); /* thumb controls belong to the race and nowhere else */ ui.innerHTML = html; };
 const hints = (...h) => `<footer class="hints">${h.map(([b, t]) => `<span>${btn(b)}${t}</span>`).join('')}</footer>`;
 const pick = (label, val, note = '') => `<div class="row pick" data-row><span class="lb">${label}</span><span class="vl"><i class="ar">◀</i><b>${val}</b><i class="ar">▶</i></span>${note ? `<small>${note}</small>` : ''}</div>`;
 
@@ -142,7 +142,7 @@ function direct(now) {
   let best = lead, top = -1; for (let i = 1; i < l.length; i++) { const v = (l[i].id === view.cams[0].id ? 0.3 : 1) * (12 / (6 + l[i - 1].prog - l[i].prog)) * (1.4 - i * 0.07) * (0.6 + Math.random()); if (v > top) { top = v; best = l[i]; } } watchKart(best);
 }
 function pause(why) {
-  if (G.screen !== 'race' || !G.race || G.race.state === 'over') return; G.paused = view.paused = true; audio.engines([]); audio.duck(true); const back = () => { racePage(); G.paused = view.paused = false; audio.duck(false); last = performance.now(); };
+  if ((G.screen !== 'race' && !G.paused) || !G.race || G.race.state === 'over') return; /* already paused: coming back from Settings */ G.paused = view.paused = true; audio.engines([]); audio.duck(true); const back = () => { racePage(); G.paused = view.paused = false; audio.duck(false); last = performance.now(); };
   const l = [[G.mode === 'watch' ? 'Keep watching' : 'Keep racing', back], ['Restart', loadRace], ['Settings', () => settings(() => pause())], ['Quit to menu', () => { G.race = null; home(); }]]; const at = 0; page('pause', `<div class="panel"><h2>${why ?? 'Paused'}</h2><nav class="list">${l.map((x) => `<button class="row" data-row><b>${x[0]}</b></button>`).join('')}</nav></div>`); G.screen = 'pause'; rows(l.map((x) => ({ go: x[1] })), { back, at });
 }
 function events(race) {
