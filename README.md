@@ -1,48 +1,41 @@
-# Emberwake: The Hollow Covenant
+# Emberwake
 
-A mobile-first (landscape), open-world HD-2D RPG vertical slice. Original world, cast and story.
-Vite · TypeScript (strict) · React Three Fiber · Three.js · Zustand · Miniplex · Vitest.
+The night came and did not leave. Carry the last flame out, and bring the morning back.
+
+A fast action game for phone, tablet and computer. Take two heroes, swap between them mid-fight, and set off
+their elements: soak then shock, soak then freeze and shatter, sap then ignite. A run is three regions and
+three bosses; every ember you gather relights the village, win or lose.
+
+An original game: its own world, characters, story, art and sound.
 
 ```
 npm install
-npm run dev        # play at the printed URL (landscape; touch or keyboard)
-npm test           # 574 tests
-npm run assets:manifest   # regenerate shared_pipeline/manifests/pending_assets.json
-npm run build      # typecheck + bundle
+npm run dev      # play at the printed address
+npm test         # rules, saves, and bots that play whole runs
+npm run build    # static files in dist/ (about 400 KB), host anywhere
 ```
 
-Keyboard: WASD/arrows move · Space/Enter context action · Q/E or 1–3 swap leader · F field action ·
-C chronicle · I inspector · T township.
+| | Touch | Keyboard + mouse | Gamepad |
+| --- | --- | --- | --- |
+| Move | drag on the left | WASD / arrows | left stick |
+| Attack | big button (aims itself) | left mouse / J | X |
+| Skill | element button | right mouse / R / K | Y |
+| Dash | arrows button | Space | A |
+| Swap hero | portrait | Q | B |
+| Wake the drake | when it glows | E | stick click |
 
-## The campaign
-- Ten connected 250 m × 250 m chunks across three acts: Ashfall Reach (prologue), the Lanternwick Frontier,
-  Galecrest Heights, Marrowgate March, the Mirefast Marshes, the Glass Dunes of Saffrane, Hollowroot Weald,
-  the Rimefold, the Emberdeep Caldera and Greyspire.
-- Nine heroes. Kael, Tobin and Vesna start; Orla (glide), Hadrik (roll), Sable (grapple), Pim (leap),
-  Moss (commune) and Quill (unseal) join through the story and clear the traversal gates that open the world.
-- A ten-chapter story graph, Hollow Covenant investigations with 15 clues, and three endings.
-- Three-stage personal quest lines for all nine heroes, each awarding a bound scaling relic and a
-  build-altering signature item.
-- Kael's dragon forms: a hatchling, cinder, rime and storm forms, and an apex form unlocked in Act III.
-- Gesture mini-games: drag-to-aim hunting with wind and scent; flick-to-cast, crank-to-reel fishing.
-- Hearthstead township: six residents, six buildings, each upgradable to level 3.
-
-## Phase 3
-- Elemental chaining in combat (water, fire, ice, lightning, wind, earth) creates terrain hazards: puddles,
-  steam vents, electrified water, frozen lakes, smoke clouds and ember fields.
-- Quick-time swipe/tap prompts on heavy skills grade miss / good / perfect for bonus damage and hit-stop.
-- Stamina-limited sprinting; a ground beast mount; dragon flight with fast travel to any discovered region.
-- Art for these features comes from an external art agent through `shared_pipeline/` (see its README);
-  until delivered, the game shows labelled debug outlines and wireframes and hot-swaps the art in when it arrives.
+## Costs nothing
+No server, account, database, API key, ads, purchases, trackers or runtime libraries. Sound and music are
+synthesised in the browser. Progress is saved on the player's device (Settings has a backup). A test fails the
+build if a runtime dependency or outside address is ever added.
 
 ## Layout
 | Path | What |
 | --- | --- |
-| `src/types/contracts.ts` | Shared immutable interfaces |
-| `src/core` | Deterministic combat, dragon forms, fusion decorators, gear engine, quest state machine |
-| `src/data`, `src/systems` | Authored content; township, hunting (wind/scent) and fishing rules |
-| `src/engine` | HD-2D renderer, chunk streaming, GLSL shaders, procedural asset bootstrapper |
-| `src/ui` | Mobile HUD |
-| `src/app` | Zustand store, runtime bus, end-to-end tests |
-
-See `CLAUDE.md` for ownership rules and the subagent definitions in `.claude/agents/`.
+| `src/sim` | The whole game as plain data and pure rules. Seeded, no DOM, replays exactly. |
+| `src/sim/content.ts` | Heroes, foes, boons, village, feats, story. Tune here. |
+| `src/view` | Canvas renderer, audio, input, icons |
+| `src/main.ts` | Screens, HUD, first fight, game loop |
+| `test` | Rules tests, and `balance.test.ts` where bots of three skill levels play full runs |
+| `art` | Source sprites and `build.py`, which packs them into `public/atlas.png` |
+| `shared_pipeline` | Art delivered by the external art agent, kept as source |

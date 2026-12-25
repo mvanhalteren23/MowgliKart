@@ -1,20 +1,37 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#0d0a12" />
-    <link rel="icon" href="data:," />
-    <title>Emberwake: The Hollow Covenant</title>
-    <style>
-      html, body, #root { margin: 0; height: 100%; width: 100%; overflow: hidden; background: #0d0a12; }
-      body { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    </style>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#070817">
+<meta name="description" content="Carry the last flame through a night that won't end.">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<title>Emberwake</title>
+<meta name="claude:search" content="Emberwake is an original top-down action roguelite. You carry the last flame through a night that won't end, swapping between two heroes whose elements react: steam, freeze, shatter, inferno. Runs last about twelve minutes, with upgrades, forked paths, three bosses and a village to relight. Pixel art, dark and lantern-lit; plays with touch, keyboard or gamepad.">
+</head>
+<body>
+<canvas id="cv" aria-label="Emberwake game view"></canvas>
+<div id="hud" hidden>
+  <div id="knob"><i></i></div>
+  <div class="top">
+    <div class="vit"><div class="bar hp"><i id="hpg"></i><b id="hpf"></b><span id="hpt"></span></div><div class="bar wk"><b id="wkf"></b></div></div>
+    <div id="where"></div>
+    <div class="right"><span id="emb"></span><button id="pauseb" aria-label="Pause">II</button></div>
+  </div>
+  <div id="boss" hidden><span id="bossn"></span><div class="bar"><i id="bossg"></i><b id="bossf"></b></div></div>
+  <div id="chain"></div>
+  <div id="say" role="status"></div>
+  <div class="pad">
+    <button data-btn="attack" class="b atk" aria-label="Attack"></button>
+    <button data-btn="skill" class="b skl" aria-label="Skill"></button>
+    <button data-btn="dash" class="b dsh" aria-label="Dash"></button>
+    <button data-btn="swap" class="b swp" aria-label="Swap hero"></button>
+    <button data-btn="wake" class="b wak" aria-label="Wake the drake" hidden></button>
+  </div>
+</div>
+<div id="ui"></div>
+<script type="module" src="./src/main.ts"></script>
+</body>
 </html>
