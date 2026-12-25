@@ -426,10 +426,11 @@ J = {'snow.0': (pine, 3), 'snow.1': (snowman, 1), 'snow.2': (cabin, 1), 'snow.a'
      **{f'wall.{t}': (wall(t), 1) for t in ('snow', 'beach', 'jungle', 'robot', 'night')}, 'roll.snow': (rollsnow, 1), 'roll.rock': (rollrock, 1), 'roll.barrel': (rollbarrel, 1), 'fan': (fan, 4), 'air': (balloon, 4), 'tower': (tower, 1), 'beam': (beam, 1), 'bunting': (bunting, 1), 'seats': (seats, 1)}
 exec(compile(open(HERE + '/wild.py').read(), HERE + '/wild.py', 'exec')) # the five wild worlds, written with the same helpers
 exec(compile(open(HERE + '/paper.py').read(), HERE + '/paper.py', 'exec')) # Mowgli Kart 3's pop-up book
+exec(compile(open(HERE + '/land.py').read(), HERE + '/land.py', 'exec')) # set pieces and obstacles
 def job(n):
     global FAR; fn, k = J[n]; o = {}
     for v in range(k):
-        for far in (False, True): FAR = far; q = fn(v, far); o[f'{n}.{v}' + ('~' if far else '')] = q if isinstance(q, dict) else finish(q, 4 if n.startswith('mark') else 1.6 if n in ('candy.3', 'moon.2', 'canyon.2', 'canyon.3', 'lava.2', 'ft.portal', 'snow.2', 'beach.2', 'jungle.2', 'night.2', 'robot.4', 'seats') else .9, ground=0 if not n.startswith(('pp.cloud', 'pp.carton', 'pp.wad', 'pp.cup', 'pp.scrap', 'pp.star', 'pp.bolt', 'pp.gull', 'pp.bird', 'pp.wing', 'pp.hull', 'pp.plane', 'pp.parcel', 'pp.hoop', 'pp.tug', 'pp.load', 'air', 'bunting', 'ft.ring', 'ft.gate', 'ft.deck', 'gd')) else None)
+        for far in (False, True): FAR = far; q = fn(v, far); o[f'{n}.{v}' + ('~' if far else '')] = q if isinstance(q, dict) else finish(q, 4 if n.startswith(('mark', 'sp.fall')) else 2 if n.startswith('sp.') else 1.6 if n in ('candy.3', 'moon.2', 'canyon.2', 'canyon.3', 'lava.2', 'ft.portal', 'snow.2', 'beach.2', 'jungle.2', 'night.2', 'robot.4', 'seats') else .9, ground=0 if not n.startswith(('sp.cabin', 'sp.whale', 'sp.neck', 'sp.mwheel', 'sp.kite', 'sp.skylan', 'sp.gear', 'sp.pistonr', 'sp.arm.1', 'sp.ferrisw', 'sp.fcab', 'sp.radard', 'sp.saucer', 'sp.wsails', 'sp.ghost', 'sp.wfan', 'sp.vulture', 'hz.boulder', 'hz.drum', 'hz.gear', 'pp.cloud', 'pp.carton', 'pp.wad', 'pp.cup', 'pp.scrap', 'pp.star', 'pp.bolt', 'pp.gull', 'pp.bird', 'pp.wing', 'pp.hull', 'pp.plane', 'pp.parcel', 'pp.hoop', 'pp.tug', 'pp.load', 'air', 'bunting', 'ft.ring', 'ft.gate', 'ft.deck', 'gd')) else None)
     return o
 def run(n):
     f = f'{TMP}/{n}.pkl'; t = time.time()

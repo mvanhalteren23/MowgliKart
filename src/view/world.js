@@ -275,7 +275,7 @@ export class World {
     const T = this.T; this.boxes = this.inst(boxGeometry(), Math.max(1, T.boxes.length), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, emissive: '#5a4210', emissiveIntensity: 0.6 })); this.glass = this.inst(new THREE.BoxGeometry(1.5, 1.5, 1.5), Math.max(1, T.boxes.length), new THREE.MeshStandardMaterial({ color: '#29c7b8', transparent: true, opacity: 0.38, roughness: 0.1, depthWrite: false }), false); this.coins = this.inst(coinGeometry(), Math.max(1, T.coins.length), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.35, emissive: '#6b4300', emissiveIntensity: 0.7 }));
     this.boxes.count = this.glass.count = T.boxes.length; this.coins.count = T.coins.length;
     this.tufts();
-    this.haz = T.hazards.map((h) => { const o = HAZARD[h.kind](); this.g.add(o); return o; });
+    this.haz = T.hazards.map((h) => { const o = (HAZARD[h.kind] ?? HAZARD.boulder)(); this.g.add(o); return o; });
   }
   update(time, dt, fx) {
     const T = this.T, M = (this._M ??= new THREE.Matrix4()), E = (this._E ??= new THREE.Euler()), Q = (this._Q ??= new THREE.Quaternion()), P = (this._P ??= new THREE.Vector3()), S = (this._S ??= new THREE.Vector3());
