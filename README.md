@@ -9,6 +9,7 @@ Pushes to `v3` build in the Vercel project `mowgli-kart-v3`.
 ## Phone, TV and computer
 The game works out which screen it is on. The buttons on the title page (or Settings > Screen, or `?screen=phone|tv|desk`) overrule it.
 - **Phone**: the kart drives itself forward. Slide the left thumb to steer (or tilt, in Settings); DRIFT, ITEM, BRAKE and BACK on the right. Lighter graphics. On an iPhone use *Add to Home Screen* for full screen.
+  The thumb controls show only while `body` has the class `driving`, which `page()` sets for the race and clears for every other screen.
 - **TV**: bigger display, clearer menus, controllers for 1-4 players. A plain TV remote works too: arrows steer, up drifts, OK uses items, Back pauses.
 
 ## The pages and their chapters (`src/sim/pages.js`)
