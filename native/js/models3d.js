@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 let head = null; const cache = new Map();
 /** Two files: what both versions of the game share, and the native game's own giants, props, hats and prize karts. */
-export function loadModels() { N.mesh(new Float32Array(9), null, null, null, new Uint32Array([0, 1, 2]), null, null, 0, 0); /* slot 0 means 'nothing', so no real shape may land there */ head = {}; for (const f of ['models.bin', 'extras.bin', 'scenery.bin']) { const buf = N.read(f), l = new DataView(buf).getUint32(0, true), h = JSON.parse(N.str(buf, 4, l)); for (const k in h) head[k] = [buf, 4 + l + h[k][0], ...h[k].slice(1)]; } }
+export function loadModels() { N.mesh(new Float32Array(9), null, null, null, new Uint32Array([0, 1, 2]), null, null, 0, 0); /* slot 0 means 'nothing', so no real shape may land there */ head = {}; for (const f of ['models.bin', 'stand.bin', 'extras.bin', 'scenery.bin']) { const buf = N.read(f), l = new DataView(buf).getUint32(0, true), h = JSON.parse(N.str(buf, 4, l)); for (const k in h) head[k] = [buf, 4 + l + h[k][0], ...h[k].slice(1)]; } }
+export const loadStanding = () => Promise.resolve(); /* legs and feet are already aboard */
 export const has = (n) => !!head?.[n];
 class Ref extends THREE.BufferGeometry { constructor(gid) { super(); this.gid = gid; this.kind = 9; } clone() { return this; } applyMatrix4() { return this; } }
 const hex = (c) => new THREE.Color(c).getHex() * 256 + 255;

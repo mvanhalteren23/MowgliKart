@@ -70,7 +70,9 @@ The same game as a real Xbox app: C++ on Diligent Engine (DirectX 12) in place o
 - *Living courses*: Jolt physics moves about 230 loose things per course; crates, pots and snowmen smash; big hits tumble karts. Boulders, barrels and a falling tree come down as the pack arrives.
 - *Weather and time of day*: rain, storms, snow, fog and (in Robot Works) power cuts, with a moving sun. Wet and snowy roads slide, and storms shut a side road.
 - *Open land*: gaps in the barrier lead to coins, items and one hidden star per course. Stay out too long and that course's giant throws you back, three coins lighter.
-- *Battle* (three arenas), *Boss Hunt* (five giants), and a *Sticker Book* whose 34 stickers unlock hats, boost trails and two karts.
+- *Battle* (three arenas), *Boss Hunt* (five giants), and a *Sticker Book* whose 48 stickers unlock hats, boost trails and two karts.
+- *Everything from the browser game*: ten courses with their lava jets, jellies, portals and trains, sixteen drivers who stand up to be chosen, the kart workshop, three cups and an upgrade after every Grand Prix race (LB fires a gadget, Y + LB the second). The five wild worlds are modelled in `art/wild.py`; `native/js/things.js` moves their parts and draws the gadgets.
+- *Emissive bloom*: the picture's alpha channel remembers how much of every spot is its own light (`psMain` in `kart.hlsl`), so lava, neon, lamps and portals glow in their own colour while snow and white walls stay crisp (`psGlow`).
 
 Little Driver karts ignore slippery weather and spin rather than tumble. Time Trial is always dry daylight (night on Lantern Wall) with nothing in the way, so times stay fair.
 

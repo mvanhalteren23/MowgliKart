@@ -2,7 +2,7 @@
 import bpy, sys, os, json, struct, gzip, math, numpy as np
 from PIL import Image, ImageFilter
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'native', 'assets'); lib = {}
-for f in ('models.bin', 'extras.bin'):
+for f in ('models.bin', 'extras.bin', 'scenery.bin'):
     b = open(f'{R}/{f}', 'rb').read(); n = struct.unpack('<I', b[:4])[0]; h = json.loads(b[4:4 + n])
     for k, v in h.items(): lib[k] = (b, 4 + n + v[0], *v[1:])
 pad = lambda v: (v + 3) & ~3
@@ -32,6 +32,7 @@ WANT = dict(
     s_yeti=(giant('yeti', (.44, 1.12), (0, 1.32, .08)), .35), s_gorilla=(giant('gorilla', (.56, 1.06), (0, 1.24, .14)), .35), s_octo=([P('octo.head')], .45), s_dragon=([P('dragon.head'), P('dragon.jaw', rx=.45)], .7), s_crane=([P('crane.magnet')], .3),
     s_star=([P('props.star')], .35), s_crate=([P('props.crate')], .6), s_tnt=([P('props.tnt')], .4), s_snowman=([P('props.snow1', (0, .6, 0)), P('props.snow2', (0, 1.45, 0)), P('props.snow3', (0, 2.05, 0))], .4), s_balloon=([P('props.balloon', t=(.9, .06, .03))], .3), s_pin=([P('props.pin')], .3), s_melon=([P('props.melon')], .5), s_lantern=([P('props.lantern')], .3), s_ball=([P('props.ball')], .6), s_blockM=([P('props.blockM')], .6), s_cone=([P('props.cone')], .4), s_pot=([P('props.pot')], .4),
     s_mowgli=(head('mowgli', .045), .35), s_mads=(head('mads', .045), -.35), s_trex=(head('trex', .3, [P('trex.jaw0', (0, 0, .02), .4)]), .6), s_bear=(head('bear', .12), .3), s_robot=(head('robot', .17), .3), s_luna=(head('luna', .15), .4), s_chicken=(head('chicken', .16), .5),
+    s_volcano=([P('mark.lava.0~')], .3), s_cake=([P('mark.candy.0')], .3), s_rocket=([P('mark.moon.0')], .5), s_castle=([P('mark.witch.0')], .35), s_butte=([P('mark.canyon.0')], .3), s_train=([P('ft.train.0')], .7), s_ring=([P('ft.ring.0')], .45),
     s_mine=([P('mine.body')], .6), s_ufo=([P('ufo.body')], .5), **{f'h_{n}': ([P(f'hats.{n}')], .4) for n in ('crown', 'party', 'cowboy', 'pirate', 'wizard', 'viking', 'chef', 'frog', 'halo')})
 if __name__ == '__main__':
     at_ = json.load(open(f'{R}/icons.json')); at_ = {k: v for k, v in at_.items() if k[:2] not in ('s_', 'h_')}; im = Image.open(f'{R}/icons.png').convert('RGBA'); n = len(at_); sheet = Image.new('RGBA', (2048, 2048)); sheet.paste(im.crop((0, 0, 2048, min(im.height, 2048))), (0, 0)); used = {(v[0], v[1]) for v in at_.values()}; free = [(x * 256, y * 256) for y in range(8) for x in range(8) if (x * 256, y * 256) not in used]; print(n, 'icons kept,', len(free), 'free,', len(WANT), 'stickers')

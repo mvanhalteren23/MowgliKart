@@ -323,9 +323,9 @@ def peak(fn, col, N=44, M=84):
         for j in range(m):
             k = (j + 1) % m; F.append((0, 1 + j, 1 + k))
             for i in range(n - 1): a = 1 + i * m; F.append((a + j, a + m + j, a + m + k, a + k))
-        g = G(V, F, 180); me = mesh(g); me.shade_smooth(); nn = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('normal', nn); nn = nn.reshape(-1, 3); bpy.data.meshes.remove(me); P0 = np.array(V); C = []; S = []
-        for p, q in zip(P0, nn): c, s = col(p, q, v); C.append(c); S.append(s)
-        r = math.radians(0); return dict(p=P0, n=nn, c=np.clip(np.array(C), 0, 1), f=np.array([(.9, 0, 0, s / 255) for s in S]), a=np.array([np.clip(.62 + .5 * q[1], .3, 1) for q in nn]), i=np.array([t for f in F for t in ((f[0], f[1], f[2]) if len(f) == 3 else (f[0], f[1], f[2], f[0], f[2], f[3]))]))
+        g = G(V, F, 180); me = mesh(g); me.shade_smooth(); nn = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('normal', nn); nn = nn.reshape(-1, 3); bpy.data.meshes.remove(me); P0 = np.array(V); C = []; S = []; E = []
+        for p, q in zip(P0, nn): c, s, *e = col(p, q, v); C.append(c); S.append(s); E.append(e[0] if e else 0)
+        r = math.radians(0); return dict(p=P0, n=nn, c=np.clip(np.array(C), 0, 1), f=np.array([(.9, 0, e, s / 255) for s, e in zip(S, E)]), a=np.array([np.clip(.62 + .5 * q[1], .3, 1) for q in nn]), i=np.array([t for f in F for t in ((f[0], f[1], f[2]) if len(f) == 3 else (f[0], f[1], f[2], f[0], f[2], f[3]))]))
     return go
 def alp(x, z, v):
     r = math.hypot(x, z); s = v * 5.1 + .7; e = (1 - r) ** 1.25; k = ridge(x + s, z - s, .3, 1.55, 6) - .95; return max(-.05, e * (.86 + .1 * v % .2) + k * .27 * (1 - r) ** .7 * min(1, r * 3 + .25) + .22 * max(0, .55 - math.hypot(x - .42 * cos(v * 2), z + .42 * sin(v * 2)) * 1.5) - .04)
@@ -424,10 +424,11 @@ J = {'snow.0': (pine, 3), 'snow.1': (snowman, 1), 'snow.2': (cabin, 1), 'snow.a'
      'night.0': (cherry, 2), 'night.1': (bamboo, 1), 'night.2': (pagoda, 1), 'night.a': (rocks(*NG), 3), 'night.b': (stonelamp, 1), 'night.c': (flowers(['#c9a0ff', '#ffb8d4', '#ffe27a']), 1), 'night.d': (fern, 1),
      'ridge.snow': (peak(alp, alpc), 3), 'ridge.night': (peak(alp, nightc), 3), 'ridge.jungle': (peak(karst, karstc), 3), 'ridge.beach': (peak(isle, islec), 2),
      **{f'wall.{t}': (wall(t), 1) for t in ('snow', 'beach', 'jungle', 'robot', 'night')}, 'roll.snow': (rollsnow, 1), 'roll.rock': (rollrock, 1), 'roll.barrel': (rollbarrel, 1), 'fan': (fan, 4), 'air': (balloon, 4), 'tower': (tower, 1), 'beam': (beam, 1), 'bunting': (bunting, 1), 'seats': (seats, 1)}
+exec(compile(open(HERE + '/wild.py').read(), HERE + '/wild.py', 'exec')) # the five wild worlds, written with the same helpers
 def job(n):
     global FAR; fn, k = J[n]; o = {}
     for v in range(k):
-        for far in (False, True): FAR = far; q = fn(v, far); o[f'{n}.{v}' + ('~' if far else '')] = q if isinstance(q, dict) else finish(q, 1.6 if n in ('snow.2', 'beach.2', 'jungle.2', 'night.2', 'robot.4', 'seats') else .9, ground=0 if not n.startswith(('air', 'bunting')) else None)
+        for far in (False, True): FAR = far; q = fn(v, far); o[f'{n}.{v}' + ('~' if far else '')] = q if isinstance(q, dict) else finish(q, 4 if n.startswith('mark') else 1.6 if n in ('candy.3', 'moon.2', 'canyon.2', 'canyon.3', 'lava.2', 'ft.portal', 'snow.2', 'beach.2', 'jungle.2', 'night.2', 'robot.4', 'seats') else .9, ground=0 if not n.startswith(('air', 'bunting', 'ft.ring', 'ft.gate', 'ft.deck', 'gd')) else None)
     return o
 def run(n):
     f = f'{TMP}/{n}.pkl'; t = time.time()
