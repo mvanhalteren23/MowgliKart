@@ -4,7 +4,7 @@
 //            jumps, parcels and coins, and finally sends a computer driver round to make sure
 import { Track, clamp, lerp } from './track.js';
 import { Race, rng } from './race.js';
-import { faults, r1, r4 } from './sketch.js';
+import { faults, furnish, r1, r4 } from './sketch.js';
 import { KARTS, DRIVERS, CLASSES } from './roster.js';
 
 const N = 48, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', LIMIT = 15;
@@ -58,9 +58,8 @@ function attempt(d, size, tricks, code) {
   const ph = [R() * 6.28, R() * 6.28], base = (s) => 4.6 + 2.2 * Math.sin((s / L) * 6.283 * 2 + ph[0]) + 1.6 * Math.sin((s / L) * 6.283 * 3 + ph[1]), y = (s) => { let h = base(s); for (const [a, b, g, w] of goals) { const m = (a + b) / 2, e = Math.max(0, Math.abs(T.delta(m, s)) - (b - a) / 2); h = lerp(h, g, 1 - ease(e / w)); } return h; };
   const M = Math.round(L / 11), pts = Array.from({ length: M }, (_, i) => { const s = (i / M) * L, q = T.point(s, 0); return [r1(q.x), r1(q.z), r1(y(s))]; }), def = { id: 'mine-' + (seed >>> 0).toString(36), code, name: nameOf(d.name), place: 'Drawn by hand', theme: 'sketch', mine: true, hw: 9, laps: 3, stars: 1, music: ['harbour1', 'harbour2', 'harbour3'], blurb: 'Your own page. It pops up exactly where you drew it.', points: pts, folds, hoops, waves: [], ramps: [], pads: [], coins: [], boxes: [], branches: [],
     chapters: [{ id: 'sun', name: 'A Sunny Morning', line: 'A fresh page. Off you go!', swell: 0.22 }, { id: 'storm', name: 'The Storm Folds In', line: 'Hold on tight!', swell: 0.9, gust: 4 }, { id: 'night', name: 'Lantern Night', line: 'Last lap, follow the lights!', swell: 0.3 }] };
-  T = new Track(def); if (faults(T, { grade: 0.36 }).length) return null; const LL = T.length, t = (s) => r4(T.wrap(s) / LL), bent = (s, a, b, k) => { for (let e = a; e <= b; e += 4) if (Math.abs(T.sample(T.k, s + e)) > k) return true; return false; }; const slope = (s) => Math.abs(T.sample(T.y, s + 20) - T.sample(T.y, s)) / 20;
-  for (let i = 0; i < 2; i++) { let top = null; for (let s = 70; s < LL - 70; s += 6) if (free(s - 28, s + 52) && !bent(s, -8, 48, 0.0155) && slope(s) < 0.1) { const q = R(); if (!top || q > top[0]) top = [q, s]; } if (!top) break; const s = top[1]; used.push([s - 28, s + 52]); def.ramps.push({ t: t(s), len: 13, h: 2.3 }); def.pads.push({ t: t(s - 20), lat: 0 }); }
-  const air = (s) => folds.some((f) => f.form === 'plane' && s / LL > f.a - 0.01 && s / LL < f.b + 0.01), jump = (s) => def.ramps.some((q) => Math.abs(T.delta(q.t * LL, s)) < 30); for (const q of [0.12, 0.33, 0.55, 0.78]) { let s = q * LL; while (air(s) || jump(s)) s += 8; def.boxes.push(t(s)); } [0.05, 0.2, 0.27, 0.42, 0.48, 0.63, 0.7, 0.88].forEach((q, i) => { const s = q * LL; if (!air(s) && !air(s + 24) && !jump(s)) def.coins.push({ t: r4(q), lat: [5, -5, 3][i % 3], n: 6 }); }); for (const q of [0.4, 0.92]) { const s = q * LL; if (!air(s) && !jump(s)) def.pads.push({ t: t(s), lat: q < 0.5 ? 3.5 : -3.5 }); }
+  T = new Track(def); if (faults(T, { grade: 0.36 }).length) return null;
+  furnish(def, T, R, used);
   for (const f of folds) if (f.form === 'boat') def.hazards = [{ kind: 'tug', t: r4((f.a + f.b) / 2), amp: 7, speed: 0.7, r: 1.9, in: [1, 2] }]; def.hazards ??= [];
   { const r = new Race({ def, cls: CLASSES[2], mode: 'trial', laps: 1, entries: [{ kart: KARTS[0], driver: { ...DRIVERS[3], ai: { wob: 0 } }, human: -1 }] }), k = r.karts[0]; k.item = null; let wall = 0, off = 0; while (!k.done && r.time < 150) { r.step([]); if (k.off) off++; for (const e of r.events) if (e.type === 'wall') wall++; r.events.length = 0; } if (!k.done || wall > 2 || off > 90) return null; def.par = Math.round(k.finish); } // test drive
   return def;

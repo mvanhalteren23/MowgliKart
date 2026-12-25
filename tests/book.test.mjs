@@ -18,7 +18,7 @@ for (const def of PAGES) for (const mirror of [false, true]) test(`${def.id}${mi
 });
 
 for (const def of PAGES) for (const cls of CLASSES) for (const mirror of [false, true]) test(`${def.id} ${cls.id}${mirror ? ' mirrored' : ''}: ten rivals finish three chapters`, () => {
-  const seen = {}, routes = {}; const r = run(new Race({ def, cls, mirror, entries: grid(10), seed: 5 }), (e) => { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'chapter') routes['c' + e.page] = e.chapter; }); assert.equal(r.finishers.filter((k) => !k.est).length, 10); assert.equal(seen.chapter, 2); assert.deepEqual(routes, { c1: 1, c2: 2 }); assert.ok(seen.fold > 80 && seen.ring > 60 && seen.mini > 40, JSON.stringify(seen)); assert.ok((seen.wall ?? 0) < 12, `walls ${seen.wall}`);
+  const seen = {}, routes = {}; const r = run(new Race({ def, cls, mirror, entries: grid(10), seed: 5 }), (e) => { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'chapter') routes['c' + e.page] = e.chapter; }); assert.equal(r.finishers.filter((k) => !k.est).length, 10); assert.equal(seen.chapter, 2); assert.deepEqual(routes, { c1: 1, c2: 2 }); const zones = r.track.zones; assert.ok(seen.fold >= 20 && seen.mini > 40, JSON.stringify(seen)); if (zones.some((z) => z.form === 'plane' && !z.in)) assert.ok(seen.ring > 60, `hoops ${seen.ring}`); assert.ok((seen.wall ?? 0) < 12, `walls ${seen.wall}`);
   const t = r.finishers.map((k) => k.finish); console.log(`   ${def.id}/${cls.id} ${r.track.length.toFixed(0)} m x ${r.laps}, first ${t[0].toFixed(0)} s, last ${t[9].toFixed(0)} s, folds ${seen.fold}, hoops ${seen.ring}`);
 });
 
@@ -49,5 +49,14 @@ test('storm waves are bigger, die away at the banks, and the wind only blows on 
 test('Little Driver gets round every page alone, and with a toddler mashing the stick', () => { for (const def of PAGES) for (const mash of [false, true]) { const r = new Race({ def, cls: CLASSES[0], entries: grid(4, (i) => (i === 3 ? { human: 0, assist: 'little' } : {})), seed: 3 }), me = r.karts[3]; let off = 0; run(r, () => {}, (q) => { const b = blank(); if (mash) { b.steer = Math.sin(q.time * 1.3) > 0 ? 1 : -1; b.itemP = Math.floor(q.time * 60) % 50 === 0; b.drift = Math.sin(q.time * 3) > 0; b.brake = 1; } if (me.off) off++; return [b]; }); assert.ok(me.done && !me.est, `${def.id} mash=${mash}`); assert.ok(off * STEP < 12, `off road ${(off * STEP).toFixed(1)} s`); } });
 
 test('phones: the kart drives itself, so it never stalls at the start, and DRIFT gives the rocket start', () => { const go = (from) => { const r = new Race({ def: PAGES[0], cls: CLASSES[1], entries: grid(1, () => ({ human: 0 })) }); let hit = ''; while (r.time < 1) { const b = blank(); b.gas = 1; b.soft = true; b.drift = r.clock > from; r.step([b]); for (const e of r.events) if (['launch', 'stall'].includes(e.type)) hit = e.type; r.events.length = 0; } return hit; }; assert.equal(go(9), ''); assert.equal(go(-0.5), 'launch'); assert.equal(go(-3.5), ''); });
+
+test('great wheels: a shut blade stops you, a gap gives a push, and the rivals mostly find the gaps', () => {
+  const def = PAGES.find((d) => d.wheels), T = new Track(def), w = T.wheels[0], open = [], shut = []; for (let t = 0; t < 8; t += 0.02) { w.rot = t; (T.shut(w, 3, 0) ? shut : open).push(t); } assert.ok(shut.length > 60 && open.length > shut.length * 0.8, `${open.length} open ${shut.length} shut`);
+  const hit = { ring: 0, spin: 0 }; run(new Race({ def, cls: CLASSES[1], entries: grid(10), seed: 9 }), (e) => { if (e.type === 'ring' && e.wheel) hit.ring++; }); assert.ok(hit.ring > 40, `gaps ${hit.ring}`);
+});
+
+test('the rubbed-out bridge is a road, then a flight, then a road again', () => { const def = PAGES.find((d) => d.id === 'unfinished'), T = new Track(def), z = T.zones[0], s = (z.s0 + z.s1) / 2, got = [0, 1, 2].map((c) => { T.chapter = c; return T.form(T, s); }); assert.deepEqual(got, ['kart', 'plane', 'kart']); });
+
+test('every page has its own music, storyteller lines and side road', () => { for (const def of PAGES) { assert.ok(def.branches.length >= 1); assert.equal(def.music.length, 3); for (const c of def.chapters) assert.ok(c.line && c.name); } });
 
 test('cups only use pages and chapters that exist', () => { for (const c of CUPS) for (const e of c.races) { assert.ok(PAGES[e.page]); if (e.order) assert.deepEqual([...e.order].sort(), PAGES[e.page].chapters.map((_, i) => i)); } });

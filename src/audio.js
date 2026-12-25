@@ -1,7 +1,7 @@
 import { save } from './save.js';
 import { BANK } from './soundbank.js';
 // Recorded music, effects and voices live in public/audio. The synthesised versions below play until those have loaded, or if they can't.
-const TRACK = ['menu', 'harbour1', 'harbour2', 'harbour3'], CLIP = { mini: 'boost', pad: 'boost', slip: 'boost', launch: 'boost', trickBoost: 'boost', reflect: 'g_clang', oiled: 'g_oil', grab: 'g_hook', g_lid: 'g_clang', wall: 'crash', bump: 'crash', ring: 'trick' };
+const TRACK = ['menu', 'harbour1', 'harbour2', 'harbour3', 'sky', 'theatre', 'blueprint', 'carnival', 'unfinished', 'boss'], CLIP = { mini: 'boost', pad: 'boost', slip: 'boost', launch: 'boost', trickBoost: 'boost', reflect: 'g_clang', oiled: 'g_oil', grab: 'g_hook', g_lid: 'g_clang', wall: 'crash', bump: 'crash', ring: 'trick' };
 const LEVEL = { page: 0.85, fold: 0.75, splash: 0.6, g_hook: 0.8, g_clang: 0.8, g_oil: 0.85, g_pogo: 0.8, g_vac: 0.75, soda: 0.7, slip: 0.7, banana: 0.7, sling: 0.7, missile: 0.65, blast: 0.8, boom: 0.85, bounce: 0.75, warp: 0.75, train: 0.6, jet: 0.45, side: 0.6, coin: 0.45, hop: 0.4, land: 0.5, trick: 0.55, tier: 0.4, win: 0.8, lose: 0.7, lap: 0.6,  boost: 0.55, spin: 0.75, hen: 0.7, box: 0.55, snow: 0.8, comet: 0.7, crash: 0.5, cheer: 0.6, roar: 1 };
 const ANIMAL = new Set(['dog', 'rex', 'hen', 'fish', 'horse']), HAPPY = ['woohoo', 'yeah', 'x0', 'x1', 'x2'], SAY = { woohoo: HAPPY, yeah: HAPPY, whoa: ['whoa', 'x3'], ohno: ['ohno', 'x4'], gotcha: ['gotcha', 'x5'], didit: ['didit', 'x6'] }; // x0..x6: the seven extra lines in public/audio/say-<voice>.mp3
 const N = (n) => 440 * 2 ** ((n - 69) / 12);

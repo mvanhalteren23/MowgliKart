@@ -1,6 +1,6 @@
 # Mowgli Kart 3
 
-Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. One page so far (Origami Harbour), sixteen drivers. Nothing to install: it runs on computers, phones and
+Lap-based kart racing for 1-4 players in the browser, always with ten karts on the track. Six pages and as many as you care to draw, sixteen drivers. Nothing to install: it runs on computers, phones and
 the Xbox's Microsoft Edge browser, with keyboard, touch or controllers.
 
 **This is the `v3` branch**, a new version that began as a copy of `web` (3ecb128). Read `V3.md` first: it has the direction and the rules. Version 2 lives on `web` and must not be changed from here.
@@ -11,14 +11,20 @@ The game works out which screen it is on. The buttons on the title page (or Sett
 - **Phone**: the kart drives itself forward. Slide the left thumb to steer (or tilt, in Settings); DRIFT, ITEM, BRAKE and BACK on the right. Lighter graphics. On an iPhone use *Add to Home Screen* for full screen.
 - **TV**: bigger display, clearer menus, controllers for 1-4 players. A plain TV remote works too: arrows steer, up drifts, OK uses items, Back pauses.
 
-## The page and its chapters (`src/sim/pages.js`)
+## The pages and their chapters (`src/sim/pages.js`)
 A course is a page of the book, told in three laps. The page turns for everybody when the leader starts a new lap (`turnPage` in `src/sim/race.js`).
-| Origami Harbour | What changes |
-| --- | --- |
-| 1. A Sunny Morning | the bridge is down |
-| 2. The Storm Folds In | the bridge is gone, big waves, wind, an extra tug in the way |
-| 3. Lantern Night | the loading crane unfolds into a bird; a launch ramp opens and you fly across behind her |
+| Page | Lap 1 | Lap 2 | Lap 3 |
+| --- | --- | --- | --- |
+| Origami Harbour | the bridge is down | storm: bridge gone, big waves, wind | the crane unfolds; fly across behind her |
+| Sea to Sky | up the switchbacks, glide home | in the clouds, side wind | the gondola line opens |
+| The Shadow Theatre | silhouettes on a lit screen | puppets snap across the road | blackout: footlights, and a way backstage |
+| Blueprint City | the first draft's side road | that road is crossed out, a red one is drawn | both open, windows lit |
+| Cut-Out Carnival | paper wheels turn across the road | they turn faster | the coaster opens |
+| The Unfinished Page | grey pencil, coloured in behind the leader | the bridge is rubbed out: fly | full colour, painted side road |
 
+- `make()` takes the loop and the special pieces by hand; `furnish()` in `sketch.js` places jumps, boost pads, parcels and coins. `beside()` draws a side road next to the lap.
+- `wheels`: a wheel of three blades across the road. A blade spins you round, a gap gives a boost and a coin. `spin` in a chapter sets the pace.
+- `lift`: how much faster a longer side road is, so that it is worth taking.
 - `folds`: stretches of road where every kart becomes a boat or a plane. Boats slide a little and are pushed down the front of waves. Planes climb while DRIFT is held (slower) and glide when it is let go (faster); they can't fall.
 - `in: [..]` on side roads, hazards and hoops: the chapters they exist in. Someone already on a road that closes may finish it.
 - `over: true`: a side road that crosses water on card legs, so no land is raised under it.
@@ -71,7 +77,7 @@ Speed, Pickup, Corners, Grip and Weight always add up to 60. Karts start at 60; 
 (the kart goes by itself, steering is optional, any button uses items).
 
 ## Modes
-Every race has ten racers: one to four people, the rest driven by the computer. Harbour Cup (three races, the story told three ways, a sticker per speed), Quick Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode. On a phone the kart drives itself, so press DRIFT just before GO for the rocket start.
+Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (five cups of three to six races, a sticker for each), Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode. On a phone the kart drives itself, so press DRIFT just before GO for the rocket start.
 
 ## Work on it
 ```

@@ -9,6 +9,8 @@ export const U = {
   eye: { value: new THREE.Vector3() }, t: { value: 0 }, grain: { value: null },
   sweep: { value: 1e5 }, // everything with x below this shows chapter B
   tA: { value: new THREE.Vector4(1, 1, 1, 1) }, tB: { value: new THREE.Vector4(1, 1, 1, 1) }, // colour wash and strength of colour for the old and the new chapter
+  ink: { value: null }, inkBox: { value: new THREE.Vector4(0, 0, 1, 0) }, // The Unfinished Page: a map of what has been coloured in so far; w = 0 switches it off
+  draw: { value: 0 }, // Blueprint City: things are drawn from the ground up instead of folding
   glow: { value: new THREE.Vector2(0, 0) }, chap: { value: new THREE.Vector2(0, 0) },
 };
 const C = new THREE.Color();
@@ -19,22 +21,23 @@ function grainTexture() {
   for (let i = 0; i < 260; i++) { g.strokeStyle = r() < 0.55 ? '#fff' : '#000'; g.lineWidth = 0.6 + r(); g.beginPath(); const x = r() * n, y = r() * n, a = r() * 6.3, l = 6 + r() * 16; g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + 0.6) * l * 1.7, y + Math.sin(a + 0.6) * l * 1.7); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; return t;
 }
-export const HEAD = `uniform vec3 eye; uniform float t, sweep; uniform vec4 tA, tB; uniform vec2 glow, chap; uniform sampler2D grain; varying vec3 vW; varying float vLit;
+export const HEAD = `uniform vec3 eye; uniform float t, sweep; uniform vec4 tA, tB; uniform vec2 glow, chap; uniform sampler2D grain, ink; uniform vec4 inkBox; uniform float draw; varying vec3 vW; varying float vLit;
   float torn(vec2 p){ return sin(p.y*.31)*1.6+sin(p.y*.97+1.3)*.8+sin(p.y*2.7)*.35; }
   float side(vec3 w){ return step(w.x, sweep + torn(w.xz)); }
-  vec3 wash(vec3 c, vec3 w){ vec4 k=mix(tA,tB,side(w)); return mix(vec3(dot(c,vec3(.3,.59,.11))),c,k.a)*k.rgb; }`;
+  vec3 wash(vec3 c, vec3 w){ vec4 k=mix(tA,tB,side(w)); c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,k.a)*k.rgb;
+    if(inkBox.w>.5){ float m=texture2D(ink,(w.xz-inkBox.xy)/inkBox.z).r, l=dot(c,vec3(.3,.59,.11)), h=step(.62,fract((w.x+w.z*.7+w.y*1.3)*.55))*step(l,.42)+step(.66,fract((w.x-w.z*.8+w.y)*.62))*step(l,.24); vec3 p=vec3(.97,.955,.91)*(.62+.42*smoothstep(.04,.75,l))*(1.-.2*h); c=mix(p,c,smoothstep(.25,.6,m+.12*sin(w.x*.9)*sin(w.z*.8))); } return c; }`;
 const POPV = `
   { vec3 o=vec3(instanceMatrix[3].x,instanceMatrix[3].y,instanceMatrix[3].z); float sw=smoothstep(0.,70.,sweep-o.x), a=mod(floor(pop.y/exp2(chap.x)),2.), b=mod(floor(pop.y/exp2(chap.y)),2.), on=mix(a,b,sw);
     float d=distance(o.xz,eye.xz)+pop.z*26.; float s=clamp((pop.x-d)/46.,0.,1.); s=min(s,on); float e=1.+2.4*pow(s-1.,3.)+1.4*pow(s-1.,2.); float th=(1.-e)*1.5708;
-    float up=transformed.y; transformed.y=up*cos(th)+.02; transformed.z-=up*sin(th); if(s<=0.) transformed*=0.;
-    float w=(sin(t*1.3+o.x*.13+o.z*.17)+.4*sin(t*3.1+o.x))*pop.w*up; transformed.x+=w; transformed.z+=w*.5; vPop=s; }`;
-const inject = (s, { pop, cut, rise, pure, extraV = '', extraF = '', decl = '' }, own) => {
+    float up=transformed.y; if(draw>.5){ vPop=s*s*46.-up; if(s<=0.) transformed*=0.; } else { transformed.y=up*cos(th)+.02; transformed.z-=up*sin(th); if(s<=0.) transformed*=0.; vPop=1.; }
+    float w=(sin(t*1.3+o.x*.13+o.z*.17)+.4*sin(t*3.1+o.x))*pop.w*up; transformed.x+=w; transformed.z+=w*.5; }`;
+const inject = (s, { pop, cut, rise, pure, sil, extraV = '', extraF = '', decl = '' }, own) => {
   Object.assign(s.uniforms, U, own);
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}\nattribute float lit;\n${pop ? 'attribute vec4 pop; varying float vPop;' : ''}${cut ? 'attribute float cut; varying float vCut;' : ''}${rise ? 'uniform float rise;' : ''}${decl}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLit=lit;${cut ? 'vCut=cut;' : ''}${pop ? POPV : ''}${extraV}${rise ? 'transformed.y=mix(-9.+position.y*.15,transformed.y,rise);' : ''}\n{ vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz; }`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}\n${pop ? 'varying float vPop;' : ''}${cut ? 'varying float vCut;' : ''}${decl}`)
-    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? 'if(vCut<0.) discard;' : ''}`)
-    .replace('#include <color_fragment>', `#include <color_fragment>\n${extraF}\n{ vec2 gu=vW.xz*.21+vec2(vW.y*.19,vW.y*.23); float g=texture2D(grain,gu).r+.5*texture2D(grain,gu*3.1).r; diffuseColor.rgb*=.76+.33*g; ${pure ? '' : 'diffuseColor.rgb=wash(diffuseColor.rgb,vW);'} }`)
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? 'if(vCut<0.) discard;' : ''}${pop ? 'if(vPop<0.) discard;' : ''}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>\n${extraF}\n{ vec2 gu=vW.xz*.21+vec2(vW.y*.19,vW.y*.23); float g=texture2D(grain,gu).r+.5*texture2D(grain,gu*3.1).r; diffuseColor.rgb*=.76+.33*g; ${pure ? '' : 'diffuseColor.rgb=wash(diffuseColor.rgb,vW);'}${sil ? 'diffuseColor.rgb*=.045;' : ''} }`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float gl=mix(glow.x,glow.y,side(vW)); totalEmissiveRadiance+=vColor.rgb*vLit*gl; }');
 };
 /** Card material. pop = instances fold up out of the page; cut = trimmed along an edge; pure = keeps its own colours in every chapter; rise = a whole piece sinks into the page. */
@@ -42,7 +45,7 @@ export function card(o = {}, props = {}, own = {}) {
   U.grain.value ??= grainTexture(); const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...props }); m.onBeforeCompile = (s) => inject(s, o, own); m.customProgramCacheKey = () => 'card' + JSON.stringify(o); return m;
 }
 /** The same folding for the shadow picture, so shadows unfold with the card that throws them. */
-export function shade(o = {}, own = {}) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 eye; uniform float t, sweep; uniform vec2 chap; attribute vec4 pop; float vPop;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${POPV}`); }; m.customProgramCacheKey = () => 'cardshade'; return m; }
+export function shade(o = {}, own = {}) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 eye; uniform float t, sweep, draw; uniform vec2 chap; attribute vec4 pop; float vPop;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${POPV}`); }; m.customProgramCacheKey = () => 'cardshade'; return m; }
 
 const EDGE = '#fffaf0', V = (a) => new THREE.Vector3(...a), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 /** Move an outline inwards by d. */

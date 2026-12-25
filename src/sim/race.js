@@ -1,5 +1,6 @@
 import { Track, clamp, lerp, wrapAngle } from './track.js';
 import { ITEMS, ITEM_IDS, combine } from './roster.js';
+import { rng } from './random.js';
 import { think } from './ai.js';
 import { gear, stepGadgets, reflect, rebound, START } from './gadgets.js';
 
@@ -12,8 +13,7 @@ export const SLIDE = { hold: 1.0, play: 0.86 };
 export const blank = () => ({ steer: 0, gas: 0, brake: 0, drift: false, driftP: false, item: false, itemP: false, back: false, fwd: false, g1P: false, g2P: false, one: false, soft: false });
 
 const b_mouth = (P) => P.z0 * 0.8;
-/** Small seeded generator so races can be replayed exactly in tests. */
-export const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export { rng };
 
 /**
  * One race. entries: [{ kart, driver, human: playerIndex|-1, assist }] in grid order (front first).
@@ -60,6 +60,7 @@ export class Race {
       return;
     }
     this.time += dt; this.turnPage(dt);
+    for (const w of this.track.wheels) w.rot += w.speed * (this.track.chapters[this.track.chapter].spin ?? 1) * dt;
     for (const h of this.track.hazards) h.lat = this.track.hazardLat(h, this.time);
     for (const d of this.track.doors) d.lat = this.track.hazardLat(d, this.time); for (const r of this.track.rings) if (r.off > 0) r.off -= dt;
     for (const j of this.track.jets) for (const v of j.vents) { const on = this.track.jetOn(j, v, this.time); if (on && !v.was) this.emit('jet', null, { s: j.s, lat: v.lat }); v.was = on; }
@@ -122,7 +123,7 @@ export class Race {
     let max = base * (1 + 0.006 * k.coins);
     if (k.human < 0 || k.done) max *= k.ai.skill * k.ai.band; else if (k.assist === 'little') max *= k.help;
     if (k.slow > 0) max *= this.time < 1.5 ? 0.15 : 0.6;
-    if (k.comet > 0) max *= 1.38; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= 0.58 + 0.022 * k.stat.grip; else if (boat || fly) max *= boat ? 1 : 1.04 - 0.014 * k.valt; /* climbing costs speed, diving gives it back */ else if (k.path.belt && !k.alsoOn && !k.air) max *= k.assist === 'little' ? 0.85 : k.path.belt; else if (k.rough) max *= 0.96 + 0.004 * k.stat.grip;
+    if (k.comet > 0) max *= 1.38; else if (k.boost > 0) max *= k.boostMul; else if (k.off) max *= 0.58 + 0.022 * k.stat.grip; else if (k.path.def?.lift && k.path !== T && !k.alsoOn && !k.air) max *= k.path.def.lift; else if (boat || fly) max *= boat ? 1 : 1.04 - 0.014 * k.valt; /* climbing costs speed, diving gives it back */ else if (k.path.belt && !k.alsoOn && !k.air) max *= k.assist === 'little' ? 0.85 : k.path.belt; else if (k.rough) max *= 0.96 + 0.004 * k.stat.grip;
     k.goo = !k.air && k.path === T && T.goo.some((g) => { const d = T.delta(g.s, k.loc.s); return d > 0 && d < g.len; }); if (k.goo) max *= 0.5 + 0.022 * k.stat.grip; // syrup
     if (!k.air) max *= 1 + (k.drift ? 0.46 * (k.stat.turn - 1) : GRIP * k.stat.grip * Math.min(1, Math.abs(k.st) * 1.4)); // good tyres hold speed while steering, a nimble kart holds it while sliding
     if (k.done) max *= 0.7; if (k.tug > 0) max *= 0.62; if (k.slick > 0) max *= 0.8;
@@ -238,6 +239,7 @@ export class Race {
     const T = this.track, s = k.loc.s, lat = k.loc.lat, up = k.y - h;
     for (const r of T.rings) if (r.path === k.path && (k.ring !== r || this.time > k.ringT) && Math.abs(r.path.delta(r.s, s)) < 1.6 && T.here(r) && (r.fly ? k.form === 'plane' && Math.hypot(lat - r.lat, k.y + 0.8 - r.y) < (k.assist === 'little' ? 4 : 3.3) : Math.abs(lat - r.lat) < 2.7 && k.air && Math.abs(k.y + 0.6 - r.y) < 2.5)) { k.ring = r; k.ringT = this.time + 5; if (k.coins < 10) k.coins++; this.boost(k, 0.8, 1.32); this.emit('ring', k); r.off = 0.6; }
     if (k.path !== T) return;
+    for (const w of T.wheels) if (T.here(w) && k.wheel !== w && Math.abs(T.delta(w.s, s)) < 1.4 && up < 6) { k.wheel = w; k.wheelT = this.time + 3; if (T.shut(w, lat)) this.hit(k, null, 'stone'); else { this.boost(k, 0.7, 1.3); if (k.coins < 10) k.coins++; this.emit('ring', k, { wheel: true }); } } if (k.wheel && this.time > k.wheelT) k.wheel = null;
     if (!k.air) for (const j of T.jelly) if (Math.abs(T.delta(j.s, s)) < j.r && Math.abs(lat - j.lat) < j.r + 0.4) { k.air = true; k.airT = 0; k.trick = 0; k.vy = 11.8; k.y = h + 0.05; k.drift = 0; k.driftT = 0; k.tier = 0; if (!k.spin) k.v = Math.max(k.v, this.cls.speed * 0.8); this.emit('bounce', k, { s: j.s }); break; }
     for (const j of T.jets) if (Math.abs(T.delta(j.s, s)) < 2 && up < 4) for (const v of j.vents) if (Math.abs(lat - v.lat) < j.r && T.jetOn(j, v, this.time)) this.hit(k, null, 'jet');
     for (const q of T.trains) if (Math.abs(T.delta(q.s, s)) < 2.5 && up < 3.4) { const t = T.trainAt(q, this.time); if (t.on && lat > t.lo - 0.9 && lat < t.hi + 0.9) this.hit(k, null, 'train'); }

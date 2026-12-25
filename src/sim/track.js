@@ -85,7 +85,8 @@ export class Track extends Path {
     this.doors = (def.doors ?? []).map((d, i) => ({ s: at(d.t), amp: d.amp ?? 4.6, speed: d.speed ?? 0.9, phase: i * 2.1, to: d.to, lat: 0 })); // drifting portals
     this.trains = (def.trains ?? []).map((q, i) => ({ s: at(q.t), dir: (q.dir ?? 1) * m, len: 21, speed: q.speed ?? 17, reach: 50, gap: q.gap ?? 168, off: i * 77 })); // a train that crosses the road
     // version 3: a course is a story in chapters. `folds` are stretches where karts become boats or planes; anything with `in: [..]` exists only in those chapters
-    this.chapters = def.chapters ?? [{}]; this.chapter = 0; this.swellAmp = this.chapters[0].swell ?? 0; const zones = (P, l) => (P.zones = (l ?? []).map((f) => ({ s0: f.a * P.length, s1: f.b * P.length, form: f.form }))); zones(this, def.folds);
+    this.chapters = def.chapters ?? [{}]; this.chapter = 0; this.swellAmp = this.chapters[0].swell ?? 0; const zones = (P, l) => (P.zones = (l ?? []).map((f) => ({ s0: f.a * P.length, s1: f.b * P.length, form: f.form, in: f.in }))); zones(this, def.folds);
+    this.wheels = (def.wheels ?? []).map((w, i) => ({ s: at(w.t), n: 3, shut: 0.42, speed: (w.speed ?? 0.9) * m * (i % 2 ? -1 : 1), rot: i * 0.7, in: w.in })); // paper wheels turning across the road: drive through an open slice
     this.near = Array.from({ length: this.n }, () => []);
     this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m)); for (const b of this.branches) { zones(b, b.def.folds); b.in = b.def.in; }
     for (const [i, h] of (def.hazards ?? []).entries()) this.hazards[i].amp = h.amp * m;
@@ -118,13 +119,15 @@ export class Track extends Path {
   /** Is this in the chapter being raced now? Works for side roads, hazards, hoops, anything with an `in` list. */
   here(o, c = this.chapter) { return !o.in || o.in.includes(c); }
   /** What a kart is on this bit of road: 'kart', 'boat' or 'plane'. */
-  form(P, s) { for (const z of P.zones) if (s >= z.s0 && s <= z.s1) return z.form; return 'kart'; }
+  form(P, s) { for (const z of P.zones) if (s >= z.s0 && s <= z.s1 && this.here(z)) return z.form; return 'kart'; }
   /** How far into a water stretch this is, 0 at its banks: waves fade in from there. */
   wet(P, s) { for (const z of P.zones) if (z.form === 'boat' && s >= z.s0 && s <= z.s1) return Math.min(1, Math.min(s - z.s0, z.s1 - s) / 14); return 0; }
   /** Height of the waves here and now. The picture uses the same sum, so boats sit on the waves you see. */
   swell(P, s, lat, time) { const w = P.zones.length ? this.wet(P, s) : 0; return w ? w * this.swellAmp * (Math.sin(s * 0.2 - time * 2.1) + 0.35 * Math.sin(s * 0.11 + lat * 0.16 + time * 1.3)) : 0; }
   /** Road or water surface under a kart. */
   surface(P, s, lat, time) { return P.height(s, lat) + this.swell(P, s, lat, time); }
+  /** Is this side of a paper wheel (lat metres right of its middle) blocked by a blade, `later` seconds from now? The hub always is. */
+  shut(w, lat, later = 0) { if (Math.abs(lat) < 1.5) return true; const u = ((lat > 0 ? 0 : Math.PI) + w.rot + w.speed * (this.chapters[this.chapter].spin ?? 1) * later) / ((2 * Math.PI) / w.n); return u - Math.floor(u) < w.shut; }
   /** Sideways push of the wind on paper planes. */
   gust(time) { const g = this.chapters[this.chapter].gust ?? 0; return g ? g * Math.max(0, Math.sin(time * 0.9)) * Math.sign(Math.sin(time * 0.45)) : 0; }
   /** Lap position (metres round the lap) of a place on any road. */

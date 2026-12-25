@@ -17,4 +17,16 @@ export function faults(T, { grade = 0.38, room = 6 } = {}) {
   if (1 / km < T.limit + 2) bad.push({ why: 'tight', i: ki, r: 1 / km }); if (gm > grade) bad.push({ why: 'steep', g: gm });
   for (let i = 0; i < T.n; i += 3) for (let j = i + 35; j < T.n; j += 3) { if (Math.min(j - i, T.n - j + i) * T.ds < 70) continue; const d = Math.hypot(T.x[i] - T.x[j], T.z[i] - T.z[j]); if (d < 2 * T.limit + room && Math.abs(T.y[i] - T.y[j]) < 8.5) { bad.push({ why: 'close', i, j, d }); i += 20; break; } } return bad;
 }
+/** Put jumps on clear straights, and parcels, coins and boost pads all the way round, keeping out of the way of whatever is there already (`used` = [from, to] in metres). */
+export function furnish(def, T, R, used, ramps = 2) {
+  const L = T.length, t = (s) => r4(T.wrap(s) / L), free = (a, b) => used.every(([u, v]) => [-L, 0, L].every((o) => !(a < v + o && b > u + o))), bent = (s, a, b, k) => { for (let e = a; e <= b; e += 4) if (Math.abs(T.sample(T.k, s + e)) > k) return true; return false; }, slope = (s) => Math.abs(T.sample(T.y, s + 20) - T.sample(T.y, s)) / 20, folds = def.folds ?? []; for (const k of ['ramps', 'pads', 'boxes', 'coins']) def[k] ??= [];
+  for (let i = 0; i < ramps; i++) { let top = null; for (let s = 70; s < L - 70; s += 6) if (free(s - 28, s + 52) && !bent(s, -8, 48, 0.0155) && slope(s) < 0.1) { const q = R(); if (!top || q > top[0]) top = [q, s]; } if (!top) break; const s = top[1]; used.push([s - 28, s + 52]); def.ramps.push({ t: t(s), len: 13, h: 2.3 }); def.pads.push({ t: t(s - 20), lat: 0 }); }
+  const air = (s) => folds.some((f) => f.form === 'plane' && s / L > f.a - 0.01 && s / L < f.b + 0.01), jump = (s) => def.ramps.some((q) => Math.abs(T.delta(q.t * L, s)) < 30) || (def.wheels ?? []).some((q) => Math.abs(T.delta(q.t * L, s)) < 20); for (const q of [0.12, 0.33, 0.55, 0.78]) { let s = q * L; while (air(s) || jump(s)) s += 8; def.boxes.push(t(s)); }
+  [0.05, 0.2, 0.27, 0.42, 0.48, 0.63, 0.7, 0.88].forEach((q, i) => { const s = q * L; if (!air(s) && !air(s + 24) && !jump(s) && !jump(s + 24)) def.coins.push({ t: r4(q), lat: [5, -5, 3][i % 3], n: 6 }); }); for (const q of [0.4, 0.92]) { const s = q * L; if (!air(s) && !jump(s)) def.pads.push({ t: t(s), lat: q < 0.5 ? 3.5 : -3.5 }); } return def;
+}
+/** A side road that swings out from the lap at s0, runs beside it `far` metres away, and comes back at s1. */
+export function beside(T, s0, s1, side, far, lift = 0) {
+  const L = s1 - s0, N = 48, e = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, out = (u) => Math.min(e(u / 0.34), e((1 - u) / 0.34)); let p = Array.from({ length: N + 1 }, (_, i) => { const u = i / N, q = T.point(s0 + u * L, side * (3.5 + (far - 3.5) * out(u))); return [q.x, q.z]; });
+  for (let k = 0; k < 14; k++) p = p.map((q, i) => (i < 3 || i > N - 3 ? q : [0, 1].map((c) => (p[i - 1][c] + 2 * q[c] + p[i + 1][c]) / 4))); const r = resample(p, 22), n = r.length - 1, y0 = T.sample(T.y, s0), y1 = T.sample(T.y, s1); return r.map(([x, z], i) => { const u = i / n, [j, d] = T.nearest(x, z, Math.floor(s0 / T.ds) - 4, Math.ceil(s1 / T.ds) + 4), o = e((d - 12) / 26); return [r1(x), r1(z), r1(lerp(T.y[j], lerp(y0, y1, u) + lift * out(u), o))]; });
+}
 export { Path, clamp };
