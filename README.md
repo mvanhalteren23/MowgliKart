@@ -93,6 +93,9 @@ Every race measures itself: time per picture, graphics chip, processor, sharpnes
 * **Code for Claude** turns the log into QR codes. `node native/tools/report.mjs photo.jpg` (or the copied text, or `log.json`) prints what it means; add `--before old.txt` to compare two versions.
 * `karttest native/assets/ out/ native/tools/checkup.txt` does the same without a screen. The Windows build runs it every time and fails on any script error, drawing error or stuck driver.
 
+### Items (`src/sim/race.js`, `src/sim/tricks.js`, `native/js/items.js`, `art/items.py`)
+Eighteen items. The five in `tricks.js` change the race instead of just hitting somebody: Hot Potato (a ticking bomb passed on by bumping), Stampede (four sheep in five lanes), Bee Buddies (guards that sting and stop shots), Time Bubble (a dome of slow time) and Switcheroo (change places). `items.js` draws everything thrown, dropped or blown up; blasts, rings and the bubble are one shader kind, `K_BLAST`.
+
 ### Set pieces and obstacles (`art/land.py`, `native/js/life.js`)
 Waterfalls, landmarks and everything in the way on the road are Blender models. `life.js` finds room for them from the shape of the ground, keeps the view from the road clear, and moves them.
 

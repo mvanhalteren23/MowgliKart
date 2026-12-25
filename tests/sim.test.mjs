@@ -77,7 +77,7 @@ test('every driver can win, and no two race alike', () => {
 test('points: ten scoring places, each worth more than the next', async () => { const { POINTS } = await import('../src/sim/roster.js'); assert.equal(POINTS.length, 10); assert.equal(KARTS.length, 10); POINTS.forEach((p, i) => assert.ok(!i || p < POINTS[i - 1])); });
 
 test('sounds: every clip the game asks for exists', async () => {
-  const { BANK } = await import('../src/soundbank.js'), { ITEMS } = await import('../src/sim/roster.js'), all = { ...BANK.sprite, ...BANK.cast, ...BANK.more, ...BANK.gear, ...BANK.talk }, miss = [];
+  const { BANK } = await import('../src/soundbank.js'), { ITEMS } = await import('../src/sim/roster.js'), all = { ...BANK.sprite, ...BANK.cast, ...BANK.more, ...BANK.gear, ...BANK.talk, ...BANK.item }, miss = [];
   for (const g of ['g_hook', 'g_clang', 'g_oil', 'g_pogo', 'g_vac']) if (!all[g]) miss.push(g);
   for (const d of DRIVERS) for (const l of ['dog', 'rex', 'hen', 'fish', 'horse'].includes(d.voice) ? ['yay', 'yay2', 'sad'] : ['woohoo', 'yeah', 'whoa', 'ohno', 'gotcha', 'didit', 'pick']) if (!all[`${d.voice}_${l}`]) miss.push(`${d.voice}_${l}`);
   for (const i of Object.keys(ITEMS)) { const n = i.replace('3', ''); if (n !== 'bubble' && !all[n]) miss.push(n); } for (const t of TRACKS) if (!BANK.music[t.id]) miss.push(t.id); assert.deepEqual(miss, []);

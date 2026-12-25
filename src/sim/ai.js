@@ -1,3 +1,4 @@
+import { wise } from './tricks.js';
 import { clamp, wrapAngle } from './track.js';
 import { SLIDE } from './race.js';
 
@@ -58,7 +59,7 @@ export function think(race, k, inp, dt, quiet = false) {
     if (ai.use <= 0) {
       const near = (lo, hi, w) => race.karts.some((o) => { const g = o.prog - k.prog; return o !== k && !o.done && g > lo && g < hi && o.path === P && Math.abs(o.loc.lat - k.loc.lat) < w; });
       const ahead = near(5, 45, 3), behind = near(-25, -3, 9), straight = Math.abs(c) < 0.008 || k.rough || P.belt, threat = race.shots.some((q) => (q.tgt === k || q.v > 0) && q.by !== k && k.prog - q.prog > 0 && k.prog - q.prog < 40 && (q.tgt === k || q.path === P)), id = k.item, long = -6 * (per.hold ?? 1);
-      const ok = { soda: straight, soda3: straight, banana: behind || threat, banana3: behind, sling: near(4, 38, 2.2), snow: ahead, missile: k.rank > 1, missile3: k.rank > 1, hen: k.rank > 2, bubble: threat || ai.use < long, boom: threat || near(-9, 9, 9), roar: k.rank > 2, comet: true }[id] || (foe && foe.prog - k.prog > 3 && foe.prog - k.prog < 42 && (['missile', 'missile3'].includes(id) || (['sling', 'snow'].includes(id) && Math.abs(foe.loc.lat - k.loc.lat) < 3.4) || (id === 'boom' && foe.prog - k.prog < 14) || (id.startsWith('soda') && Math.abs(foe.loc.lat - k.loc.lat) < 3)));
+      const ok = { soda: straight, soda3: straight, banana: behind || threat, banana3: behind, sling: near(4, 38, 2.2), snow: ahead, missile: k.rank > 1, missile3: k.rank > 1, hen: k.rank > 2, bubble: threat || ai.use < long, boom: threat || near(-9, 9, 9), roar: k.rank > 2, comet: true }[id] || wise(race, k, id, near) || (foe && foe.prog - k.prog > 3 && foe.prog - k.prog < 42 && (['missile', 'missile3'].includes(id) || (['sling', 'snow'].includes(id) && Math.abs(foe.loc.lat - k.loc.lat) < 3.4) || (id === 'boom' && foe.prog - k.prog < 14) || (id.startsWith('soda') && Math.abs(foe.loc.lat - k.loc.lat) < 3)));
       if (ok || (per.wild && race.rnd() < 0.02) || ai.use < long - 4) { inp.itemP = true; inp.fwd = !!per.wild && race.rnd() < 0.5; ai.use = (id === 'sling' ? 0.35 : 1.2 + race.rnd() * 2) * Math.min(1.3, per.hold ?? 1); }
     }
   }

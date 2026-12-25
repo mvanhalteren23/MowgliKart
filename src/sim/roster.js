@@ -95,6 +95,11 @@ export const ITEMS = {
   boom: { name: 'Boom Box', note: 'Blasts everyone near you, missiles too', w: [3, 3, 1] },
   hen: { name: 'Angry Hen', note: 'Flies all the way to the leader', w: [0, 0.6, 2] },
   roar: { name: 'Yeti Roar', note: 'Slows everyone in front', w: [0, 0.8, 2.5] },
+  potato: { name: 'Hot Potato', note: 'It ticks! Bump somebody to pass it on before it blows', w: [0, 3, 2] },
+  sheep: { name: 'Stampede', note: 'Sheep charge at everybody in front of you', w: [0, 2.6, 2] },
+  bees: { name: 'Bee Buddies', note: 'Three guards sting anyone who comes close and stop shots', w: [4, 2, 0] },
+  clock: { name: 'Time Bubble', note: 'Slow motion for everybody inside, except you', w: [2, 2.6, 1.4] },
+  swap: { name: 'Switcheroo', note: 'Change places with the racer in front', w: [0, 1, 2.2] },
   comet: { name: 'Comet Ride', note: 'Unstoppable, drives itself', w: [0, 0, 3] },
 };
 export const ITEM_IDS = Object.keys(ITEMS);
