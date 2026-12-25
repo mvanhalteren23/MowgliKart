@@ -29,7 +29,7 @@ struct UiV { float p[4], c[4], a[4], b[4]; };
 std::vector<UiV>& ui();
 void fontAtlas(const uint8_t* a8, int w, int h); void iconAtlas(const uint8_t* rgba, int w, int h);
 void present(Diligent::ITextureView* rtv, double t);
-void quality(float scale, int level);
+void quality(float scale, int level); void flip(); extern void (*touch)(); void resize(int w, int h); // flip = hand the finished description of a picture to the renderer; touch = called before anything the renderer may be reading is changed
 struct Stats { int draws = 0; float mtris = 0; int w = 0, h = 0; int res = 0; }; Stats stats();
 void shutdown();
 }

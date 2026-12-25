@@ -84,3 +84,39 @@ run 0.1
 js T.skip(1);
 run 0.05
 shot racers
+js T.bookHome();
+run 0.1
+shot book1_menu
+js T.quick("harbour",{});
+run 0.1
+js T.skip(4.3);
+run 0.05
+shot book2_start
+js (()=>{const K=T.G.race.track,p=K.point(176,24),q=K.point(262,-22);T.skip(3);T.view.eye=[p.x,p.y+13,p.z,q.x,q.y+2,q.z]})();
+run 0.05
+shot book3_harbour
+js T.view.eye=null;(()=>{const k=T.G.race.karts.find(k=>k.human===0);let n=0;while(k.form!=="boat"&&n++<120)T.skip(.25);T.skip(2.6)})();
+run 0.05
+shot book4_boats
+js (()=>{const k=T.G.race.karts.find(k=>k.human===0);let n=0;while(k.form!=="plane"&&n++<200)T.skip(.25);n=0;T.skip(1.4);while(k.boost>0&&n++<40)T.skip(.1)})();
+run 0.05
+shot book5_plane
+js (()=>{let n=0;while(T.G.race.page<1&&n++<400)T.skip(.1);T.skip(1.0);const L=T.view.world.book,x=L.x0+(L.x1-L.x0)*L.p;T.view.eye=null})();
+run 0.05
+shot book6_pageturn
+js (()=>{const k=T.G.race.karts.find(k=>k.human===0);let n=0;while(k.form!=="boat"&&n++<160)T.skip(.25);n=0;T.skip(2.2);while(k.boost>0&&n++<40)T.skip(.1)})();
+run 0.05
+shot book7_storm
+js T.quick("harbour",{order:[2,0,1],driver:2,kart:3});
+run 0.1
+js (()=>{const k=T.G.race.karts.find(k=>k.human===0);T.skip(9);let n=0;while(k.boost>0&&n++<40)T.skip(.1)})();
+run 0.05
+shot book8_lanterns
+js (()=>{T.skip(8);const b=T.view.world.book.bird;b.u=.22;T.skip(.1);const p=b.b.point((b.s0+b.s1)/2,0);T.view.eye=[p.x-34,p.y+4,p.z-40,p.x+20,p.y+13,p.z+12]})();
+run 0.05
+shot book9_crane
+js T.view.eye=null;(()=>{const g=T.coursing(T.doodle(8));let q;while(!(q=g.next()).done);T.quick("mine",{def:q.value.def})})();
+run 0.1
+js T.skip(7);(()=>{const K=T.G.race.track,p=K.point(60,38),q=K.point(150,0);T.view.eye=[p.x,p.y+26,p.z,q.x,q.y,q.z]})();
+run 0.05
+shot book10_drawn

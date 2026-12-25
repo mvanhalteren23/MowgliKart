@@ -19,11 +19,17 @@ struct Host {
     int width = 1920, height = 1080;
     std::function<void(const char*)> log = [](const char*) {};
     std::function<void(int pad, float lo, float hi, float sec)> rumble = [](int, float, float, float) {};
+    int console = 0;                                              // 0 anything else, 1 Series S, 2 Series X
+    bool fast = false; int hz = 60;                               // can this TV and console do 120 pictures a second, and what is it doing now
+    std::function<void(int hz)> rate = [](int) {};                // ask the TV for another speed
+    std::function<Diligent::ITextureView*()> target; std::function<void()> show; // used when drawing runs on its own processor core
 };
 namespace app {
 bool init(Host h, Diligent::IRenderDevice* dev, Diligent::IDeviceContext* ctx, Diligent::IEngineFactory* fac, Diligent::TEXTURE_FORMAT out);
 bool load();                                                      // one slice of loading; true when finished
 void frame(double dt, const Pad* pads, Diligent::ITextureView* rtv);
+void size(int w, int h, int hz);                                 // the TV changed its picture size or speed
+void idle();                                                      // wait until nothing is being drawn
 void suspend(bool on);
 void eval(const char* js);                                        // test hook
 void shutdown();
