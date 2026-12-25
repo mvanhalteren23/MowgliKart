@@ -8,7 +8,7 @@ const SCENE = 20, FOLIAGE = 21, RIDGE = 7, BIG = { // how wide each planted thin
 const SHINE = { 'lava.2': [6, 24, [9, 2.6, 0.5]], 'lava.b': [0.4, 6, [5, 1.2, 0.15]], 'moon.1': [2, 10, [1.4, 3.8, 6]], 'moon.2': [2, 12, [1.6, 4, 5]], 'moon.c': [1.7, 7, [0.8, 3.2, 4.4]], 'witch.1': [1.8, 11, [0.7, 4.6, 3]], 'witch.2': [1.2, 9, [6, 2.7, 0.5]], 'witch.0': [2.2, 7, [3.6, 1.8, 0.3]], 'witch.d': [0.4, 4, [0.8, 2.6, 2]], 'candy.3': [2, 9, [3, 2.4, 1.4]], 'canyon.3': [2.2, 13, [6, 3.6, 1.2]] };
 const paired = new Set();
 /** The near model, told which lighter one to use from far away. */
-const model = (n) => { const g = part(n).gid; if (!paired.has(n)) { paired.add(n); N.lod(g, part(n + '~').gid); } return g; };
+export const model = (n) => { const g = part(n).gid; if (!paired.has(n)) { paired.add(n); N.lod(g, part(n + '~').gid); } return g; };
 export class Plot {
   constructor(theme, trees, center) { this.t = theme; this.trees = trees; this.c = center; this.b = new Map(); this.shine = []; }
   glows(n, x, y, z, s) { const q = SHINE[n]; if (q) this.shine.push([x, y + q[0] * s, z, q[1] * Math.sqrt(s), ...q[2]]); }

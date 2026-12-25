@@ -3,13 +3,14 @@ import { part } from './models3d.js';
 import { wrapAngle } from '../../src/sim/track.js';
 const D = { // [shape, half size, mass, grip, bounce, breaks at, into, how many]; shape 0 box 1 drum 2 ball
   plank: [0, [0.43, 0.03, 0.09], 2, 0.6, 0.15], lump: [2, [0.17, 0, 0], 1, 0.9, 0.05], shard: [0, [0.13, 0.13, 0.03], 0.6, 0.6, 0.2], slice: [0, [0.22, 0.12, 0.05], 0.8, 0.7, 0.1], chunk: [1, [0.18, 0.18, 0], 4, 0.8, 0.15],
+  scrap: [0, [0.22, 0.02, 0.16], 0.3, 0.8, 0.05], carton: [0, [0.5, 0.5, 0.5], 6, 0.6, 0.1, 8, 'scrap', 9], wad: [2, [0.42, 0, 0], 1.5, 0.8, 0.35], cup: [1, [0.33, 0.42, 0], 1.5, 0.6, 0.15],
   crate: [0, [0.5, 0.5, 0.5], 16, 0.6, 0.1, 9, 'plank', 7], drum: [1, [0.41, 0.55, 0], 24, 0.5, 0.25], tnt: [1, [0.41, 0.55, 0], 14, 0.5, 0.2, 7, 'plank', 4], cone: [1, [0.27, 0.42, 0], 2, 0.8, 0.3], tyre: [1, [0.5, 0.16, 0], 9, 0.9, 0.65], snow1: [2, [0.6, 0, 0], 14, 0.9, 0, 11, 'lump', 8], snow2: [2, [0.45, 0, 0], 9, 0.9, 0, 9, 'lump', 6], snow3: [2, [0.3, 0, 0], 5, 0.8, 0.1],
   ball: [2, [0.5, 0, 0], 2, 0.5, 0.75], pot: [1, [0.36, 0.45, 0], 8, 0.6, 0.05, 6, 'shard', 9], melon: [2, [0.35, 0, 0], 4, 0.7, 0.1, 8, 'slice', 6], blockA: [0, [0.45, 0.45, 0.45], 7, 0.6, 0.2], blockM: [0, [0.45, 0.45, 0.45], 7, 0.6, 0.2], blockK: [0, [0.45, 0.45, 0.45], 7, 0.6, 0.2], lantern: [2, [0.36, 0, 0], 2, 0.5, 0.4], pin: [1, [0.17, 0.55, 0], 3, 0.5, 0.25], fence: [0, [1.25, 0.55, 0.09], 30, 0.7, 0.05, 16, 'plank', 8],
   log: [1, [0.42, 2.5, 0], 180, 0.9, 0.02, 19, 'chunk', 14], snowball: [2, [1.45, 0, 0], 400, 0.9, 0.15, 0], rock: [2, [1.35, 0, 0], 500, 0.8, 0.2, 0], barrel: [1, [1.2, 1.1, 0], 120, 0.7, 0.25, 0], marble: [2, [1.1, 0, 0], 200, 0.4, 0.5, 0], beachball: [2, [1.6, 0, 0], 14, 0.5, 0.8, 0],
 };
 const id = {}, names = [], F = (...a) => new Float32Array(a);
 export function makeKinds(extra) { // `extra` = meshes built by the scene for the big rolling things
-  for (const [n, [s, h, m, fr, bo, br = 0, into, many = 0]] of Object.entries(D)) { const bit = ['plank', 'lump', 'shard', 'slice', 'chunk'].includes(n), e = extra[n], g = e?.gid ?? part('props.' + n).gid; id[n] = N.pkind(F(s, ...h, m, fr, bo, g, e?.look ?? 9, 1, 1, 1, e?.glow ?? 0, br, into ? id[into] : -1, bit ? -1 : many, 0, 0, 0)); names[id[n]] = n; }
+  for (const [n, [s, h, m, fr, bo, br = 0, into, many = 0]] of Object.entries(D)) { const bit = ['plank', 'lump', 'shard', 'slice', 'chunk', 'scrap'].includes(n), e = extra[n], g = e?.gid ?? part('props.' + n).gid; id[n] = N.pkind(F(s, ...h, m, fr, bo, g, e?.look ?? 9, 1, 1, 1, e?.glow ?? 0, br, into ? id[into] : -1, bit ? -1 : many, 0, 0, 0)); names[id[n]] = n; }
 }
 const yaw = (a) => F(0, Math.sin(a / 2), 0, Math.cos(a / 2)); const lie = { barrel: 1 };
 export const px = {

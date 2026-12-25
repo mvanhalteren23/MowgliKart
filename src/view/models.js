@@ -21,7 +21,7 @@ export function kartModel(def, drv, parts = {}) {
   const bub = new THREE.Mesh(bubGeo, bubMat); bub.position.y = 0.95; bub.visible = false; root.add(bub); const stars = dizzy(); stars.position.set(0, seat + 1.75, -0.4); stars.visible = false; root.add(stars);
   // far version: kart and driver in one mesh, a single draw call
   d.updateMatrix(); const pair = [part(def.id + '.far', drv.helmet).clone(), part(drv.id + '.far').clone().applyMatrix4(d.matrix)], far = new THREE.Mesh(mergeGeometries(pair), MODEL); far.castShadow = true; far.visible = false; root.add(far); const near = [body, rear, ...front];
-  return { root, far, near, body, driver: d, rig: d.userData.rig, stars, front, rear, flames, bub, r };
+  return { shell: body.children[0], kartOnly: [body.children[0], rear, ...front, ...bolt, ...(cu ? [cu] : [])], sit: d.position.y, root, far, near, body, driver: d, rig: d.userData.rig, stars, front, rear, flames, bub, r };
 }
 
 export const hen = () => { const k = new Kit(); k.ball('#fffaf0', 0.5, [0, 0.6, 0], [0.85, 0.9, 1.15]).ball('#fffaf0', 0.27, [0, 1.15, 0.42]).ball('#fffaf0', 0.3, [0, 0.85, -0.55], [0.6, 1, 0.7]); for (let i = -1; i <= 1; i++) k.ball('#e8432e', 0.09, [0, 1.42 - Math.abs(i) * 0.05, 0.42 + i * 0.11]); k.cyl('#f5b81f', 0.001, 0.1, 0.26, [0, 1.12, 0.76], [H, 0, 0]).torus('#22252e', 0.2, 0.05, [0, 1.2, 0.5], [0, 0, 0]); for (const s of [-1, 1]) k.ball('#7ce0ff', 0.09, [s * 0.1, 1.2, 0.62]).ball('#f0e6d0', 0.35, [s * 0.42, 0.65, -0.02], [0.3, 0.7, 1.1]).cyl('#f07a1f', 0.04, 0.04, 0.35, [s * 0.16, 0.14, 0]); k.cyl('#c93b2c', 0.13, 0.16, 0.6, [0, 0.95, -0.5], [H, 0, 0]); return k.build(); };

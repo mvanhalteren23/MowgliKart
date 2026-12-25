@@ -17,6 +17,10 @@ cbuffer View {
     float4 gWx;        // rain, snow lying about, lightning, cloud cover
     float4 gWx2;       // wind, snow falling, height of the visible sun or moon, stars
     float4 gMir;       // height of the mirror, on/off, sea level, quality (+.5 = the fog pass is running)
+    float4 gPg;        // the pop-up book: how far across the map the page has turned, the chapters before and after, on/off
+    float4 gWa, gWb;   // colour wash of those two chapters, a = strength of colour
+    float4 gBk;        // height of the waves, race clock, lantern glow before and after
+    float4 gRise;      // side roads 1 and 2 standing up, and the gates across them
     Light gL[32];
 };
 #define PI 3.14159265
@@ -25,6 +29,8 @@ float2 hash2(float2 p) { return float2(hash1(p), hash1(p + 17.17)); }
 float vnoise(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(hash1(i), hash1(i + float2(1, 0)), f.x), lerp(hash1(i + float2(0, 1)), hash1(i + float2(1, 1)), f.x), f.y); }
 float fbm(float2 p) { float s = 0, a = .5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
 
+/** 1 on the side of the map where the new chapter has arrived; the edge between them is torn. */
+float turned(float3 w) { return step(w.x, gPg.x + sin(w.z * .31) * 1.6 + sin(w.z * .97 + 1.3) * .8 + sin(w.z * 2.7) * .35); }
 // ---------------------------------------------------------------- sky, also used for reflections
 float3 robotShell(float3 n, float detail) {
     float lon = atan2(n.x, n.z) / 6.28318 * 20., lat = asin(clamp(n.y, -1., 1.)) / 1.5708 * 7.; float2 c = float2(frac(lon), frac(lat)), q = min(c, 1. - c) * float2(1., 1.15); float id = fmod(floor(lon) + floor(lat) + 40., 2.);
@@ -42,7 +48,9 @@ float3 earth(float3 n, float3 k) {
     float3 q = float3(p, sqrt(1 - d * d)); float2 u = float2(q.x * .8 + q.z * .45, q.y) * 2.3 + 3.7; float land = smoothstep(.50, .56, fbm(u) + .10 * fbm(u * 4)), cl = smoothstep(.48, .72, fbm(float2(u.x * 1.1 + gCam.w * .003, u.y * 2.4) + 9)); float3 g = lerp(lerp(float3(.015, .09, .34), float3(.03, .24, .52), fbm(u * 2)), lerp(float3(.07, .23, .06), float3(.42, .33, .16), fbm(u * 3 + 5)), land); g = lerp(g, .95, cl * .85); g = lerp(g, .9, smoothstep(.86, .95, abs(q.y + .08)));
     float l = saturate(dot(q, normalize(float3(.62, .35, .55)))); g *= .02 + 1.7 * l; g += float3(.2, .5, 1.3) * pow(1 - q.z, 3) * (.15 + l); return lerp(g, k, smoothstep(.985, 1, d));
 }
+float3 bookSky(float3 n, float detail);
 float3 sky(float3 n, float detail) {
+    if (gHemiB.w > 9.5) return bookSky(n, detail);
     if (gSkyB.w > .5) return robotShell(n, detail); const int world = int(gHemiB.w + .5); const bool space = world == 7;
     float y = n.y; float3 k = lerp(gSkyC.rgb, gSkyB.rgb, smoothstep(-.02, .2, y)); k = lerp(k, gSkyA.rgb, smoothstep(.15, .75, y)); float night = gSunCol.w; float3 sd = normalize(float3(gSun.x, gWx2.z * length(gSun.xz), gSun.z)); float s = saturate(dot(n, sd));
     float ov = gWx.w; k += gSunCol.rgb * (.22 * pow(s, lerp(9., 90., space ? 1. : night)) * (1. + .6 * night) + .3 * pow(s, 220.)) * (1 - ov);
@@ -53,6 +61,25 @@ float3 sky(float3 n, float detail) {
         float c = max(cloudField(n, gCam.w), ov * smoothstep(-.02, .1, n.y) * (.72 + .28 * fbm(n.xz / max(n.y + .15, .06) * 1.1 + gCam.w * .02))); float lit = saturate(.55 + .5 * (cloudField(normalize(n + sd * .06), gCam.w) < c ? 1. : 0.) * .5 + .25 * s); float3 cc = lerp(lerp(gSkyB.rgb * .85, lerp(float3(1.15, 1.12, 1.08), gSunCol.rgb * 1.1, .35) * saturate(gSun.w * .42 + .1), lit), lerp(gSkyA.rgb * 1.3, gSkyC.rgb * .8, .35), night); cc = lerp(cc, gFog.rgb * (.62 + .4 * fbm(n.xz / max(n.y + .15, .06) * 2.)), ov * .85); k = lerp(k, cc, c * lerp(lerp(.78, .55, night), .96, ov)); k += gWx.z * float3(.5, .55, .75) * (.4 + c);
     } else if (!space) { k = lerp(k, lerp(gSkyB.rgb, 1, .4), (1 - night) * .18 * smoothstep(0, .3, y) * saturate(gSun.w * .5)); k = lerp(k, gFog.rgb * .85, ov * .8); }
     return k;
+}
+// the painted back page: five torn sheets one behind the other, a paper sun or moon on a thread, and past its torn top edge the dark room and its reading lamp
+static const float3 BP[15] = {float3(.035, .36, .72), float3(.21, .60, .82), float3(.98, .77, .44), float3(.27, .62, .41), float3(.09, .41, .27), float3(.045, .066, .135), float3(.107, .149, .238), float3(.258, .314, .407), float3(.082, .134, .204), float3(.047, .088, .138), float3(.0075, .0105, .062), float3(.025, .031, .19), float3(.195, .078, .33), float3(.026, .042, .19), float3(.012, .022, .098)};
+static const float3 BD[3] = {float3(.31, .075, .55), float3(.30, 0, 0), float3(.27, .062, 0)};
+float tornW(float a, float s) { return sin(a * 5 + s) * .5 + sin(a * 9 + s * 2.3) * .3 + sin(a * 17 + s * 4.1) * .14 + sin(a * 41 + s) * .05 + sin(a * 97 + s * 3) * .02; }
+void backing(inout float3 k, float el, float e, float3 c, float rim, float fine) { float d = el - e; k *= 1 - .34 * smoothstep(.045, 0, d) * step(0, d) * (.4 + .6 * fine); k = lerp(k, c, step(d, 0)); float r = step(-rim * (.7 + .6 * fine), d) * step(d, 0); k = lerp(k, float3(.97, .94, .87) * (dot(c, .5) + .28), r); }
+float3 backPage(int ch, float az, float el, float detail) {
+    float3 k = BP[ch * 5]; float3 bd = BD[ch]; float sa = atan2(gSun.x, gSun.z), da = atan2(sin(az - sa), cos(az - sa)); float2 q = float2(da, el - bd.x); float r = length(q), an = atan2(q.y, q.x), t = gCam.w; float gr = detail > .5 ? vnoise(float2(az * 60, el * 60)) * .5 + vnoise(float2(az * 190, el * 190)) * .5 : .5;
+    if (bd.z > 0) { float ray = frac(an * 2.2282 + t * .012); k = lerp(k, lerp(k, float3(1, .95, .78), .34), smoothstep(.49, .51, ray) * bd.z); k *= 1 - .10 * smoothstep(.06, 0, ray) ; }
+    backing(k, el, .255 + tornW(az, .7) * .022, BP[ch * 5 + 1], .006, gr);
+    if (bd.y > 0) { k *= 1 - .3 * smoothstep(bd.y * 1.45, bd.y * 1.05, length(q + float2(0, .010))) * step(bd.y, r); k = lerp(k, float3(1, .97, .9), step(r, bd.y * 1.09)); float3 sc = bd.z > 0 ? float3(1.15, .42, .03) : float3(1.05, .85, .46); sc *= 1 - .14 * step(.5, frac(r / bd.y * 2.5)) + .10 * smoothstep(.1, 0, abs(frac(r / bd.y * 2.5) - .5)); k = lerp(k, sc * (ch == 2 ? 1.7 : 1.35), step(r, bd.y)); }
+    backing(k, el, .165 + tornW(az, 2.9) * .026, BP[ch * 5 + 2], .006, gr); backing(k, el, .072 + max(0, tornW(az, 5.2) + .25) * .052, BP[ch * 5 + 3], .005, gr); backing(k, el, .018 + max(0, tornW(az, 8.8) + .35) * .034, BP[ch * 5 + 4], .004, gr); return k * (.90 + .20 * gr);
+}
+float3 bookSky(float3 n, float detail) {
+    float az = atan2(n.x, n.z), el = n.y, s = turned(float3(gCam.x + n.x * 620, 0, el * 60)); int ch = int((s > .5 ? gPg.z : gPg.y) + .5); float4 wa = s > .5 ? gWb : gWa; float bright = lerp(1.05, .92, step(.5, float(ch))); float3 low = BP[ch * 5 + 2];
+    float top = .47 + tornW(az, 1.7) * .03, dd = el - top; if (dd <= 0) return backPage(ch, az, max(el, 0), detail) * bright * (1 - .22 * smoothstep(.10, 0, -dd));
+    float a = acos(clamp(dot(n, normalize(gSun.xyz)), -1, 1)), lamp = exp(-3.0 * a); float3 room = lerp(float3(.020, .0105, .0065), float3(1.5, .72, .26), lamp * .62); // shelves of books, far out of focus
+    if (detail > .5) { float row = floor((el - .44) / .13), fy = frac((el - .44) / .13), x = az * 17 + row * 5.3 + vnoise(float2(az * 17, row * 9)) * .8, bi = floor(x), fx = frac(x); float h = hash1(float2(bi, row)), h2 = hash1(float2(bi + 7, row * 3)); float3 bc = lerp(float3(.22, .035, .02), float3(.03, .10, .13), h); bc = lerp(bc, float3(.24, .15, .04), step(.7, h2)); float bk = smoothstep(0, .28, fx) * smoothstep(1, .72, fx) * smoothstep(.02, .16, fy) * smoothstep(.96, .70, fy + h2 * .22); room = lerp(room, room * .55 + bc * (.05 + 1.5 * lamp), bk * smoothstep(1.02, .72, el)); }
+    room += float3(9, 5.4, 2.4) * smoothstep(.135, .10, a) + float3(1.6, .8, .3) * exp(-a * a * 26) * .5; room *= lerp(.7, 1, step(float(ch), .5)); room *= smoothstep(0, .12, dd) * .75 + .25; if (dd < .013) room = float3(.96, .92, .82) * (.35 + .5 * dot(low, .5)); return room;
 }
 float3 envSpec(float3 r, float rough) { float3 g = gHemiB.rgb * .55; float3 s = sky(normalize(float3(r.x, max(r.y, .015), r.z)), rough < .12 ? .4 : 0.); float blur = rough * .6 + .02; float u = smoothstep(-blur, blur, r.y); return lerp(g, lerp(s, lerp(gHemiA.rgb, s, .45), rough), u); }
 
@@ -86,15 +113,26 @@ struct VOut { float4 pos : SV_POSITION; float3 wp : WP; float3 n : NRM; float4 t
 #define K_SWIRL 24
 #define K_OIL 25
 #define K_SKID 26
+#define K_POP 27
+#define K_PSEA 28
+#define K_PROAD 29
+#define K_PAGE 30
+float swellH(float s, float lat, float wet) { return wet * (sin(s * .2 - gBk.y * 2.1) + .35 * sin(s * .11 + lat * .16 + gBk.y * 1.3)) * smoothstep(17.4, 13., abs(lat)); }
+/** Card lies flat on the page and folds upright as you come near; things of another chapter stay folded away. */
+float unfold(float3 o, float far, float mask) { float sw = smoothstep(0, 70, gPg.x - o.x), a = fmod(floor(mask / exp2(gPg.y) + .001), 2), b = fmod(floor(mask / exp2(gPg.z) + .001), 2); float s = min(saturate((far - distance(o.xz, gCam.xz) - (far < 400 ? hash1(o.xz) * 26 : 0)) / 46), lerp(a, b, sw)); return s; }
 float seaH(float2 p, float t) { return sin(p.x * .11 + t * 1.1) * .22 + sin(p.y * .16 - t * .9 + p.x * .05) * .17 + sin((p.x + p.y) * .31 + t * 1.7) * .07; }
 VOut place(VIn v, bool shadow) {
-    VOut o; float4 p = float4(v.pos, 1); int k = int(v.misc.x + .5); float t = gCam.w; float an = v.misc.w; if (an > 9.) { float q = (an - 20.) * t; p.xy = float2(p.x * cos(q) - p.y * sin(q), p.x * sin(q) + p.y * cos(q)); v.nrm.xy = float2(v.nrm.x * cos(q) - v.nrm.y * sin(q), v.nrm.x * sin(q) + v.nrm.y * cos(q)); } float3 org = float3(v.r0.w, v.r1.w, v.r2.w); float3 w = float3(dot(v.r0, p), dot(v.r1, p), dot(v.r2, p)); float3 n = float3(dot(v.r0.xyz, v.nrm.xyz), dot(v.r1.xyz, v.nrm.xyz), dot(v.r2.xyz, v.nrm.xyz));
+    VOut o; float4 p = float4(v.pos, 1); int k = int(v.misc.x + .5); float t = gCam.w, up0 = 0;
+    if (k == K_POP) { float3 o0 = float3(v.r0.w, v.r1.w, v.r2.w); float s = unfold(o0, v.misc.y, v.misc.z), q = s - 1, e = 1 + 2.4 * q * q * q + 1.4 * q * q, a = (1 - e) * 1.5708, c = cos(a), n0 = sin(a); up0 = p.y * e; p.yz = float2(p.y * c + p.z * n0 * .15 + .02, p.z * lerp(.15, 1, e) - p.y * n0); v.nrm.yz = float2(v.nrm.y * c + v.nrm.z * n0, v.nrm.z * c - v.nrm.y * n0); if (s <= 0) p.xyz = 0; } float an = k == K_POP ? 0 : v.misc.w; if (an > 9.) { float q = (an - 20.) * t; p.xy = float2(p.x * cos(q) - p.y * sin(q), p.x * sin(q) + p.y * cos(q)); v.nrm.xy = float2(v.nrm.x * cos(q) - v.nrm.y * sin(q), v.nrm.x * sin(q) + v.nrm.y * cos(q)); } float3 org = float3(v.r0.w, v.r1.w, v.r2.w); float3 w = float3(dot(v.r0, p), dot(v.r1, p), dot(v.r2, p)); float3 n = float3(dot(v.r0.xyz, v.nrm.xyz), dot(v.r1.xyz, v.nrm.xyz), dot(v.r2.xyz, v.nrm.xyz));
     if (an > 1.5 && an < 2.5) w.y += max(0, sin(t * 6. + hash1(org.xz) * 40.)) * .32; else if (an > 2.5 && an < 3.5) w.y += sin(t * .4 + org.x) * 3.;
     if (k == K_LEAF) { float h = max(0, w.y - org.y - 1.); float a = t * 1.3 + org.x * .13 + org.z * .17; w.xz += float2(sin(a) + .4 * sin(a * 2.7 + w.y), cos(a * .8)) * .010 * h * h * .55; w += n * sin(t * 4. + w.x * 2. + w.z * 2.) * .006 * h; }
     if (k == K_FOLIAGE) { float h = max(0, w.y - org.y - .6), lf = step(abs(v.fin.w * 255. - 5.), .5), gu = .45 + .75 * vnoise(org.xz * .03 + t * .22) + gWx2.x * .05; float a = t * 1.15 + org.x * .11 + org.z * .16; w.xz += float2(sin(a) + .4 * sin(a * 2.3), cos(a * .8)) * min(h * h * .0036, .3) * gu; w += lf * gu * (n * sin(t * 4.3 + w.x * 1.7 + w.z * 2.1) + float3(sin(t * 3.1 + w.y * 3. + org.x), .3 * sin(t * 5.7 + w.x * 4.), cos(t * 2.7 + w.z * 3.))) * .028 * saturate(h * .5 + .25); }
     if (k == K_GRASS) { float h = v.pos.y; float a = t * 1.8 + org.x * .21 + org.z * .16; float gust = .35 + .65 * vnoise(org.xz * .04 + t * .25); w.xz += float2(sin(a) + .5, cos(a * .7) * .6) * h * h * .22 * gust; float d = distance(org, gCam.xyz); float s = saturate((v.misc.y - d) / 16.); w = lerp(org - float3(0, .1, 0), w, s); [loop] for (int i = 0; i < int(gFog2.w); i++) if (gL[i].col.w > .5) { float2 q = org.xz - gL[i].pos.xz; float e = length(q); if (e < 2.4) w.xz += q / max(e, .1) * (2.4 - e) * h * .5; } }
+    if (k == K_POP && v.misc.w > 0) { float g = (sin(t * 1.3 + org.x * .13 + org.z * .17) + .4 * sin(t * 3.1 + org.x)) * v.misc.w * up0 * (1 + gWx2.x * .25); w.x += g; w.z += g * .5; }
+    if (an < -.5) { float r = gRise[int(-an - .5)]; w.y = lerp(-9 + w.y * .15, w.y, r); } // a road that belongs to another chapter sinks into the page
+    if (k == K_PSEA) { float s = v.uv.x, l = v.uv.y, q = swellH(s, l, v.cut); w.y += q * gBk.x; float dx = swellH(s + .6, l, v.cut) - swellH(s - .6, l, v.cut); o.n = n; n = normalize(n - float3(v.nrm.w, 0, v.fin.w * 2 - 1) * dx / 1.2 * gBk.x); }
     if (k == K_SEA) { w.y += seaH(w.xz, t); }
-    o.wp = w; o.n = n; o.tone = v.tone; o.fin = v.fin; o.uv = k == K_MODEL ? v.pos : float3(v.uv, v.cut); o.tint = v.tint; o.misc = v.misc; o.pos = mul(gVP, float4(w, 1)); return o;
+    o.wp = w; o.n = n; o.tone = v.tone; o.fin = v.fin; o.uv = k == K_MODEL || k == K_POP ? v.pos : float3(v.uv, v.cut); o.tint = v.tint; o.misc = v.misc; o.pos = mul(gVP, float4(w, 1)); return o;
 }
 VOut vsMain(VIn v) { return place(v, false); }
 
@@ -111,7 +149,7 @@ cbuffer Cascade { float4 gCas; };
 struct SOut { float4 pos : SV_POSITION; float cut : CUT; };
 SOut vsShadow(VIn v) { VOut q = place(v, true); SOut o; float4x4 m = gSh[int(gCas.x)]; o.pos = mul(m, float4(q.wp, 1)); o.pos.z = max(o.pos.z, 0); o.cut = v.cut; return o; }
 void psShadow(SOut i) { clip(i.cut); }
-void psDepth(VOut i) { int k = int(i.misc.x + .5); if (k <= K_VERGE || k == K_BELT) clip(i.uv.z); }
+void psDepth(VOut i) { int k = int(i.misc.x + .5); if (k <= K_VERGE || k == K_BELT || k == K_PROAD || k == K_SCENE) clip(i.uv.z); }
 int ring(float3 wp) { float d = distance(wp, gCam.xyz); return d < gSplit.x ? 0 : d < gSplit.y ? 1 : d < gSplit.z ? 2 : 3; }
 float ign(float2 p) { return frac(52.9829189 * frac(dot(p, float2(.06711056, .00583715)))); }
 float2 spiral(int i, int n, float a) { float r = sqrt((i + .5) / n), t = i * 2.39996 + a; return float2(cos(t), sin(t)) * r; }
@@ -154,10 +192,15 @@ float2 stuff(int k, float2 u) { // height, colour
     if (k == 12) { float3 v = tv(u, 58), q = tv(u + .4, 27); float cr = smoothstep(.018, 0, tv(u + (float2(tf(u, 7, 3), tf(u + .6, 7, 3)) - .5) * .2, 3).y) * smoothstep(.4, .6, tf(u + .7, 3, 2)); return float2(.45 * smoothstep(.55, .15, v.x) + .22 * smoothstep(.5, .2, q.x) + .2 * m - .5 * cr, .38 + .3 * v.z * smoothstep(.6, .3, v.x) + .3 * m - .3 * cr); }
     if (k == 13) return float2(.5 + .12 * tf(u, 6, 3), .55 + .35 * m); if (k == 14) return float2(.35 * smoothstep(0, .3, tv(u, 60).y) + .3 * tf(u, 12, 2), .6 + .25 * m);
     if (k == 15) { float3 v = tv(u + (float2(tf(u, 6, 3), tf(u + .3, 6, 3)) - .5) * .2, 4); return float2(.5 + .2 * m - .25 * smoothstep(.03, 0, v.y), .4 + .3 * m + .5 * smoothstep(.05, 0, v.y)); }
+    if (k == 16) { // paper: felted fibres lying every way, a few long ones, soft clouds of pulp and the odd speck
+        float f = 0, d = 0; [loop] for (int i = 0; i < 3; i++) { float2 q = i == 0 ? u : i == 1 ? float2(u.x + u.y, u.y - u.x) : float2(u.x - u.y * 2, u.y + u.x * 2); float2 w = q + (float2(tf(u + i * .3, 6, 2), tf(u + .5 + i * .3, 6, 2)) - .5) * .05; f += tn2(frac(w) * float2(24, 170), float2(24, 170)) * .33; d = max(d, smoothstep(.90, 1, tn2(frac(w + .37) * float2(9, 150), float2(9, 150)))); }
+        float sp = smoothstep(.965, 1, tn(u * 130, 130)); return float2(.34 * f + .34 * tf(u, 9, 5) + .30 * d + .10 * tn(u * 256, 256), saturate(.40 + .35 * tf(u, 5, 4) + .22 * d - .75 * sp + .12 * f)); }
+    if (k == 17) { // card that has been crumpled once and smoothed out again: flat facets meeting in sharp creases
+        float2 w = u + (float2(tf(u, 5, 2), tf(u + .37, 5, 2)) - .5) * .07; float h = 0, a = .5; float per = 5; [loop] for (int i = 0; i < 3; i++) { float3 v = tv(w + i * .21, per); h += a * (v.z * .5 + v.x * .9); a *= .45; per = per * 2 + 1; } float3 c = tv(w, 5); return float2(h, .5 + .5 * smoothstep(.05, 0, c.y)); }
     float3 v = tv(u, 9); return float2(.6 * smoothstep(0, .12, v.y) + .2 * v.z + .2 * tf(u, 20, 3), .3 + .5 * v.z);
 }
 cbuffer Post { float4 gP; float4 gQ; };
-static const float RELIEF[16] = {.05, .085, .075, .022, .03, .045, .05, .010, .012, .02, .022, .06, .018, .012, .008, .02};
+static const float RELIEF[18] = {.05, .085, .075, .022, .03, .045, .05, .010, .012, .02, .022, .06, .018, .012, .008, .02, .0036, .05};
 struct DOut { float4 pos : SV_POSITION; float2 uv : UV0; };
 Texture2D gHeight;
 float4 psHeight(DOut i) : SV_TARGET { return float4(stuff(int(gP.x + .5), i.pos.xy / gP.y), 0, 1); }
@@ -173,6 +216,8 @@ float2 cover(int k, inout float3 n, float3 wp, float size, float bend) {
 float2 lay(int k, inout float3 n, float2 p, float size, float bend) { float4 a = gDet.Sample(gDet_sampler, float3(p / size, k)), b = gDet.Sample(gDet_sampler, float3(float2(p.y, -p.x) / (size * 4.7) + .37, k)); float2 g = (a.xy - .5) * 2, h = (b.xy - .5) * 2; n = normalize(n + float3(g.x - h.y * .6, 0, g.y + h.x * .6) * bend); return a.zw * .62 + b.zw * .38; }
 
 // ---------------------------------------------------------------- lighting
+float3 washed(float3 c, float3 w) { float4 k = lerp(gWa, gWb, turned(w)); return lerp(dot(c, float3(.3, .59, .11)), c, k.a) * k.rgb; }
+float lanterns(float3 w) { return lerp(gBk.z, gBk.w, turned(w)); }
 struct Surf { float3 alb, n; float rough, metal, ao, coat, wrap; float3 emis, sss; float thin, rim; }; // sss = colour of light that got inside, thin = how easily it comes out the far side
 float D_GGX(float nh, float a) { float a2 = a * a; float d = nh * nh * (a2 - 1) + 1; return a2 / (PI * d * d + 1e-5); }
 float V_Sm(float nv, float nl, float a) { float k = a * .5 + .0001; return .25 / ((nv * (1 - k) + k) * (nl * (1 - k) + k)); }
@@ -198,6 +243,14 @@ float3 shade(Surf s, float3 wp, float2 px, float ssao) {
 float3 fog(float3 c, float3 wp) { float3 d = wp - gCam.xyz; float L = length(d); d /= max(L, .001); float f = saturate((L - gFog.w) / (gFog2.x - gFog.w)); f = f * f * .92; float low = (frac(gMir.w) > .4 ? .25 : 1) * gFog2.y * (1 - exp(-L * .012)) * saturate(exp(-max(0, wp.y - gFx.w) * .09)); f = 1 - (1 - f) * (1 - low); float s = pow(saturate(dot(d, normalize(float3(gSun.x, .3, gSun.z)))), 6); float3 fc = gFog.rgb + gSunCol.rgb * s * .28 * (1 - gSkyB.w); return lerp(c, fc, f); }
 float3 bump(float3 n, float3 wp, float2 p, float s, float k) { float e = .35 / s; float h = vnoise(p * s), hx = vnoise((p + float2(e, 0)) * s), hz = vnoise((p + float2(0, e)) * s); return normalize(n + float3(h - hx, 0, h - hz) * k); }
 
+/** Card, cut and folded. Fibres and old creases bend the light a little, light soaks in and comes out the far side, cut edges stay pale. */
+void paper(inout Surf s, float3 p, float3 wp, int m, float dist, float3 tint) {
+    float fd = saturate(1.25 - dist / 70.), cd = saturate(1.3 - dist / 150.); float3 n0 = s.n; float2 a = cover(16, s.n, p, 1.9, .55 * fd), c = cover(17, s.n, p + 3.7, 7.5, (m == 20 ? 1.3 : .30) * cd);
+    if (m == 18) s.alb *= tint; else if (m == 19) s.alb *= lerp(tint, 1, .45); s.alb *= lerp(1, (.74 + .36 * a.y) * (.88 + .20 * a.x), .35 + .65 * fd) * lerp(1, .97 + .07 * c.y, cd); s.rough = .86 - .14 * a.x; s.metal = 0; s.coat = 0; s.ao *= lerp(1, saturate(.72 + .5 * a.x), fd * .5); s.wrap = .12; s.sss = s.alb * .30; s.thin = .55; s.rim = .3;
+    if (m == 20) { s.metal = .92; s.rough = .30 + .2 * (1 - a.x); s.sss = 0; s.thin = 0; s.alb = max(s.alb, float3(.55, .34, .07)); s.rim = 0; }
+    s.alb = washed(s.alb, wp); s.sss = washed(s.sss, wp);
+    if (m == 17) { float g = lanterns(wp), nv = saturate(dot(n0, normalize(gCam.xyz - wp))); s.emis = pow(max(s.alb, 1e-4), lerp(1.7, 1.15, nv)) * g * lerp(.8, 2.6, nv) * (.82 + .3 * a.y); s.sss = s.alb; }
+}
 /** The Blender scenery: the last finish channel names the surface, and every surface has its own size, bumps and way with light. */
 void scenery(inout Surf s, VOut i, int m, float near, float dist) {
     static const float SIZE[16] = {1, 3.2, 1.7, 1.5, 3, 1.1, 2.4, 1.6, .9, 2.2, 1.6, 1.8, 2, 1.4, .8, 1.6}, BEND[16] = {0, 1.25, 1.5, .9, .8, .55, 1.1, .7, .5, .9, .8, 1.1, .8, .6, .35, .8};
@@ -215,12 +268,39 @@ float4 lava(float3 wp) {
 }
 /** Something that shines: hottest where it faces you, deeper in colour towards its edges, so it keeps its shape and its hue. */
 float3 shine(float3 alb, float3 n, float3 wp, float k) { float nv = abs(dot(normalize(n), normalize(gCam.xyz - wp))); return pow(max(alb, 1e-4), lerp(1.55, 1.12, nv)) * k * lerp(.42, 1.12, nv * nv); }
+/** The road of the book: warm card, squared and crayoned, inked by hand and folded every few metres. x = -1..1 across, y = metres along. */
+void paperRoad(inout Surf s, float2 u, float hw, float3 wp, float dist) {
+    float lat = u.x * hw, y = u.y, fd = saturate(1.2 - dist / 90.), e = fwidth(lat) + .004, ey = fwidth(y) + .004; float2 a = lay(16, s.n, wp.xz, 1.9, .5 * fd); float cr = vnoise(float2(lat * 2.6 + y * .7, y * .55)) * .6 + vnoise(float2(lat * 7 + y * 1.6, y * 1.3)) * .4; float3 k = float3(.70, .515, .315) * (.86 + .24 * cr) * (.93 + .12 * fbm(wp.xz * .16));
+    float2 g = abs(frac(float2(lat, y) / 1.8 + .5) - .5) * 1.8; float ln = max(smoothstep(.028 + e, .012, g.x), smoothstep(.028 + ey, .012, g.y)) * saturate(1.3 - max(e, ey) * 9); k = lerp(k, float3(.32, .52, .80), ln * .26);
+    float wob = (sin(y * .55) + .5 * sin(y * 1.27)) * .035, l2 = abs(lat) + wob; float ink = max(smoothstep(.10 + e, .07, abs(l2 - (hw - .55))), smoothstep(.045 + e, .02, abs(l2 - (hw - .92)))) * (.75 + .25 * vnoise(float2(y * 3, lat * 9))); k = lerp(k, float3(.105, .135, .23), ink * .9);
+    float d = frac(y / 8.6), dash = smoothstep(.155 + e, .13, abs(lat + sin(y * .9) * .03)) * smoothstep(0, ey / 8.6 + .004, d - .06 - .01 * lat) * smoothstep(0, ey / 8.6 + .004, .60 - d + .012 * lat); k = lerp(k, float3(.97, .93, .84), dash * (.86 + .14 * cr));
+    float f = (frac(y / 17.2) - .5) * 17.2; k = lerp(k, k * .70, exp(-pow(f - .055, 2) * 900) * fd); k = lerp(k, float3(.93, .87, .76), exp(-pow(f + .05, 2) * 700) * .55 * (.5 + .5 * cr)); k *= 1 - .10 * smoothstep(1.6, 0, abs(f)) * step(0, f);
+    s.alb = k * (.80 + .28 * a.y); s.rough = .84 - .2 * a.x; s.ao *= lerp(1, saturate(.75 + .45 * a.x), .5 * fd); s.sss = s.alb * .3; s.thin = .3; s.rim = .3; s.wrap = .06; s.alb = washed(s.alb, wp);
+    if (gSkyC.w > .01) { float w = gSkyC.w, pud = smoothstep(.47, .62, fbm(wp.xz * .13 + 3) - (a.x - .4) * .08) * w; s.alb *= lerp(1, .70, w); s.rough = lerp(s.rough * lerp(1, .55, w), .06, pud); s.coat = max(pud, .35 * w); s.n = normalize(lerp(s.n, float3(0, 1, 0), pud * .9)); }
+}
+/** The sea of the book: strips of blue card with scalloped edges sliding over one another, varnished so the harbour stands in them upside down. */
+void paperSea(inout Surf s, VOut i, float dist) {
+    float t = gBk.y; float2 p = i.wp.xz; const float R = 5.2; float fw = max(fwidth(p.x), fwidth(p.y)), id = floor(p.y / R);
+    #define SC(j) ((j) * R + 2.1 * abs(sin(p.x * .32 + (j) * 1.7 + t * (fmod(abs(j), 2.) < .5 ? .42 : -.42))))
+    float e = SC(id), ii = p.y < e ? id : id + 1; e = SC(ii); float f = SC(ii - 1), a = e - p.y, b = p.y - f; float m = fmod(ii + 300, 3.); float3 k = m < .5 ? float3(.022, .33, .62) : m < 1.5 ? float3(.055, .47, .72) : float3(.014, .235, .50);
+    float2 g = lay(16, s.n, p + ii * 3.1, 2.3, .35 * saturate(1.2 - dist / 60.)), q = lay(17, s.n, p + float2(t * (fmod(abs(ii), 2.) < .5 ? -.9 : .9), 0) + ii * 5.3, 6.5, .20); float slope = (SC(ii) - ((ii) * R + 2.1 * abs(sin((p.x + .1) * .32 + ii * 1.7 + t * (fmod(abs(ii), 2.) < .5 ? .42 : -.42))))) / .1; 
+    float up = smoothstep(1.1, 0, a) * saturate(1.4 - fw * 2); s.n = normalize(s.n + normalize(float3(slope, 0, 1)) * -up * .22); // each edge lifts a little
+    float drop = smoothstep(1.5 + gSun.w * 0, 0, b) ; float rim = smoothstep(.21 + fw, .15, a), lip = smoothstep(.31 + fw, .22, a) * (1 - rim); k *= (.80 + .26 * g.y) * (.95 + .09 * q.y); k *= 1 - .52 * drop * drop; k = lerp(k, k * .45, lip * .5); k = lerp(k, float3(.86, .90, .90) * (.80 + .24 * g.y), rim); float av = smoothstep(.7, 3.2, fw); k = lerp(k, float3(.03, .345, .61) * 1.02, av); s.n = normalize(lerp(s.n, float3(0, 1, 0), av));
+    float ed = abs(i.uv.y), wet = i.uv.z; s.coat = (1 - rim * .7) * .9; s.rough = lerp(.34, .75, rim); s.sss = float3(.05, .26, .34); s.thin = .6; s.rim = .4; s.ao *= 1 - .45 * drop;
+    if (wet > -.5 && ed < 99) { float h = i.wp.y; k = lerp(k, lerp(k, float3(.80, .93, .95), .30), smoothstep(12.2, 11.6, ed)); k = lerp(k, float3(.95, .97, .96), step(11.7, ed) * step(ed, 12.25) * step(.42, frac(i.uv.x * .16)) * saturate(wet * 4)); float cr = smoothstep(.45, 1.05, h / max(gBk.x * 1.15, .3)) * smoothstep(.35, .7, gBk.x) * step(.42, vnoise(float2(i.uv.x * .5, ed * .8))); k = lerp(k, float3(.92, .95, .95), cr * .85); k *= 1 + .16 * clamp(h, -1.2, 1.2); }
+    s.alb = washed(k, i.wp); float ca = caustic(p * .34 + s.n.xz * 2, t * 1.1); s.emis = s.alb * gSunCol.rgb * gSun.w * ca * .55 * (1 - drop * .8) * (1 - gWx.w * .7) * (1 - av);
+}
 float4 psMain(VOut i, bool front : SV_IsFrontFace) : SV_TARGET {
-    int k = int(i.misc.x + .5); if (k <= K_VERGE || k == K_BELT) clip(i.uv.z); float2 px = i.pos.xy; float ssao = gFog2.z > .5 ? 1 : gAO.SampleLevel(gAO_sampler, px * gScreen.zw, 0).r; float dist = distance(i.wp, gCam.xyz), near = saturate(1 - dist / 90.);
+    int k = int(i.misc.x + .5); if (k <= K_VERGE || k == K_BELT || k == K_PROAD || k == K_SCENE) clip(i.uv.z); float2 px = i.pos.xy; float ssao = gFog2.z > .5 ? 1 : gAO.SampleLevel(gAO_sampler, px * gScreen.zw, 0).r; float dist = distance(i.wp, gCam.xyz), near = saturate(1 - dist / 90.);
     Surf s; s.n = normalize(i.n); int mt = int(i.fin.w * 255. + .5); if (!front && (k == K_ROAD || k == K_VERGE || k == K_BELT || k == K_GRASS || (k == K_FOLIAGE && mt != 5))) s.n = -s.n; if (k == K_ROAD || k == K_BELT) s.n *= sign(s.n.y + .0001); float3 up3 = s.n; s.alb = i.tone.rgb * i.tone.rgb * (k == K_SCENE || k == K_FOLIAGE ? 1 : i.tint.rgb); s.rough = i.tone.a; s.metal = i.fin.x; s.ao = i.fin.z; s.coat = 0; s.wrap = 0; s.emis = 0; s.sss = 0; s.thin = 0; s.rim = 0; float2 w = i.wp.xz; int th = int(gHemiB.w + .5);
+    if (k == K_PAGE) { float2 q = i.uv.xy; if (!front) s.n = -s.n; s.alb = float3(.93, .875, .76); s.rough = .9; paper(s, i.wp * .35, i.wp, 16, 20, 1); s.alb = float3(.93, .875, .76) * (.86 + .2 * vnoise(q * float2(60, 9))); float ln = step(.72, frac(q.y * .30)) * step(.16, q.x) * step(q.x, .86) * step(.25, frac(q.y * .031 + floor(q.y * .30) * .37)) * step(.3, vnoise(float2(q.x * 90, floor(q.y * .30) * 7))); s.alb = lerp(s.alb, float3(.30, .29, .34), ln * .55); s.sss = float3(.8, .62, .40); s.thin = 1; return float4(shade(s, i.wp, px, 1), 0); }
     if (k == K_LAVA) { float4 q = lava(i.wp); return float4(fog(q.rgb, i.wp), q.a); }
     const bool dusky = th == 5 || th == 7 || th == 8; float lamp = lerp(1.6, 3.0, dusky ? 1 : max(gSunCol.w, gSkyB.w * .8)); if (k == K_GLOW) return float4(fog(shine(s.alb, i.n, i.wp, 2.9), i.wp), 1);
-    if (k == K_SCENE || k == K_FOLIAGE) {
+    if (k == K_POP || ((k == K_SCENE || k == K_MODEL) && mt >= 16 && mt < 24)) { s.alb = i.tone.rgb * i.tone.rgb; float3 q = k == K_MODEL || k == K_POP ? i.uv : i.wp; if (mt < 16) { scenery(s, i, mt, near, dist); if (mt == 0) s.rough = .5; s.alb = washed(s.alb, i.wp); } else paper(s, q, i.wp, mt, dist, i.tint.rgb); if (k == K_MODEL) s.emis += i.misc.z * s.alb;
+        if (mt == 21 && i.n.y > .9 && th == 11) { float2 g = abs(frac(w / 4.) - .5) * 4., e = fwidth(w) + .004; float ln = max(smoothstep(.05 + e.x, .02, 2. - g.x), smoothstep(.05 + e.y, .02, 2. - g.y)) * saturate(1.3 - max(e.x, e.y) * 1.6); s.alb = lerp(s.alb, washed(float3(.20, .42, .78), i.wp), ln * .5); } }
+    else if (k == K_PROAD) paperRoad(s, i.uv.xy, i.misc.y, i.wp, dist);
+    else if (k == K_PSEA) paperSea(s, i, dist);
+    else if (k == K_SCENE || k == K_FOLIAGE) {
         if (i.fin.y > .5) return float4(fog(shine(s.alb, i.n, i.wp, lamp), i.wp), 1);
         float lo = min(i.tone.r, min(i.tone.g, i.tone.b)), hi = max(i.tone.r, max(i.tone.g, i.tone.b)); if (mt != 4 && mt != 7) s.alb *= lerp(1, i.tint.rgb, saturate((lo - .6) * 6) * saturate(1.15 - (hi - lo) * 7)); // the course paints only what was left white
         scenery(s, i, mt, near, dist); if (s.rough < .3 && s.metal < .5) s.coat = max(s.coat, .8); s.rim = .7; if (th == 4) s.metal = max(s.metal, .15);
@@ -253,9 +333,10 @@ float4 psMain(VOut i, bool front : SV_IsFrontFace) : SV_TARGET {
     else if (k == K_LEAF) { float g = vnoise(i.wp.xz * 3.1 + i.wp.y * 2.3); s.alb *= .72 + .4 * g; s.rough = .78; }
     else if (k == K_MODEL) { float gl = i.fin.y; if (mt > 0 && mt < 16) { float3 on = normalize(cross(ddx(i.uv), ddy(i.uv))); float2 q = cover(mt, on, i.uv, mt == 1 ? 2.4 : 1.2, 0); s.alb *= (.5 + .7 * smoothstep(.05, .6, q.x)) * (.7 + .6 * q.y); if (mt == 4) { s.sss = float3(.16, .26, .42); s.thin = .5; } } s.alb *= lerp(1, .8 + .2 * i.fin.z, step(gl, .5)); if (gl > .5) return float4(shine(s.alb, i.n, i.wp, 3.1) * i.tint.a, 1); if (s.rough < .3 && s.metal < .5) s.coat = 1; if (s.rough > .5) s.wrap = .16; if (s.rough > .9) { float f = vnoise(i.wp.xz * 60. + i.wp.y * 47.); s.alb *= .88 + .24 * f * near; } if (s.metal > .5) s.rough = max(.14, s.rough); if (abs(i.tone.a - .58) < .012) { s.sss = float3(.34, .11, .06); s.thin = .5; } else if (s.rough > .9) { s.sss = s.alb * .25; s.thin = .3; } s.rim = 1; s.emis += i.misc.zzz * s.alb; }
     else if (k == K_LIT && th == 6 && s.rough < .06 && s.metal < .1) { float2 q = w * .55 + float2(0, gCam.w * .12); float a = fbm(q), ax = fbm(q + float2(.12, 0)), az = fbm(q + float2(0, .12)); s.n = normalize(float3(a - ax, .30, a - az)); s.alb *= .7 + .7 * a; s.rough = .07; s.coat = 1; s.sss = float3(.5, .22, .03); s.thin = .5; } // syrup, slowly on the move
+    else if (th > 9 && k != K_LIT) {} // the book's own materials are finished above
     else { float g = fbm(i.wp.xz * .6 + i.wp.y * .4); s.alb *= .84 + .3 * g; if (s.rough < .3 && s.metal < .5) s.coat = .8; if (th == 4) { s.rough = min(s.rough, .5); s.metal = max(s.metal, .25); } s.emis = s.alb * i.misc.z; }
     if (gFog2.z < .5 && gSkyB.w < .5) {
-        if (gSkyC.w > .01 && k != K_ROAD && k != K_GRASS && k != K_RIDGE) { s.alb *= lerp(1, .72, gSkyC.w * step(.5, s.rough)); s.rough = lerp(s.rough, s.rough * .55, gSkyC.w); } // wet things are darker and shinier
+        if (gSkyC.w > .01 && k != K_PROAD && k != K_PSEA && k != K_ROAD && k != K_GRASS && k != K_RIDGE) { s.alb *= lerp(1, .72, gSkyC.w * step(.5, s.rough)); s.rough = lerp(s.rough, s.rough * .55, gSkyC.w); } // wet things are darker and shinier
         if (gWx.y > .01 && k != K_RIDGE) { float up = s.n.y, sn = fbm(i.wp.xz * .55) * .5 + vnoise(i.wp.xz * 5.) * .3; float cov = smoothstep(.62 - gWx.y * .75, .95 - gWx.y * .75, sn + .2) * smoothstep(.35, .75, up) * saturate(gWx.y * 2.2); if (k == K_ROAD) cov *= .72 * smoothstep(.02, .16, abs(abs(i.uv.x - .5) - .2) + .06 * vnoise(w * 3.)); if (k == K_MODEL) cov *= .35; if (k == K_FOLIAGE) cov *= .75; s.alb = lerp(s.alb, float3(.80, .86, .95), cov); s.rough = lerp(s.rough, .85, cov); s.metal *= 1 - cov; s.coat *= 1 - cov; s.emis *= 1 - cov * .7; }
     }
     float3 c = shade(s, i.wp, px, ssao); if (gFog2.z > .5) return float4(c, 0); c += s.alb * gWx.z * float3(.55, .6, .8) * (.5 + .5 * saturate(s.n.y)); return float4(fog(c, i.wp), saturate(dot(s.emis, .333) * 1.4 - .12));
@@ -289,7 +370,7 @@ struct FOut { float4 pos : SV_POSITION; float2 uv : UV0; };
 FOut vsFull(uint id : SV_VertexID) { FOut o; float2 u = float2((id << 1) & 2, id & 2); o.uv = u; o.pos = float4(u * float2(2, -2) + float2(-1, 1), 0, 1); return o; }
 void psNone() {}
 float3 dirOf(float2 px) { float2 u = (px - gRect.xy) / gRect.zw; float4 a = mul(gInvVP, float4(u.x * 2 - 1, 1 - u.y * 2, .5, 1)); return normalize(a.xyz / a.w - gCam.xyz); }
-float4 psSky(FOut i) : SV_TARGET { float3 d = dirOf(i.pos.xy); float3 c = sky(d, 1); if (gSkyB.w < .5) c = lerp(c, gFog.rgb, (1 - smoothstep(-.02, .10, d.y)) * (gHemiB.w > 6.5 && gHemiB.w < 7.5 ? .25 : .7)); return float4(c, 0); }
+float4 psSky(FOut i) : SV_TARGET { float3 d = dirOf(i.pos.xy); float3 c = sky(d, 1); if (gHemiB.w > 9.5) return float4(lerp(c, gFog.rgb, .10) + gWx.z * float3(.5, .55, .75) * .5, saturate((max(c.r, c.b) - 1.9) * .25)); if (gSkyB.w < .5) c = lerp(c, gFog.rgb, (1 - smoothstep(-.02, .10, d.y)) * (gHemiB.w > 6.5 && gHemiB.w < 7.5 ? .25 : .7)); return float4(c, 0); }
 Texture2DMS<float> gDepthMS;
 float psDepthResolve(FOut i) : SV_TARGET { return gDepthMS.Load(int2(i.pos.xy), 0); }
 Texture2DMS<float4> gColorMS;
@@ -339,8 +420,8 @@ float4 psVolMix(FOut i) : SV_TARGET { float2 px = i.pos.xy * .5; float2 dim = gS
 
 // ---------------------------------------------------------------- the mirrored scene, drawn plainly: it is only ever seen in ripples and wet tarmac
 float4 psMirror(VOut i) : SV_TARGET {
-    int k = int(i.misc.x + .5); if (k <= K_VERGE || k == K_BELT) clip(i.uv.z); clip(i.wp.y - gMir.x - (gMir.z > -1e3 ? -.05 : .10)); float3 n = normalize(i.n), v = normalize(gCam.xyz - i.wp); float3 a = i.tone.rgb * i.tone.rgb; int m = int(i.fin.w * 255. + .5); bool sc = k == K_SCENE || k == K_FOLIAGE;
-    if (sc) { float lo = min(i.tone.r, min(i.tone.g, i.tone.b)), hi = max(i.tone.r, max(i.tone.g, i.tone.b)); if (m != 4 && m != 7) a *= lerp(1, i.tint.rgb, saturate((lo - .6) * 6) * saturate(1.15 - (hi - lo) * 7)); } else a *= i.tint.rgb; if (k == K_ROAD || k == K_BELT) a = gTex.Sample(gTex_sampler, float3(i.uv.xy, i.misc.y)).rgb;
+    int k = int(i.misc.x + .5); if (k <= K_VERGE || k == K_BELT || k == K_PROAD || k == K_SCENE) clip(i.uv.z); clip(i.wp.y - gMir.x - (gMir.z > -1e3 ? -.05 : .10)); float3 n = normalize(i.n), v = normalize(gCam.xyz - i.wp); float3 a = i.tone.rgb * i.tone.rgb; int m = int(i.fin.w * 255. + .5); bool sc = k == K_SCENE || k == K_FOLIAGE;
+    if (k == K_PSEA) discard; if (k == K_POP || (m >= 16 && m < 24)) { if (m == 18) a *= i.tint.rgb; else if (m == 19) a *= lerp(i.tint.rgb, 1, .45); a = washed(a, i.wp); if (m == 17) return float4(fog(a * (gHemiA.rgb + lanterns(i.wp) * 2.2), i.wp), 1); } else if (k == K_PROAD) a = washed(float3(.72, .57, .39), i.wp); else if (sc) { float lo = min(i.tone.r, min(i.tone.g, i.tone.b)), hi = max(i.tone.r, max(i.tone.g, i.tone.b)); if (m != 4 && m != 7) a *= lerp(1, i.tint.rgb, saturate((lo - .6) * 6) * saturate(1.15 - (hi - lo) * 7)); } else a *= i.tint.rgb; if (k == K_ROAD || k == K_BELT) a = gTex.Sample(gTex_sampler, float3(i.uv.xy, i.misc.y)).rgb;
     if (k == K_LAVA) return float4(lava(i.wp).rgb, 1); if (k == K_GLOW || i.fin.y > .5) return float4(fog(a * 2.8, i.wp), 1); if (k == K_CLOUD) return float4(lerp(gSkyB.rgb, gSunCol.rgb * gSun.w * .4, .4), 1); float u = n.y * .5 + .5; float nl = saturate(dot(n, gSun.xyz)); float3 c = a * (gSunCol.rgb * gSun.w * nl * (k == K_RIDGE ? .8 : shadow1(i.wp + n * .1)) + lerp(gHemiB.rgb, gHemiA.rgb, u) * i.fin.z); if (k == K_RIDGE) return float4(lerp(c, gFog.rgb, .5), 1);
     [loop] for (int j = 0; j < int(gFog2.w); j++) { float3 l = gL[j].pos.xyz - i.wp; float d2 = dot(l, l), R = gL[j].pos.w; if (d2 < R * R) { float at = 1 - d2 / (R * R); c += a * gL[j].col.rgb * at * at / (1 + d2 * .06) * saturate(dot(n, l) / sqrt(d2) * .8 + .2); } }
     c += a * i.misc.z; return float4(fog(c, i.wp), 1);
@@ -352,7 +433,7 @@ struct ROut { float4 pos : SV_POSITION; float2 uv : UV0; nointerpolation float2 
 ROut vsRain(uint id : SV_VertexID) {
     ROut o; uint n = id / 6, c = id % 6; float2 q = float2((c == 1 || c == 2 || c == 4) ? 1 : -1, (c == 2 || c == 4 || c == 5) ? 1 : -1); float3 h = float3(hash1(float2(n * .173, 1.7)), hash1(float2(n * .311, 7.3)), hash1(float2(n * .097, 3.9))); float mix = gWx2.y / max(gWx.x + gWx2.y, .001); bool sn = frac(h.x * 7.31) < mix; float3 B = float3(34, 20, 34); float t = gCam.w;
     float3 vel = sn ? float3(gWx2.x * .5 + sin(t * .9 + h.x * 40.) * .6, -2.6 - h.z * 1.6, cos(t * .7 + h.y * 40.) * .6) : float3(gWx2.x * 1.1, -21 - h.z * 7, 0); float3 fw = float3(-gView[2][0], 0, -gView[2][2]); float3 ce = gCam.xyz + fw * 11; float3 p = h * B + vel * t; p = ce + (frac((p - ce) / B) - .5) * B;
-    float3 R = float3(gView[0][0], gView[0][1], gView[0][2]), U = float3(gView[1][0], gView[1][1], gView[1][2]); float3 w; if (sn) w = p + (R * q.x + U * q.y) * (.028 + .03 * h.y); else { float3 d = normalize(vel); float3 sd = normalize(cross(d, p - gCam.xyz)); w = p + sd * q.x * .009 + d * q.y * (.28 + .2 * h.x); }
+    float3 R = float3(gView[0][0], gView[0][1], gView[0][2]), U = float3(gView[1][0], gView[1][1], gView[1][2]); float3 w; if (sn) w = p + (R * q.x + U * q.y) * (.028 + .03 * h.y); else { float3 d = normalize(vel); float3 sd = normalize(cross(d, p - gCam.xyz)); w = p + sd * q.x * (gHemiB.w > 9.5 ? .017 : .009) + d * q.y * (.28 + .2 * h.x); }
     o.pos = mul(gVP, float4(w, 1)); o.uv = q; o.k = float2(sn ? 1 : 0, h.y); o.z = o.pos.w; return o;
 }
 float4 psRain(ROut i) : SV_TARGET { float near = saturate((i.z - .9) * .8) * saturate((26 - i.z) * .12); float3 li = gHemiA.rgb * .8 + gSunCol.rgb * gSun.w * .12 + gWx.z * .5; float a = i.k.x > .5 ? smoothstep(1, .3, length(i.uv)) * .85 : saturate(1 - i.uv.x * i.uv.x) * saturate(1 - i.uv.y * i.uv.y) * .30; a *= near; return float4((i.k.x > .5 ? li * 1.25 : li * 1.1 + .10) * a, a * (i.k.x > .5 ? 1 : .3)); }
