@@ -2,6 +2,7 @@ import { Track, clamp, lerp, wrapAngle } from './track.js';
 import { ITEMS, ITEM_IDS, combine } from './roster.js';
 import { rng } from './random.js';
 import { think } from './ai.js';
+import { newBoss, stepBoss, hitBoss } from './boss.js';
 import { gear, stepGadgets, reflect, rebound, START } from './gadgets.js';
 
 export const STEP = 1 / 60;
@@ -20,7 +21,7 @@ export { rng };
  * step(inputs) advances 1/60 s. Things worth showing or hearing are pushed to `events`.
  */
 export class Race {
-  constructor({ def, cls, entries, seed = 1, mode = 'race', laps, mirror = false, order }) {
+  constructor({ def, cls, entries, seed = 1, mode = 'race', laps, mirror = false, order, boss, ease }) {
     this.track = new Track(def, mirror); this.cls = cls; this.mode = mode; this.laps = laps ?? def.laps; this.rnd = rng(seed);
     this.grav = def.grav ?? GRAV; this.time = 0; this.clock = -3.6; this.state = 'count'; this.events = []; this.shots = []; this.drops = []; this.hooks = []; this.slicks = []; this.finishers = []; this.uid = 1; this.countN = 4; this.page = 0; this.order3 = order ?? this.track.chapters.map((_, i) => i); this.track.chapter = this.order3[0]; this.track.swellAmp = this.track.chapters[this.track.chapter].swell ?? 0;
     if (mode === 'trial') { this.track.boxes = []; this.track.rows = []; }
@@ -38,6 +39,7 @@ export class Race {
       if (mode === 'trial') { k.item = 'soda3'; k.uses = 3; }
       return k;
     });
+    if (boss) this.boss = newBoss(this, boss, ease);
     this.rankKarts();
   }
   emit(type, k, extra) { this.events.push({ type, k, ...extra }); }
@@ -66,7 +68,7 @@ export class Race {
     for (const j of this.track.jets) for (const v of j.vents) { const on = this.track.jetOn(j, v, this.time); if (on && !v.was) this.emit('jet', null, { s: j.s, lat: v.lat }); v.was = on; }
     for (const q of this.track.trains) { const n = this.track.trainAt(q, this.time).nose, near = n > -52 && n < 0; if (near && !q.was) this.emit('train', null, { s: q.s }); q.was = near; }
     for (const k of this.karts) this.drive(k, k.human >= 0 && !k.done ? inputs[k.human] ?? blank() : null, dt);
-    this.bump(); this.pickups(dt); this.stepShots(dt); if (this.hooks.length || this.slicks.length) stepGadgets(this, dt); this.rankKarts();
+    this.bump(); this.pickups(dt); this.stepShots(dt); if (this.boss) stepBoss(this, dt); if (this.hooks.length || this.slicks.length) stepGadgets(this, dt); this.rankKarts();
     if (this.state === 'race' && this.isOver()) { this.state = 'over'; this.closeOut(); this.emit('over'); }
   }
   /** The page turns for everybody the moment the leader starts a new lap. Anyone already on a road that closes may finish it. */
@@ -86,6 +88,7 @@ export class Race {
   isOver() {
     const hum = this.karts.filter((k) => k.human >= 0), all = this.karts.every((k) => k.done);
     if (all) return true;
+    if (this.boss?.done && !hum.some((k) => k.done)) return this.time > this.boss.finish + 3.5; // beaten: no need to drive on to the line
     if (hum.length && hum.every((k) => k.done)) return this.time > Math.max(...hum.map((k) => k.finish)) + 3;
     return this.finishers.length >= 1 && this.time > this.finishers[0].finish + (this.patience ?? 75); // nobody waits forever
   }
@@ -321,19 +324,19 @@ export class Race {
   useItem(k, back, fwd) {
     const it = k.item; if (!it || k.spin > 0 || k.comet > 0) return;
     if (--k.uses <= 0) k.item = null; this.emit('use', k, { item: it });
-    const shot = (o) => this.shots.push({ id: this.uid++, by: k, life: 6, path: k.path, s: k.loc.s, ms: k.ms, prog: k.prog, lat: k.loc.lat, vl: 0, x: k.x, y: k.y, z: k.z, ...o }), aim = -Math.sin(wrapAngle(k.a - k.loc.a)), rest = this.karts.filter((o) => o !== k && !o.done);
+    const shot = (o) => this.shots.push({ id: this.uid++, by: k, life: 6, path: k.path, s: k.loc.s, ms: k.ms, prog: k.prog, lat: k.loc.lat, vl: 0, x: k.x, y: k.y, z: k.z, ...o }), aim = -Math.sin(wrapAngle(k.a - k.loc.a)), rest = this.karts.filter((o) => o !== k && !o.done), foe = this.boss && k.human >= 0 && !this.boss.done && this.boss.prog > k.prog; // in a boss race a player's missiles and hens go for the boss
     switch (it) {
       case 'soda': this.boost(k, 1.5, 1.45); break;
       case 'soda3': this.boost(k, 0.95, 1.4); break; // three smaller cans
       case 'banana': case 'banana3': this.drop(k, fwd); break;
       case 'sling': shot({ kind: 'stone', v: back ? -34 : Math.max(k.v, 10) + 40, vl: back ? 0 : aim * (k.v + 40), life: 1.6, mark: rest.filter((o) => { const g = o.prog - k.prog; return o.path === k.path && (back ? g < -3 && g > -45 : g > 3 && g < 50) && Math.abs(o.loc.lat - k.loc.lat - (back ? 0 : aim * g)) < 3.2; }).sort((a, b) => Math.abs(a.prog - k.prog) - Math.abs(b.prog - k.prog))[0] }); break; // a fair shot curls in slightly; a wild one misses
       case 'snow': shot({ kind: 'snow', v: back ? -18 : Math.max(k.v, 10) + 24, vl: back ? 0 : aim * (k.v + 24) }); break;
-      case 'missile': case 'missile3': shot({ kind: 'missile', v: this.cls.speed * 1.85, tgt: rest.filter((o) => o.rank < k.rank).sort((a, b) => b.rank - a.rank)[0], life: 9 }); break;
-      case 'hen': shot({ kind: 'hen', v: this.cls.speed * 2.3, tgt: rest.sort((a, b) => a.rank - b.rank)[0], life: 22 }); break;
+      case 'missile': case 'missile3': shot({ kind: 'missile', v: this.cls.speed * 1.85, tgt: foe ? null : rest.filter((o) => o.rank < k.rank).sort((a, b) => b.rank - a.rank)[0], foe, life: 9 }); break;
+      case 'hen': shot({ kind: 'hen', v: this.cls.speed * 2.3, tgt: foe ? null : rest.sort((a, b) => a.rank - b.rank)[0], foe, life: 22 }); break;
       case 'bubble': k.bubble = 10; this.boost(k, 0.5, 1.25); break;
-      case 'boom': this.boost(k, 0.7, 1.28); for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
+      case 'boom': if (this.boss && k.human >= 0 && Math.abs(this.boss.prog - k.prog) < 18) hitBoss(this, k, 'boom'); this.boost(k, 0.7, 1.28); for (const o of rest) if (Math.hypot(o.x - k.x, o.z - k.z) < 13 && Math.abs(o.y - k.y) < 5) this.hit(o, k, 'boom'); for (const q of this.shots) if (q.by !== k && Math.hypot(q.x - k.x, q.z - k.z) < 16) q.life = 0; for (const g of this.drops) if (Math.hypot(g.x - k.x, g.z - k.z) < 13) g.life = 0; break;
       case 'comet': k.comet = 3.4; k.safe = 3.9; k.spin = 0; break;
-      case 'roar': for (const o of rest) if (o.rank < k.rank) { if (o.bubble > 0) { o.bubble = 0; this.emit('pop', o); } else if (!o.comet) { o.slow = o.assist === 'little' ? 0.8 : 2.0; o.drift = 0; o.driftT = 0; this.emit('roared', o); } } break;
+      case 'roar': if (foe) hitBoss(this, k, 'roar'); for (const o of rest) if (o.rank < k.rank) { if (o.bubble > 0) { o.bubble = 0; this.emit('pop', o); } else if (!o.comet) { o.slow = o.assist === 'little' ? 0.8 : 2.0; o.drift = 0; o.driftT = 0; this.emit('roared', o); } } break;
     }
   }
   /** Slide something along the road, taking the same fork as its target and rejoining the lap at the end. */
@@ -352,9 +355,9 @@ export class Race {
         if (d < 2.4) { this.hit(t, q.by, 'hen'); for (const o of this.karts) if (o !== t && o !== q.by && Math.hypot(o.x - t.x, o.z - t.z) < 7) this.hit(o, q.by, 'hen'); q.life = 0; this.emit('burst', t, { kind: 'hen' }); } continue;
       }
       this.roll(q, q.v * dt); const P = q.path;
-      if (!q.tgt && q.kind !== 'missile') { if (q.mark && q.mark.path === P) q.lat += clamp(q.mark.loc.lat - q.lat, -7 * dt, 7 * dt); q.lat += q.vl * dt; const L = P.limit - 1; if (Math.abs(q.lat) > L) { q.lat = clamp(q.lat, -L, L); q.vl *= -0.8; q.bounce = (q.bounce ?? 0) + 1; if (q.kind === 'stone' || q.bounce > 4) q.life = 0; } }
+      if (!q.tgt && q.kind !== 'missile') { if (q.mark && q.mark.path === P) q.lat += clamp(q.mark.loc.lat - q.lat, -7 * dt, 7 * dt); q.lat += q.vl * dt; const L = P.limit - 1; if (Math.abs(q.lat) > L) { q.lat = clamp(q.lat, -L, L); q.vl *= -0.8; q.bounce = (q.bounce ?? 0) + 1; if ((q.kind === 'stone' && !this.boss) || q.bounce > 4) q.life = 0; } }
       else if (q.tgt && !q.tgt.done) { const g = q.tgt.prog - q.prog; q.lat += clamp((g < 30 && q.tgt.path === P ? q.tgt.loc.lat : P.sample(P.line, q.s)) - q.lat, -12 * dt, 12 * dt); if (g * Math.sign(q.v) < -8) q.life = 0; }
-      else { q.lat += clamp(P.sample(P.line, q.s) - q.lat, -8 * dt, 8 * dt); q.life = Math.min(q.life, 3); }
+      else { q.lat += clamp(P.sample(P.line, q.s) - q.lat, -8 * dt, 8 * dt); if (!q.foe) q.life = Math.min(q.life, 3); }
       const p = P.point(q.s, q.lat); q.x = p.x; q.y = p.y; q.z = p.z; q.a = p.a;
       const high = q.kind === 'hen' && (!q.tgt || q.tgt.prog - q.prog > 26); q.up = (q.up ?? 0) + ((high ? 4.5 : 0) - (q.up ?? 0)) * Math.min(1, 5 * dt); // the hen flies over everyone until she reaches the leader
       if (!high) for (const k of this.karts) {
@@ -375,7 +378,7 @@ export class Race {
     o.forEach((k, i) => (k.rank = i + 1)); this.order = o;
     const hum = this.karts.filter((k) => k.human >= 0 && !k.done), ref = hum.length ? Math.max(...hum.map((k) => k.prog)) : null;
     for (const k of this.karts) k.ai.band = ref === null ? 1 : 1 + clamp((ref - k.prog) / this.cls.ease, -this.cls.band[0], this.cls.band[1]); // rivals ease off when far ahead, push when behind
-    const field = o.filter((k) => k.assist !== 'little' && !k.done), pace = field[Math.min(2, field.length - 1)];
+    const field = o.filter((k) => k.assist !== 'little' && !k.done), pace = this.boss && !this.boss.done ? this.boss : field[Math.min(2, field.length - 1)];
     for (const k of this.karts) if (k.assist === 'little') k.help = !pace ? 1 : clamp(1.05 + (pace.prog - k.prog) / 110, 0.93, 1.24); // the autopilot aims for a place near the front, never a runaway win
   }
 }

@@ -20,6 +20,7 @@ export function think(race, k, inp, dt, quiet = false) {
   if (!quiet && !k.item && k.roll <= 0) for (const r of T.rows) if (here(r)) { const g = R.delta(rs - look, r.s); if (g > 4 && g < 45) { const b = r.boxes[(k.id * 7) % r.boxes.length]; if (b.off <= 0) lat = b.lat; } }
   if (per.coin && k.coins < 10) { let best = 40; for (const c of T.coins) if (c.off <= 0 && here(c)) { const g = R.delta(rs - look, c.s); if (g > 3 && g < best) { best = g; lat = c.lat; } } }
   if (R === T) for (const h of T.hazards) if (T.here(h)) { const g = T.delta(rs - look, h.s); if (g > 1 && g < see + 6) dodge(h, T.hazardLat(h, race.time + g / Math.max(12, k.v)), h.r + 2.4); }
+  if (race.boss && R === T) for (const q of race.boss.slams) if (q.t < 0.3 && q.t > -q.warn + 0.35) dodge(q, q.lat, q.r + 1.6); // everybody takes a moment to notice the ring
   for (const g of race.drops) if (here(g)) dodge(g, g.lat, 2.6);
   for (const g of race.slicks) if (here(g) && (g.id * 7 + k.id) % 5 < 2) dodge(g, g.lat, g.r + 1.4); // only some spot the oil in time
   inp.wait = false;

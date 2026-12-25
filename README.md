@@ -33,6 +33,13 @@ A course is a page of the book, told in three laps. The page turns for everybody
 ## Draw your own course (`src/sim/draw.js`)
 A finger's loop on squared paper becomes a course: tight bends are opened up, roads that touch are pushed apart, a crossing becomes a bridge, then a lake, a gap to fly over, jumps, parcels and coins are added, and a computer driver test-drives it before it is offered. The drawing (48 points and a name) is the only thing stored, as 130 letters, so it fits in a link: `?draw=<code>`, or `?draw=<code>&go` to start racing at once. Names come from a list, so a link can't carry anybody's text. Up to twelve are kept on the device. *Surprise me* makes one up, for TVs and controllers.
 
+## Story mode, bosses and stickers
+- `src/sim/tale.js`: nine stops on a folded map, each with two or three comic panels. A race lets you on once you have finished it; a boss has to be beaten, and gets slower with every loss (`ease`), so nobody gets stuck.
+- `src/sim/boss.js`: Captain Inkling (octopus), Old Flutterwick (dragon kite), Miss Quillfeather (heron librarian). A boss runs the lap at a pace that stretches with the players, and strikes at the road; a red ring shows where, more than a second ahead. Side roads, planes and a hop are safe. Items and bananas daze a boss. Win = a player is home first.
+- `src/view/bosses.js`: how they look. They turn to face whoever is nearest, and fade when they would block the view.
+- `src/sim/stickers.js`: 24 stickers. They open papers for the boat and plane (`folds.js`) and hats (`src/view/hats.js`), chosen in the kart workshop.
+- Tests: `tests/tale.test.mjs` plays every boss at every speed. Test links: `?track=harbour&boss=octopus`, `?track=x&mode=tale&stop=0..8`.
+
 ## The paper look (`src/view/paper.js`)
 One material for all card: grain, chapter colours and the pop-up folding are done on the graphics chip. `Paper` cuts and folds shapes; `World.pops` puts up many copies in one draw call. `themes.js` holds colours, chapters and scenery per page; `folds.js` the boat and plane. Version 3 needs about a third fewer draw calls than version 2.
 

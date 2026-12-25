@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { character, pose, dizzy } from './characters.js';
 import { mesh, has } from './models3d.js';
+import { wear } from './hats.js';
 /**
  * The character select: every driver standing up, doing the one thing that is most them.
  * A move returns where the hips, hands, feet and head should be at time t (seconds since they were picked).
@@ -28,8 +29,8 @@ const MOVES = {
 };
 const HIP = { luna: 0.42, chicken: 0.42, trex: 0.5, bear: 0.46, bluejay: 0.44, mads: 0.5, patrick: 0.66, horse: 0.66, nick: 0.62, sarah: 0.62, matt: 0.62, adam: 0.6 }, Z = new THREE.Vector3(0, 0, 1);
 /** A driver on their feet. `act(dt)` moves them; `again()` starts their move from the top. */
-export function standing(d) {
-  const g = character(d, true), rig = g.userData.rig, c = rig.c, root = new THREE.Group(), all = new THREE.Group(), hips = new THREE.Group(), hy = HIP[d.id] ?? 0.58; hips.add(g); all.add(hips); root.add(all); root.scale.setScalar(1.52);
+export function standing(d, hat) {
+  const g = character(d, true), rig = g.userData.rig, c = rig.c, root = new THREE.Group(), all = new THREE.Group(), hips = new THREE.Group(), hy = HIP[d.id] ?? 0.58; wear(rig, hat); hips.add(g); all.add(hips); root.add(all); root.scale.setScalar(1.52);
   const legs = [1, -1].map((s) => { const leg = mesh(d.id + '.leg'), foot = mesh(d.id + '.foot'); foot.scale.x = s; const h = new THREE.Vector3(s * (d.id === 'trex' ? 0.19 : d.id === 'bear' ? 0.16 : 0.125) * c.w, -0.03, 0); all.add(leg, foot); return { leg, foot, h, s, a: new THREE.Vector3(), b: new THREE.Vector3() }; });
   let board = null, spark = null; if (has(d.id + '.board')) { board = mesh(d.id + '.board'); all.add(board); } let t = 0; const cur = { x: 0, y: 0, rz: 0, ry: 0 }, V = new THREE.Vector3();
   const act = (dt) => {
