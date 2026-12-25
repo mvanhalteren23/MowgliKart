@@ -13,7 +13,10 @@
   "dependencies": {
     "@fontsource/lilita-one": "^5.0.0",
     "@fontsource/nunito": "^5.0.0",
+    "qrcode-generator": "^1.4.4",
     "three": "^0.187.0"
   },
-  "devDependencies": { "vite": "^6.0.0" }
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
 }

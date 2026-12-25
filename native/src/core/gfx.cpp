@@ -164,7 +164,12 @@ static void drawBatch(const Batch& b, bool far = false) { meshBuffers(b.dyn); au
 static void full(const char* n) { use(n); X->Draw(DrawAttribs(3, DRAW_FLAG_VERIFY_STATES)); S.draws++; }
 static void rt(ITextureView* r, ITextureView* d, int w, int h) { X->SetRenderTargets(r ? 1 : 0, r ? &r : nullptr, d, TR); Viewport v; v.Width = float(w); v.Height = float(h); X->SetViewports(1, &v, w, h); boundVB1 = nullptr; }
 static void post(float a, float b, float c, float d, float e = 0, float f = 0, float g = 0, float h = 0) { MapHelper<float> m(X, cbPost, MAP_WRITE, MAP_FLAG_DISCARD); float v[8] = {a, b, c, d, e, f, g, h}; memcpy(m, v, 32); }
+/** Times the graphics chip itself. The answer comes a few pictures later, so several questions are in the air at once. */
+static RefCntAutoPtr<IQuery> tq[6]; static bool asked[6]; static int tqi = 0; static float gpuMs = -1;
+static void timeStart() { static bool made = false; if (!made) { made = true; if (D->GetDeviceInfo().Features.DurationQueries) for (auto& q : tq) { QueryDesc d(QUERY_TYPE_DURATION); d.Name = "picture time"; D->CreateQuery(d, &q); } } if (!tq[0]) return; for (int i = 0; i < 6; i++) { QueryDataDuration d; if (asked[i] && tq[i]->GetData(&d, sizeof d)) { asked[i] = false; if (d.Frequency) gpuMs = float(double(d.Duration) * 1000. / double(d.Frequency)); } } if (!asked[tqi]) X->BeginQuery(tq[tqi]); }
+static void timeEnd() { if (!tq[0] || asked[tqi]) return; X->EndQuery(tq[tqi]); asked[tqi] = true; tqi = (tqi + 1) % 6; }
 void present(ITextureView* out, double t) {
+    timeStart();
     S = Stats(); now = t; auto& od = out->GetTexture()->GetDesc(); int OW = od.Width, OH = od.Height; if (P.count("ui") == 0) { const float k[4] = {.05f, .23f, .27f, 1}; X->SetRenderTargets(1, &out, nullptr, TR); X->ClearRenderTarget(out, k, TR); return; }
     size(std::max(320, int(OW * scale + .5f)), std::max(180, int(OH * scale + .5f)));
     if (!Vs.empty()) {
@@ -205,8 +210,8 @@ void present(ITextureView* out, double t) {
         rt(out, nullptr, OW, OH); X->ClearRenderTarget(out, z4, TR); for (auto& c0 : cbs) { auto& v = Vs[vi++]; if (c0.fog2[2] > .5f) continue; ViewCB c = c0; float kx = float(OW) / TW, ky = float(OH) / TH; c.rect[0] *= kx; c.rect[1] *= ky; c.rect[2] *= kx; c.rect[3] *= ky; c.screen[0] = float(OW); c.screen[1] = float(OH); c.screen[2] = 1.f / OW; c.screen[3] = 1.f / OH; { MapHelper<ViewCB> m(X, cbView, MAP_WRITE, MAP_FLAG_DISCARD); *m = c; } post(.135f, 0, 0, 0, .01f, .05f, .06f, v.fade); Viewport q; q.TopLeftX = c.rect[0]; q.TopLeftY = c.rect[1]; q.Width = c.rect[2]; q.Height = c.rect[3]; X->SetViewports(1, &q, OW, OH); full("final"); }
     } else { const float k[4] = {.012f, .04f, .055f, 1}; rt(out, nullptr, OW, OH); X->ClearRenderTarget(out, k, TR); { MapHelper<ViewCB> m(X, cbView, MAP_WRITE, MAP_FLAG_DISCARD); memset(static_cast<void*>(m), 0, sizeof(ViewCB)); } }
     if (!U.empty() && fontT && iconT) { size_t n = std::min<size_t>(U.size(), UCAP); { MapHelper<UiV> m(X, ub, MAP_WRITE, MAP_FLAG_DISCARD); memcpy(m, U.data(), n * sizeof(UiV)); } rt(out, nullptr, OW, OH); use("ui"); IBuffer* q[] = {ub}; X->SetVertexBuffers(0, 1, q, nullptr, TR, SET_VERTEX_BUFFERS_FLAG_RESET); X->Draw(DrawAttribs(uint32_t(n), DRAW_FLAG_VERIFY_STATES)); boundVB1 = nullptr; }
-    X->EnqueueSignal(fence, ++fenceAt); X->Flush(); if (fenceAt > 2) fence->Wait(fenceAt - 2); // the graphics chip is never more than two pictures behind
-    U.clear(); dyn.clear(); parts.clear(); S.w = TW; S.h = TH; S2 = S;
+    timeEnd(); X->EnqueueSignal(fence, ++fenceAt); X->Flush(); { auto w0 = std::chrono::steady_clock::now(); if (fenceAt > 2) fence->Wait(fenceAt - 2); S.wait = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - w0).count(); } // the graphics chip is never more than two pictures behind
+    U.clear(); dyn.clear(); parts.clear(); S.w = TW; S.h = TH; S.gpu = gpuMs; S2 = S;
 }
-void shutdown() { P.clear(); for (auto* t : {&colorMS, &depthMS, &depth1, &ao, &ao2, &hdr, &shaft, &vol, &mir, &mirZ}) *t = Target(); for (auto& t : bloom) t = Target(); shadowDSV.clear(); shadowRaw.Release(); detailT.Release(); texArr.Release(); shadowT.Release(); fontT.Release(); iconT.Release(); vb.Release(); ib.Release(); sb.Release(); db.Release(); pb.Release(); ub.Release(); cbView.Release(); cbCas.Release(); cbPost.Release(); SF.Release(); fence.Release(); X.Release(); D.Release(); }
+void shutdown() { for (auto& q : tq) q.Release(); P.clear(); for (auto* t : {&colorMS, &depthMS, &depth1, &ao, &ao2, &hdr, &shaft, &vol, &mir, &mirZ}) *t = Target(); for (auto& t : bloom) t = Target(); shadowDSV.clear(); shadowRaw.Release(); detailT.Release(); texArr.Release(); shadowT.Release(); fontT.Release(); iconT.Release(); vb.Release(); ib.Release(); sb.Release(); db.Release(); pb.Release(); ub.Release(); cbView.Release(); cbCas.Release(); cbPost.Release(); SF.Release(); fence.Release(); X.Release(); D.Release(); }
 }

@@ -30,6 +30,8 @@ std::vector<UiV>& ui();
 void fontAtlas(const uint8_t* a8, int w, int h); void iconAtlas(const uint8_t* rgba, int w, int h);
 void present(Diligent::ITextureView* rtv, double t);
 void quality(float scale, int level); void flip(); extern void (*touch)(); void resize(int w, int h); // flip = hand the finished description of a picture to the renderer; touch = called before anything the renderer may be reading is changed
-struct Stats { int draws = 0; float mtris = 0; int w = 0, h = 0; int res = 0; }; Stats stats();
+struct Stats { int draws = 0; float mtris = 0; int w = 0, h = 0; int res = 0; float gpu = -1, wait = 0; }; // wait = time spent standing still for it
+ // gpu = how long the graphics chip really worked on a recent picture, in ms; -1 when it cannot say
+ Stats stats();
 void shutdown();
 }

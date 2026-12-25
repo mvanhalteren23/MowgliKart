@@ -22,6 +22,8 @@ struct Host {
     int console = 0;                                              // 0 anything else, 1 Series S, 2 Series X
     bool fast = false; int hz = 60;                               // can this TV and console do 120 pictures a second, and what is it doing now
     std::function<void(int hz)> rate = [](int) {};                // ask the TV for another speed
+    std::function<void(double& used, double& most)> memory = [](double& u, double& m) { u = m = 0; }; // megabytes in use, and the most this app may have
+    std::string version = "dev";
     std::function<Diligent::ITextureView*()> target; std::function<void()> show; // used when drawing runs on its own processor core
 };
 namespace app {
@@ -31,6 +33,7 @@ void frame(double dt, const Pad* pads, Diligent::ITextureView* rtv);
 void size(int w, int h, int hz);                                 // the TV changed its picture size or speed
 void idle();                                                      // wait until nothing is being drawn
 void suspend(bool on);
+void note(const char* problem);                                    // something went wrong: kept for the problem log, from any thread
 void eval(const char* js);                                        // test hook
 void shutdown();
 }

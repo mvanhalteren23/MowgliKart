@@ -77,7 +77,14 @@ jobs:
           cmake -S native -B out -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build out --target karttest -- -k 0 || exit /b 1
           mkdir shots
-          out\karttest.exe native\assets\ shots\ native\tools\ci.txt
+          out\karttest.exe native\assets\ shots\ native\tools\ci.txt || exit /b 1
+          mkdir checkup
+          out\karttest.exe native\assets\ checkup\ native\tools\checkup.txt || exit /b 1
+          if not exist checkup\done.txt (echo the check-up did not finish & exit /b 1)
+          if exist checkup\problems.txt (type checkup\problems.txt & exit /b 1)
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: checkup, path: checkup, if-no-files-found: ignore }

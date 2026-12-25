@@ -1,0 +1,6 @@
+# Every course and every way of playing, a few pictures each. Leaves code.txt (read it with report.mjs), log.json, and problems.txt if anything went wrong.
+size 640 360
+pad 0
+run 0.03
+js T.log.clear();T.checkup({frames:2,parts:2,leap:300,done:(l)=>{const p=Object.values(l.issues).filter((q)=>['script','engine','stuck'].includes(q.kind));if(p.length)N.put('problems.txt',JSON.stringify(p,null,1));N.put('code.txt',l.code(1e9).join('\n'));N.put('done.txt','done');}});
+until done.txt 2400

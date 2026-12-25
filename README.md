@@ -86,6 +86,16 @@ Little Driver karts ignore slippery weather and spin rather than tumble. Time Tr
 
 **Work on it**: `node native/tools/bundle.mjs` bundles `native/js` into `native/assets/game.js`; `native/tools/bake.py` exports the courses from the web version; the `karttest` target runs scripts without a window on Linux or Windows. `src/sim/live.js` holds the living-course rules, `src/sim/modes.js` battles, bosses and arenas, `native/src/core/phys.cpp` the Jolt side, `native/js/{sky,giants,physics,rewards}.js` the rest. `art/extras.py` models the giants, props, hats and prize karts; `art/stickers.py` photographs them for the book. `art/scenery.py` models every tree, rock, building, mountain, barrier and fan (near and far versions) into `scenery.bin`; `native/js/scenery.js` stands them where the course files say. Surface bumps are not shipped as pictures: `psDetail` in `kart.hlsl` works them out from noise at start-up.
 
+### Performance and problem log (`native/js/log.js`, `native/js/report.js`)
+Every race measures itself: time per picture, graphics chip, processor, sharpness, stutters, memory and the heaviest part of the lap, filed by course and mode. Script and drawing errors, sudden stops, computer drivers who get stuck and anything a player marks with the View button go in the same log. It stays on the console; nothing is sent anywhere.
+
+* **Settings > Performance log > Run the check-up** drives every course and mode by itself at full quality.
+* **Code for Claude** turns the log into QR codes. `node native/tools/report.mjs photo.jpg` (or the copied text, or `log.json`) prints what it means; add `--before old.txt` to compare two versions.
+* `karttest native/assets/ out/ native/tools/checkup.txt` does the same without a screen. The Windows build runs it every time and fails on any script error, drawing error or stuck driver.
+
+### Set pieces and obstacles (`art/land.py`, `native/js/life.js`)
+Waterfalls, landmarks and everything in the way on the road are Blender models. `life.js` finds room for them from the shape of the ground, keeps the view from the road clear, and moves them.
+
 ## Modes
 Every race has ten racers: one to four people, the rest driven by the computer. Grand Prix (Family Cup, Wild Cup or the ten-race Grand Tour, trophies per speed), Quick Race, Watch a Race (all ten are computer drivers; left/right picks who to follow, A hands the camera back to the director), Time Trial with a ghost of your best run. Speeds: Chill, Zippy, Wild. Mirror mode.
 

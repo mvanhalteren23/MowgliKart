@@ -1,0 +1,50 @@
+// The game's own notebook: how fast every race really ran on every course and in every mode, where it stuttered, what went wrong and where.
+// It is kept beside the saved game, shown under Settings, and squeezed into a code a phone can read, so it can be sent to whoever is improving the game.
+const V = 1, BINS = 240, STEP_MS = 0.25, SECT = 16, NOW = ['ms', 'gpu', 'js', 'draw'];
+/** Counts how often each length of time came up; enough to answer "how slow were the slowest few" without keeping every picture. */
+class Hist { constructor() { this.b = new Uint32Array(BINS); this.n = 0; this.sum = 0; this.max = 0; } add(v) { if (!(v >= 0)) return; this.b[Math.min(BINS - 1, Math.floor(v / STEP_MS))]++; this.n++; this.sum += v; if (v > this.max) this.max = v; } avg() { return this.n ? this.sum / this.n : -1; } at(p) { if (!this.n) return -1; let c = 0; const want = this.n * p; for (let i = 0; i < BINS; i++) { c += this.b[i]; if (c >= want) return i === BINS - 1 ? this.max : (i + 1) * STEP_MS; } return this.max; } }
+const r1 = (v) => Math.round(v * 10) / 10, clip = (s, n) => String(s).replace(/[|\n\r]+/g, ' ').slice(0, n);
+export const MODES = { single: 'Race', cup: 'Grand Prix', trial: 'Time Trial', battle: 'Battle', boss: 'Boss Hunt', watch: 'Watch' }, MC = { single: 'R', cup: 'G', trial: 'T', battle: 'B', boss: 'H', watch: 'W' };
+export const keyOf = (i) => `${i.course}.${MC[i.mode] ?? '?'}${i.players}${i.mirror ? 'm' : ''}${i.extra ? '.' + i.extra : ''}`;
+export class Log {
+  /** io: { put(name, text), get(name) } for files, and a clock in ms. */
+  constructor(io, clock, device = {}) { this.io = io; this.clock = clock; this.dev = device; this.crumbs = []; this.cur = null; this.runs = {}; this.issues = {}; this.dirty = false; this.wrote = 0; this.recent = new Float32Array(180); this.ri = 0;
+    try { const d = JSON.parse(io.get('log.json') ?? 'null'); if (d?.v === V) { this.runs = d.runs ?? {}; this.issues = d.issues ?? {}; } } catch { this.issue('log', 'The old log could not be read', ''); }
+    try { const l = JSON.parse(io.get('live.json') ?? 'null'); if (l && !l.clean) this.issue('stopped', `Stopped without warning${l.at ? ' at ' + l.at : ''}`, l.where, `${(l.crumbs ?? []).join(' > ')} || ${(io.get('boot.log.old') ?? '').slice(-500)}`); } catch { /* half a file: nothing to learn */ } this.alive(false); }
+  /** A short trail of what happened last, so a sudden stop can be traced. */
+  crumb(s) { this.crumbs.push(clip(s, 48)); if (this.crumbs.length > 14) this.crumbs.shift(); }
+  alive(clean) { this.wrote = this.clock(); this.io.put('live.json', JSON.stringify({ clean, where: this.cur?.key ?? this.crumbs.at(-1) ?? 'start', at: this.cur ? Math.round((this.cur.s ?? 0) * 100) + '% of the lap' : '', crumbs: this.crumbs })); }
+  issue(kind, text, where = this.cur?.key ?? this.crumbs.at(-1) ?? '', more = '') { const k = clip(`${kind}|${where}|${text}`, 120), q = (this.issues[k] ??= { kind, where, text: clip(text, 200), more: clip(more, 900), n: 0, v: this.dev.version }); q.n++; q.last = this.dev.version; if (Object.keys(this.issues).length > 60) { const w = Object.entries(this.issues).sort((a, b) => a[1].n - b[1].n)[0][0]; if (w !== k) delete this.issues[w]; } this.dirty = true; return q; }
+  begin(info) { this.end(); this.cur = { ...info, key: keyOf(info), h: Object.fromEntries(NOW.map((k) => [k, new Hist()])), sec: Array.from({ length: SECT }, () => ({ n: 0, g: 0, m: 0 })), hit: [], hits: 0, warm: 0, res: 0, low: 1, full: [0, 0], draws: 0, tris: 0, mem: 0, ev: {}, last: '', s: 0, still: new Map(), st: 0 }; this.crumb('race ' + this.cur.key); this.alive(false); }
+  /** Something happened in the race: counted by kind and by where on the lap. */
+  event(type, s) { const c = this.cur; if (!c) return; c.last = type; const q = (c.ev[type] ??= { n: 0, at: {} }); q.n++; const k = Math.min(SECT - 1, Math.floor(s * SECT)); q.at[k] = (q.at[k] ?? 0) + 1; }
+  /** One picture. m = [ms since the last one, graphics chip, script, drawing], s = where on the lap (0..1), scale = how sharp (1 = full size). */
+  frame(m, s, scale, budget, size) {
+    this.recent[this.ri++ % this.recent.length] = m[0]; const c = this.cur; if (!c) return; c.s = s; if (++c.warm < 40 || (m[0] > 1500 && c.min !== 1)) return; NOW.forEach((k, i) => c.h[k].add(m[i])); c.budget = budget; c.res += scale; c.low = Math.min(c.low, scale); if (size) { c.full = [size[0], size[1]]; c.draws = Math.max(c.draws, size[2]); c.tris = Math.max(c.tris, size[3]); }
+    const q = c.sec[Math.min(SECT - 1, Math.floor(s * SECT))]; q.n++; q.g += m[1] >= 0 ? m[1] : m[0]; q.m = Math.max(q.m, m[0]); if (m[0] > budget * 1.7) { c.hits++; const why = m[2] > budget ? 'script' : m[1] > budget ? 'graphics' : m[3] > budget ? 'drawing' : 'something else'; c.hit.push([Math.round(m[0]), Math.round(s * 100), why, c.last]); c.hit.sort((a, b) => b[0] - a[0]); if (c.hit.length > 6) c.hit.length = 6; } c.last = '';
+  }
+  memory(u, most) { if (this.cur) this.cur.mem = Math.max(this.cur.mem, u); this.most = most; }
+  /** A computer driver who has not moved for a while is a mistake in a course, worth knowing about. l = [id, x, z, place on the lap, may it stand still] */
+  watch(l, t) { const c = this.cur; if (!c) return; for (const [id, x, z, s, ok] of l) { const q = c.still.get(id); if (!q || ok || Math.hypot(q.x - x, q.z - z) > 3) { c.still.set(id, { x, z, t }); continue; } if (t - q.t > 7 && !q.told) { q.told = 1; this.event('stuck', s); this.issue('stuck', `A driver was stuck at ${Math.round(s * 100)}% of the lap`); } } }
+  /** Close the race's page and file it. The newest numbers win, but the worst stutters and all the counts stay. */
+  end(why = '') {
+    const c = this.cur; if (!c) return null; this.cur = null; const n = c.h.ms.n; if (n < (c.min ?? 120)) return null; const b = c.budget, heavy = c.sec.map((q, i) => [q.n > 3 ? q.g / q.n : 0, i]).sort((x, y) => y[0] - x[0])[0], old = this.runs[c.key], o = { course: c.course, mode: c.mode, players: c.players, name: c.name, sky: c.sky, v: this.dev.version, hz: Math.round(1000 / b), n, times: (old?.times ?? 0) + 1, ms: r1(c.h.ms.avg()), p95: r1(c.h.ms.at(0.95)), max: Math.round(c.h.ms.max), gpu: r1(c.h.gpu.avg()), gpu95: r1(c.h.gpu.at(0.95)), js: r1(c.h.js.avg()), js95: r1(c.h.js.at(0.95)), draw: r1(c.h.draw.at(0.95)), res: Math.round((c.res / n) * 100), low: Math.round(c.low * 100), size: c.full, draws: c.draws, tris: r1(c.tris), mem: Math.round(c.mem), load: Math.round(c.load ?? 0), hits: c.hits, worst: c.hit, heavy: Math.round((heavy[1] * 100) / SECT), ev: Object.fromEntries(Object.entries(c.ev).map(([k, q]) => [k, [q.n, +Object.entries(q.at).sort((x, y) => y[1] - x[1])[0][0]]])), late: r1((c.late ?? 0)), why };
+    this.runs[c.key] = o; const k = Object.keys(this.runs); if (k.length > 90) delete this.runs[k[0]]; this.crumb(why || 'race over'); this.dirty = true; this.save(); return o;
+  }
+  tick() { if (this.dirty && !this.cur && this.clock() - this.wrote > 4000) this.save(); else if (this.cur && this.clock() - this.wrote > 30000) this.alive(false); }
+  save(clean = false) { this.dirty = false; this.io.put('log.json', JSON.stringify({ v: V, dev: this.dev, most: this.most, runs: this.runs, issues: this.issues })); this.alive(clean); }
+  clear() { this.runs = {}; this.issues = {}; this.save(); }
+  rows() { return Object.entries(this.runs).map(([key, q]) => ({ key, ...q, ...judge(q) })); }
+  /** Everything as short lines of text, split so each part fits one code. The first line of every part says what it belongs to. */
+  code(room = 1150) {
+    const d = this.dev, R = Object.entries(this.runs).map(([k, q]) => [k, q.hz, q.ms, q.p95, q.max, q.gpu, q.gpu95, q.js95, q.draw, q.res, q.hits, q.heavy, q.draws, q.tris, q.mem, q.load, q.ev.back?.join('@') ?? 0, q.ev.stuck?.join('@') ?? 0, q.worst[0] ? q.worst[0].slice(1, 3).join('@') : ''].join(',')), I = Object.values(this.issues).sort((a, b) => b.n - a.n).slice(0, 14).map((q) => `!${q.kind}|${q.where}|${q.n}|${clip(q.text, 90)}${q.more ? '|' + clip(q.more, 160) : ''}`), all = [...I, ...R], out = [[]]; let left = room;
+    for (const l of all) { if (l.length + 1 > left && out.at(-1).length) { out.push([]); left = room; } out.at(-1).push(l); left -= l.length + 1; } return out.map((l, i) => [`MK${V} ${i + 1}/${out.length} ${d.version} ${['PC', 'S', 'X'][d.console ?? 0]}${d.hz ?? 60} ${Math.round(this.most ?? 0)}MB ${Object.values(this.runs).at(-1)?.size?.join('x') ?? ''}`, ...l].join('\n'));
+  }
+}
+/** What the numbers mean: how much of the time for one picture is used, and whether that leaves room. */
+export function judge(q) { const b = 1000 / q.hz, g = q.gpu95 >= 0 ? q.gpu95 / b : -1, c = Math.max(q.js95 + (q.hz > 100 ? 0 : q.draw), q.draw) / b, use = Math.max(g, c), slow = q.p95 > b * 1.25 || q.res < 85; return { chip: g < 0 ? -1 : Math.round(g * 100), cpu: Math.round(c * 100), word: slow ? 'Too heavy' : use < 0.6 ? 'Room to spare' : use < 0.88 ? 'Good' : 'Just fits', mark: slow ? 3 : use < 0.6 ? 0 : use < 0.88 ? 1 : 2 }; }
+/** Reads the text from one or more codes back into numbers. */
+export function decode(text) {
+  const out = { dev: null, runs: {}, issues: [] }; for (const l of text.split(/\r?\n/).map((q) => q.trim())) { if (!l) continue; if (/^MK\d/.test(l)) { const [, part, version, con, mem, size] = l.split(' '); out.dev = { version, console: con?.[0] === 'X' ? 'Series X' : con?.[0] === 'S' ? 'Series S' : 'PC', hz: +con?.replace(/\D/g, ''), memory: mem, size }; (out.parts ??= []).push(part); continue; }
+    if (l[0] === '!') { const [kind, where, n, t, more] = l.slice(1).split('|'); out.issues.push({ kind, where, n: +n, text: t, more }); continue; } const c = l.split(','); if (c.length < 17) continue; const f = (i) => +c[i], e = (i) => (c[i] === '0' ? null : c[i].split('@').map(Number)); out.runs[c[0]] = { hz: f(1), ms: f(2), p95: f(3), max: f(4), gpu: f(5), gpu95: f(6), js95: f(7), draw: f(8), res: f(9), hits: f(10), heavy: f(11), draws: f(12), tris: f(13), mem: f(14), load: f(15), back: e(16), stuck: e(17), worst: c[18] ?? '' }; } return out;
+}

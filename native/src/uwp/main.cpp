@@ -14,6 +14,7 @@
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.ViewManagement.h>
+#include <winrt/Windows.System.h>
 #include <winrt/Windows.System.Profile.h>
 #include <algorithm>
 #include <chrono>
@@ -33,7 +34,7 @@ using Windows_Storage_AppData = winrt::Windows::Storage::ApplicationData;
 
 static FILE* g_log = nullptr; static std::mutex g_lm;
 static void say(const char* s) { std::lock_guard<std::mutex> l(g_lm); if (g_log) { fputs(s, g_log); fputc('\n', g_log); fflush(g_log); } OutputDebugStringA(s); OutputDebugStringA("\n"); }
-static void DILIGENT_CALL_TYPE onMsg(Diligent::DEBUG_MESSAGE_SEVERITY s, const Diligent::Char* m, const Diligent::Char*, const Diligent::Char*, int) { if (s >= Diligent::DEBUG_MESSAGE_SEVERITY_WARNING) say(m); }
+static void DILIGENT_CALL_TYPE onMsg(Diligent::DEBUG_MESSAGE_SEVERITY s, const Diligent::Char* m, const Diligent::Char*, const Diligent::Char*, int) { if (s >= Diligent::DEBUG_MESSAGE_SEVERITY_WARNING) say(m); if (s >= Diligent::DEBUG_MESSAGE_SEVERITY_ERROR) app::note(m); }
 
 /** 0 something else, 1 Series S, 2 Series X. The numbers are the ones Microsoft gives each console. */
 static int consoleKind() { GAMING_DEVICE_MODEL_INFORMATION g{}; if (FAILED(GetGamingDeviceModelInformation(&g)) || g.vendorId != GAMING_DEVICE_VENDOR_ID_MICROSOFT) return 0; const uint32_t d = uint32_t(g.deviceId); return d == 0x2F7A3DFF || d == 0xDE8A5661 ? 2 : d == 0x1D27FABB ? 1 : 0; }
@@ -63,12 +64,12 @@ struct View : implements<View, IFrameworkViewSource, IFrameworkView> {
         try { Windows::UI::ViewManagement::ApplicationViewScaling::TrySetDisableLayoutScaling(true); Windows::UI::ViewManagement::ApplicationView::GetForCurrentView().SetDesiredBoundsMode(Windows::UI::ViewManagement::ApplicationViewBoundsMode::UseCoreWindow); } catch (...) {}
         if (xbox) { try { if (auto hdmi = Windows::Graphics::Display::Core::HdmiDisplayInformation::GetForCurrentView()) { auto m = hdmi.GetCurrentDisplayMode(); W = std::min(3840, int(m.ResolutionWidthInRawPixels())); H = std::min(2160, int(m.ResolutionHeightInRawPixels())); hz = m.RefreshRate() > 100 ? 120 : 60; fast = modeFor(120) != nullptr; } } catch (...) {} } else { W = int(win.Bounds().Width); H = int(win.Bounds().Height); }
         char b[256]; snprintf(b, sizeof b, "screen %dx%d xbox=%d console=%d hz=%d can120=%d", W, H, xbox, kind, hz, fast); say(b);
-        auto* fac = Diligent::GetEngineFactoryD3D12(); fac->SetMessageCallback(onMsg); fac->LoadD3D12(); Diligent::EngineD3D12CreateInfo ci; ci.GraphicsAPIVersion = {11, 0}; ci.GPUDescriptorHeapDynamicSize[0] = 65536; ci.DynamicHeapPageSize = 16 << 20; ci.NumDynamicHeapPagesToReserve = 3; fac->CreateDeviceAndContextsD3D12(ci, &dev, &ctx); if (!dev) { say("no DirectX 12 device"); return; }
+        auto* fac = Diligent::GetEngineFactoryD3D12(); fac->SetMessageCallback(onMsg); fac->LoadD3D12(); Diligent::EngineD3D12CreateInfo ci; ci.GraphicsAPIVersion = {11, 0}; ci.Features.DurationQueries = Diligent::DEVICE_FEATURE_STATE_OPTIONAL; ci.GPUDescriptorHeapDynamicSize[0] = 65536; ci.DynamicHeapPageSize = 16 << 20; ci.NumDynamicHeapPagesToReserve = 3; fac->CreateDeviceAndContextsD3D12(ci, &dev, &ctx); if (!dev) { say("no DirectX 12 device"); return; }
         snprintf(b, sizeof b, "device %s, %llu MB", dev->GetAdapterInfo().Description, (unsigned long long)((dev->GetAdapterInfo().Memory.LocalMemory + dev->GetAdapterInfo().Memory.UnifiedMemory) >> 20)); say(b);
         Diligent::SwapChainDesc sd; sd.Width = W; sd.Height = H; sd.ColorBufferFormat = Diligent::TEX_FORMAT_RGBA8_UNORM; sd.DepthBufferFormat = Diligent::TEX_FORMAT_UNKNOWN; sd.BufferCount = 3; Diligent::FullScreenModeDesc fs; Diligent::UWPNativeWindow nw{winrt::get_unknown(win)}; fac->CreateSwapChainD3D12(dev, ctx, sd, fs, nw, &sc); if (!sc) { say("no swap chain"); return; }
         { auto* r = sc->GetCurrentBackBufferRTV(); const float k[4] = {0.05f, 0.23f, 0.27f, 1}; ctx->SetRenderTargets(1, &r, nullptr, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION); ctx->ClearRenderTarget(r, k, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION); sc->Present(1); say("first frame"); }
         Host h; h.assets = to_string(Package::Current().InstalledLocation().Path()) + "\\assets\\"; h.save = to_string(Windows_Storage_AppData::Current().LocalFolder().Path()) + "\\"; h.width = int(sc->GetDesc().Width); h.height = int(sc->GetDesc().Height); h.log = say; h.rumble = [this](int i, float lo, float hi, float sec) { if (i < 0 || i > 3) return; std::lock_guard<std::mutex> l(pm); if (!pads[i]) return; try { GamepadVibration v{}; v.LeftMotor = lo; v.RightMotor = hi; pads[i].Vibration(v); quiet[i] = sec; } catch (...) {} };
-        h.console = kind; h.hz = hz; h.fast = fast; std::atomic<int> changed{0}; h.rate = [&changed](int want) { try { auto m = modeFor(want); if (!m) return; Hdmi::HdmiDisplayInformation::GetForCurrentView().RequestSetCurrentDisplayModeAsync(m).Completed([&changed](auto&&, auto&&) { changed = 1; }); } catch (...) { say("the TV refused"); } };
+        h.memory = [](double& u, double& m) { try { using M = Windows::System::MemoryManager; u = double(M::AppMemoryUsage()) / 1048576; m = double(M::AppMemoryUsageLimit()) / 1048576; } catch (...) {} }; try { auto v = Package::Current().Id().Version(); h.version = std::to_string(v.Major) + "." + std::to_string(v.Minor) + "." + std::to_string(v.Build); } catch (...) {} h.console = kind; h.hz = hz; h.fast = fast; std::atomic<int> changed{0}; h.rate = [&changed](int want) { try { auto m = modeFor(want); if (!m) return; Hdmi::HdmiDisplayInformation::GetForCurrentView().RequestSetCurrentDisplayModeAsync(m).Completed([&changed](auto&&, auto&&) { changed = 1; }); } catch (...) { say("the TV refused"); } };
         // at 120 pictures a second there is no time to work out a picture and draw it one after the other, so drawing moves to a core of its own
         bool two = hz > 100; h.target = [this] { return sc->GetCurrentBackBufferRTV(); }; h.show = [this] { sc->Present(1); };
         if (!app::init(h, dev, ctx, fac, sc->GetDesc().ColorBufferFormat)) { say("init failed"); return; }
@@ -87,7 +88,7 @@ struct View : implements<View, IFrameworkViewSource, IFrameworkView> {
     }
 };
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    init_apartment(); try { auto p = to_string(Windows_Storage_AppData::Current().LocalFolder().Path()) + "\\boot.log"; g_log = fopen(p.c_str(), "w"); } catch (...) {} say("start");
+    init_apartment(); try { auto p = to_string(Windows_Storage_AppData::Current().LocalFolder().Path()) + "\\boot.log"; remove((p + ".old").c_str()); rename(p.c_str(), (p + ".old").c_str()); g_log = fopen(p.c_str(), "w"); } catch (...) {} say("start");
     try { CoreApplication::Run(make<View>()); } catch (hresult_error const& e) { say(to_string(e.message()).c_str()); } catch (std::exception const& e) { say(e.what()); } return 0;
 }
 
