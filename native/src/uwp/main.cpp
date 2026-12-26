@@ -27,6 +27,8 @@
 #include <d3d12.h>
 #include "EngineFactoryD3D12.h"
 #include "RenderDeviceD3D12.h"
+#undef near // Windows keeps these two words for itself
+#undef far
 #include "gfx.h"
 using namespace winrt;
 using namespace winrt::Windows::ApplicationModel;
