@@ -21,6 +21,7 @@ cbuffer View {
     float4 gWa, gWb;   // colour wash of those two chapters, a = strength of colour
     float4 gBk;        // height of the waves, race clock, lantern glow before and after
     float4 gRise;      // side roads 1 and 2 standing up, and the gates across them
+    float4 gGlA, gGlB, gGlC; // the block of lamp light: corner and on/off, one over its size, how far the lamps are up (from dusk, night only), rainbow, spare
     Light gL[32];
 };
 #define PI 3.14159265
@@ -227,6 +228,13 @@ float2 cover(int k, inout float3 n, float3 wp, float size, float bend) {
 float2 lay(int k, inout float3 n, float2 p, float size, float bend) { float4 a = gDet.Sample(gDet_sampler, float3(p / size, k)), b = gDet.Sample(gDet_sampler, float3(float2(p.y, -p.x) / (size * 4.7) + .37, k)); float2 g = (a.xy - .5) * 2, h = (b.xy - .5) * 2; n = normalize(n + float3(g.x - h.y * .6, 0, g.y + h.x * .6) * bend); return a.zw * .62 + b.zw * .38; }
 
 // ---------------------------------------------------------------- lighting
+/** Light from lamps that stay put, worked out when the course was loaded (bakeGlow in gfx.cpp). d points to where most of it comes from; the shorter, the more it comes from everywhere. */
+Texture3D gGlowC; SamplerState gGlowC_sampler; Texture3D gGlowD; SamplerState gGlowD_sampler;
+float lanterns(float3 w);
+float3 lamplight(float3 wp, out float3 d) {
+    d = 0; if (gGlA.w < .5) return 0; float3 u = (wp - gGlA.xyz) * gGlB.xyz; if (any(u < 0) || any(u > 1)) return 0; u = u.xzy; float4 a = gGlowC.SampleLevel(gGlowC_sampler, u, 0); if (dot(a.rgb, 1) < .004) return 0; float4 b = gGlowD.SampleLevel(gGlowD_sampler, u, 0); d = b.xyz * 2 - 1;
+    float2 up = gGlC.xy; if (gHemiB.w > 9.5) { float g = lanterns(wp); up = saturate(float2(g / 1.55, (g - 1) * 2)); } float on = b.w < .5 ? lerp(1, up.x, b.w * 2) : lerp(up.x, up.y, b.w * 2 - 1); float t = gCam.w; on *= 1 - a.w * (.30 + .22 * sin(t * 7.3 + wp.x * .7) + .18 * sin(t * 17.1 + wp.z * .9) + .1 * sin(t * 31 + wp.x)); return a.rgb * a.rgb * 16 * on;
+}
 float3 washed(float3 c, float3 w) { float4 k = lerp(gWa, gWb, turned(w)); return lerp(dot(c, float3(.3, .59, .11)), c, k.a) * k.rgb; }
 float lanterns(float3 w) { return lerp(gBk.z, gBk.w, turned(w)); }
 struct Surf { float3 alb, n; float rough, metal, ao, coat, wrap; float3 emis, sss; float thin, rim, fill; }; // sss = colour of light that got inside, thin = how easily it comes out the far side
@@ -250,6 +258,8 @@ float3 shade(Surf s, float3 wp, float2 px, float ssao) {
     if (s.coat > 0) { float fc = (.04 + .96 * pow(1 - nv, 5)) * s.coat; float3 cs = e1 * fc * occ + sun * min(80., D_GGX(nh, .008) * .05) * s.coat * step(0, nl0); c = c * (1 - fc) + cs; }
     if (s.rim > 0) { float fr = pow(1 - nv, 3.5) * ao * s.rim; c += fr * (light * (.10 + .55 * pow(saturate(dot(-v, gSun.xyz) * .5 + .5), 2)) * lerp(.3, 1, sh) + gHemiA.rgb * .5 * (.5 + .5 * n.y)) * lerp(.35, s.alb + .08, .6); }
     [loop] for (int i = 0; i < int(gFog2.w); i++) { float3 l = gL[i].pos.xyz - wp; float d2 = dot(l, l), R = gL[i].pos.w; if (d2 > R * R) continue; float d = sqrt(d2); l /= d; float at = saturate(1 - d2 / (R * R)); at *= at / (1 + d2 * .06); float ln = saturate(dot(n, l) * .8 + .2); float3 lh = normalize(l + v); c += gL[i].col.rgb * at * (dif * (ln + s.sss * s.thin * .5 * (1 - ln)) * lerp(1, ao, .5) + lerp(.04, s.alb, s.metal) * min(20., D_GGX(saturate(dot(n, lh)), max(a, .06))) * ln * .5); }
+    { float3 gd, gc = lamplight(wp + n * .7, gd); float len = length(gd); if (len > .001) { float3 l = gd / len; float ln = lerp(.42, saturate(dot(n, l) * .8 + .2), saturate(len * 1.15)), nh2 = saturate(dot(n, normalize(l + v))); c += gc * (dif * (ln + s.sss * s.thin * .5 * (1 - ln)) * lerp(1, ao, .6) + (lerp(.04, s.alb, s.metal) + .10 * s.coat) * min(12., D_GGX(nh2, max(a, .10))) * ln * len * .5); } }
+    if (int(gHemiB.w + .5) == 5) { float hot = exp(-max(0, wp.y - .6) * .20) * saturate(.62 - n.y * .5); c += dif * float3(3.6, .72, .10) * hot * (.86 + .14 * sin(gCam.w * 1.3 + wp.x * .07 + wp.z * .05)) * lerp(.5, 1, ao); } // the lava lake shines up at everything above it
     return c + s.emis;
 }
 float3 fog(float3 c, float3 wp) { float3 d = wp - gCam.xyz; float L = length(d); d /= max(L, .001); float f = saturate((L - gFog.w) / (gFog2.x - gFog.w)); f = f * f * .92; float low = (frac(gMir.w) > .4 ? .25 : 1) * gFog2.y * (1 - exp(-L * .012)) * saturate(exp(-max(0, wp.y - gFx.w) * .09)); f = 1 - (1 - f) * (1 - low); float s = pow(saturate(dot(d, normalize(float3(gSun.x, .3, gSun.z)))), 6); float3 fc = gFog.rgb + gSunCol.rgb * s * .28 * (1 - gSkyB.w); return lerp(c, fc, f); }
@@ -471,7 +481,7 @@ float4 psVol(FOut i) : SV_TARGET {
     float2 px = i.pos.xy * 2; float z = gDepth.SampleLevel(gDepth_sampler, px * gScreen.zw, 0).r; float3 d = dirOf(px); float cz = -dot(float3(gView[2][0], gView[2][1], gView[2][2]), d); float L = min(z <= 1e-6 ? 1e4 : gProj.z / z / max(cz, .1), 150.); const int N = gMir.w > 2.9 ? 44 : gMir.w > 1.9 ? 26 : 14; float jt = frac(ign(i.pos.xy)), T = 1, prev = 0; float3 c = 0; float cs = dot(d, gSun.xyz);
     float g = .62, ph = (1 - g * g) / pow(abs(1 + g * g - 2 * g * cs), 1.5) * .30 + .22; float3 sun = gSunCol.rgb * gSun.w * ph * (gSkyB.w > .5 ? 1.3 : 1.), amb = lerp(gFog.rgb, gSkyB.rgb, .35) * (gSkyB.w > .5 ? .6 : 1); float mist = gFog2.y * (gSkyB.w > .5 ? .013 : .022) + gWx.x * .0016;
     [loop] for (int k = 0; k < N; k++) { float f = (k + jt) / N; float t = L * f * f, dt = max(t - prev, .001); prev = t; float3 p = gCam.xyz + d * t; float hgt = exp(-max(0, p.y - gFx.w) * .075); float3 q = p * .055 + float3(gCam.w * .12 + gWx2.x * gCam.w * .02, 0, gCam.w * .05); float no = vnoise(q.xz + q.y * .7) * .65 + vnoise(q.xz * 2.7 - q.y * 1.9) * .35; float s = mist * (.12 + hgt) * lerp(1, .25 + 1.5 * no * no * 1.9, saturate(1.2 - t / 120.)); if (gMir.z > -1e3 && p.y < gMir.z) s = 0;
-        float3 li = sun * shadow1(p) + amb; [loop] for (int j = 0; j < min(int(gFog2.w), 10); j++) { float3 l = gL[j].pos.xyz - p; float d2 = dot(l, l), R = gL[j].pos.w; if (d2 < R * R) { float at = 1 - d2 / (R * R); li += gL[j].col.rgb * at * at / (1 + d2 * .06) * .2; } }
+        float3 li = sun * shadow1(p) + amb; [loop] for (int j = 0; j < min(int(gFog2.w), 10); j++) { float3 l = gL[j].pos.xyz - p; float d2 = dot(l, l), R = gL[j].pos.w; if (d2 < R * R) { float at = 1 - d2 / (R * R); li += gL[j].col.rgb * at * at / (1 + d2 * .06) * .2; } } if (t < 90) { float3 gd; li += lamplight(p, gd) * .34; }
         float a = exp(-s * dt); c += T * (1 - a) * li; T *= a; }
     return float4(c, 1 - T);
 }
@@ -483,7 +493,7 @@ float4 psMirror(VOut i) : SV_TARGET {
     if (k == K_PSEA) discard; if (k == K_POP || (m >= 16 && m < 24)) { if (m == 18) a *= i.tint.rgb; else if (m == 19) a *= lerp(i.tint.rgb, 1, .45); a = washed(a, i.wp); if (m == 17) return float4(fog(a * (gHemiA.rgb + lanterns(i.wp) * 2.2), i.wp), 1); } else if (k == K_PROAD) a = washed(float3(.72, .57, .39), i.wp); else if (sc) { float lo = min(i.tone.r, min(i.tone.g, i.tone.b)), hi = max(i.tone.r, max(i.tone.g, i.tone.b)); if (m != 4 && m != 7) a *= lerp(1, i.tint.rgb, saturate((lo - .6) * 6) * saturate(1.15 - (hi - lo) * 7)); } else a *= i.tint.rgb; if (k == K_ROAD || k == K_BELT) a = gTex.Sample(gTex_sampler, float3(i.uv.xy, i.misc.y)).rgb;
     if (k == K_LAVA) return float4(lava(i.wp).rgb, 1); if (k == K_GLOW || i.fin.y > .5) return float4(fog(a * 2.8, i.wp), 1); if (k == K_CLOUD) return float4(lerp(gSkyB.rgb, gSunCol.rgb * gSun.w * .4, .4), 1); float u = n.y * .5 + .5; float nl = saturate(dot(n, gSun.xyz)); float3 c = a * (gSunCol.rgb * gSun.w * nl * (k == K_RIDGE ? .8 : shadow1(i.wp + n * .1)) + lerp(gHemiB.rgb, gHemiA.rgb, u) * i.fin.z); if (k == K_RIDGE) return float4(lerp(c, gFog.rgb, .5), 1);
     [loop] for (int j = 0; j < int(gFog2.w); j++) { float3 l = gL[j].pos.xyz - i.wp; float d2 = dot(l, l), R = gL[j].pos.w; if (d2 < R * R) { float at = 1 - d2 / (R * R); c += a * gL[j].col.rgb * at * at / (1 + d2 * .06) * saturate(dot(n, l) / sqrt(d2) * .8 + .2); } }
-    c += a * i.misc.z; return float4(fog(c, i.wp), 1);
+    { float3 gd, gc = lamplight(i.wp + n * .7, gd); c += a * gc * saturate(dot(n, gd) * .6 + .4); } c += a * i.misc.z; return float4(fog(c, i.wp), 1);
 }
 float4 psMirrorSky(FOut i) : SV_TARGET { float3 d = dirOf(i.pos.xy); d.y = max(d.y, .004); return float4(sky(normalize(d), 1), 1); }
 
