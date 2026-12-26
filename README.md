@@ -90,6 +90,14 @@ Little Driver karts ignore slippery weather and spin rather than tumble. Time Tr
 
 **Characters in the way**: `art/foes.py` models them in pieces, `native/js/foes.js` hangs the pieces together and moves them. Where they go is decided in `src/sim/track.js` (`drive`, a figure of eight across the road), so what you see is what you hit and computer drivers can predict it. Drivers and karts: `python3 art/build.py <names>` then `python3 art/build.py native`.
 
+**Big moments**: `src/sim/moments.js` decides where and when each course has its one big event on the last lap, and what it does to karts (ramp, boosters, falling rocks, slow ground). `native/js/moments.js` shows it with the models from `art/moments.py`. The ramp you see and the ramp you drive on use the same formula (`prof` in the art, `hump` in `track.js`).
+
+**Weather**: `PLANS` in `src/sim/live.js` lists how the weather can change during a race. In the storybook it follows the chapter instead (`page`). `sky.js` and `book.js` turn it into light.
+
+**Lamps**: anything modelled as glowing lights up what is around it. That is worked out once when a course loads (`bakeGlow` in `gfx.cpp`) and kept as a block of about 40 MB, so a thousand lamps cost the graphics chip no more than one. Scripts can add more with `N.lamp`.
+
+**Storybook characters**: `native/js/cast.js` hangs together the otter captain and the elephant from `art/paper.py`.
+
 **Where the time goes**: every half minute `boot.log` gets a line with how long the graphics chip spends on shadows, depth, surfaces and finishing. Shadows of still things are kept in memory (about 400 MB on a Series X) and only redrawn when the camera or the sun has moved enough.
 
 **Work on it**: `node native/tools/bundle.mjs` bundles `native/js` into `native/assets/game.js`; `native/tools/bake.py` exports the courses from the web version; the `karttest` target runs scripts without a window on Linux or Windows. `src/sim/live.js` holds the living-course rules, `src/sim/modes.js` battles, bosses and arenas, `native/src/core/phys.cpp` the Jolt side, `native/js/{sky,giants,physics,rewards}.js` the rest. `art/extras.py` models the giants, props, hats and prize karts; `art/stickers.py` photographs them for the book. `art/scenery.py` models every tree, rock, building, mountain, barrier and fan (near and far versions) into `scenery.bin`; `native/js/scenery.js` stands them where the course files say. Surface bumps are not shipped as pictures: `psDetail` in `kart.hlsl` works them out from noise at start-up.

@@ -58,6 +58,7 @@ def mbasalt(v, far): # lava: slabs of new black rock with the heat still in the 
     L, h = 11, 2.6; p = P2(); r = RS(31); p.a(slope(L, h - .14, .3, 31, far, 1.2), '#ff6a14', 'glow')
     for j in range(8):
         for i in range(6): x = (i - 2.5) * 1.82 + (j % 2) * .5 - .25 + r.rand() * .2; z = .75 + j * 1.38; n = 5 + int(r.rand() * 3); o = r.rand() * 6; pts = [(sin(o + a / n * 6.283) * (.86 + .22 * r.rand()), cos(o + a / n * 6.283) * (.70 + .16 * r.rand())) for a in range(n)]; abs(x) < 5.5 and p.a(on(L, h, plate(pts, .34, (0, 0, 0), (H, 0, 0), b=0 if far else .07, seg=1), (x, -.05 + .05 * r.rand(), z)), '#2c242a', 'rock', '#51444c')
+    chevs(p, L, h, '#fff0b0', 'glow', .34)
     p.a(ball((5.0, .16, 5.3), (0, .02, L + 5.6), seg=16 if far else 40).warp(lambda x, y, z: (x * (1 + .12 * sin(z * 1.7)), y, z + .3 * sin(x * 1.9))), '#ff5a0c', 'glow', '#ffc23a')
     for i in range(6 if far else 20): a = r.rand() * 6.28; q = 3.0 * math.sqrt(r.rand()) + (2.3 if i % 3 else 0); x, z = sin(a) * q, L + 5.6 + cos(a) * q; k = .35 + .5 * r.rand(); p.a(rock(k, (1.2, .5, 1.1), i + 2, 40 if far else 160).at((x, .06, z)), '#2c242a', 'rock', '#51444c')
     for i in range(5): a = -1.2 + i * .6; p.a(cyl(.55, .5, 1.6 + r.rand() * 1.8, (sin(a) * 5.2, .8, L + 6.5 + cos(a) * 5.0), seg=6), '#3a3038', 'rock', '#5a4c54')
