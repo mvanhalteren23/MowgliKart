@@ -1,7 +1,7 @@
-"""python3 art/build.py [names...]  ->  src/assets/models.bin   (needs: pip install bpy)"""
+"""python3 art/build.py [names...]  ->  models for the Xbox game; then `python3 art/build.py native` unpacks them into native/assets. MK_WEB=1 writes src/assets/models.bin for the browser instead   (needs: pip install bpy)"""
 import sys, os, time, pickle
 sys.path.insert(0, os.path.dirname(__file__)); from kit import *; import drivers as D
-OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'models.bin'); TMP = os.environ.get('MK_CACHE', '/tmp/mk-parts'); os.makedirs(TMP, exist_ok=True)
+OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'models.bin') if os.environ.get('MK_WEB') else os.environ.get('MK_OUT', '/tmp/mk-native/models.bin'); TMP = os.environ.get('MK_CACHE', '/tmp/mk-parts'); os.makedirs(TMP, exist_ok=True)
 def tris(p): return sum(sum(len(f) - 2 for f in q[0].f) for q in p.l)
 def look(v):  # rotation taking +z to v, as the game's setFromUnitVectors does
     return np.array(Vector((0, 0, 1)).rotation_difference(Vector(v)).to_matrix())
@@ -50,6 +50,12 @@ def stand(n):
     for k, p in (('leg', leg), ('foot', foot), *more.items()): out[f'{n}.{k}'] = bake(p, bvh(p.solid()), .2, own=bvh(p.solid()))
     print(n, 'standing', sum(len(v['i']) for v in out.values()) // 3, flush=True); return out
 cos_ = math.cos
+if __name__ == '__main__' and sys.argv[1:] == ['native']:
+    import gzip
+    for f in ('models.bin', 'stand.bin'):
+        q = OUT.replace('models.bin', f)
+        if os.path.exists(q): d = gzip.open(q).read(); open(os.path.join(os.path.dirname(__file__), '..', 'native', 'assets', f), 'wb').write(d); print(f, len(d) // 1024, 'KB')
+    sys.exit()
 if __name__ == '__main__' and sys.argv[1:2] == ['stand']:  # python3 art/build.py stand [names]  ->  stand.bin, fetched when the character select opens
     f = OUT.replace('models.bin', 'stand.bin'); parts = read(f) if os.path.exists(f) else {}
     for n in sys.argv[2:] or D.CAST: parts.update(stand(n))
