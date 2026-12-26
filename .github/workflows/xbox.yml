@@ -32,6 +32,7 @@ jobs:
         run: |
           $s = "stage"; New-Item -ItemType Directory -Force $s, dist | Out-Null
           Copy-Item (Get-ChildItem out-uwp -Recurse -Filter MowgliKart.exe | Select-Object -First 1).FullName $s
+          & native\tools\shaders.ps1; if ($LASTEXITCODE) { exit 1 }
           Copy-Item native\assets $s\assets -Recurse; Copy-Item native\uwp\Logo $s\Logo -Recurse; Copy-Item $env:D3DC $s
           [xml]$m = Get-Content native\uwp\AppxManifest.xml; $m.Package.Identity.Version = "1.0.${{ github.run_number }}.0"; $m.Save("$PWD\$s\AppxManifest.xml")
           $pkg = "dist\MowgliKart_1.0.${{ github.run_number }}.0_x64.msix"
@@ -76,6 +77,7 @@ jobs:
           call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64
           cmake -S native -B out -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build out --target karttest -- -k 0 || exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File native\tools\shaders.ps1 || exit /b 1
           mkdir shots
           out\karttest.exe native\assets\ shots\ native\tools\ci.txt || exit /b 1
           mkdir checkup

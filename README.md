@@ -80,9 +80,13 @@ Little Driver karts ignore slippery weather and spin rather than tumble. Time Tr
 1. In Dev Home on the console, turn on *Treat UWP apps as games by default* before installing. Without it the game gets less memory and graphics power.
 2. In Dev Home turn on Remote Access and open the address it shows in a browser on the same Wi-Fi.
 3. Choose **Add**, give it `MowgliKart_….msix`, and `Microsoft.VCLibs.x64.14.00.appx` as the dependency. Start it from Dev Home.
-4. If it does not start, fetch `boot.log` from the app's LocalState folder in the same browser page.
+4. In Dev Home check that Mowgli Kart > View details > App type says **Game**. As an *App* it gets 1 GB of memory instead of 5, and draws a simpler picture.
+5. The first start after an update takes longer, because the console turns the shaders into its own code; the result is kept in `graphics.cache` beside the saved game. The loading bar shows how far it is.
+6. If it does not start, the screen says why. For more, fetch `boot.log` from the app's LocalState folder in the same browser page.
 
 **Build it**: every push to `xbox-native` runs `.github/workflows/xbox.yml`, which makes the package (`MowgliKart-Xbox`), installs and starts it on Windows, and plays the script in `native/tools/ci.txt` on DirectX 12 (`shots`). The package is signed with a throwaway certificate made for each build.
+
+**Shaders**: the console needs minutes to digest one huge shader and seconds for several small ones, so `kart.hlsl` builds one surface shader per family of things (`FAMILY`, `CLEAR`; `familyOf` in `gfx.cpp` must agree). Keep loops real (`[loop]`) and watch the sizes in `boot.log`. `native/tools/shaders.ps1` compiles them all into the package.
 
 **Work on it**: `node native/tools/bundle.mjs` bundles `native/js` into `native/assets/game.js`; `native/tools/bake.py` exports the courses from the web version; the `karttest` target runs scripts without a window on Linux or Windows. `src/sim/live.js` holds the living-course rules, `src/sim/modes.js` battles, bosses and arenas, `native/src/core/phys.cpp` the Jolt side, `native/js/{sky,giants,physics,rewards}.js` the rest. `art/extras.py` models the giants, props, hats and prize karts; `art/stickers.py` photographs them for the book. `art/scenery.py` models every tree, rock, building, mountain, barrier and fan (near and far versions) into `scenery.bin`; `native/js/scenery.js` stands them where the course files say. Surface bumps are not shipped as pictures: `psDetail` in `kart.hlsl` works them out from noise at start-up.
 

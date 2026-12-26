@@ -76,7 +76,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
   add_executable(MowgliKart WIN32 src/uwp/main.cpp)
   target_link_libraries(MowgliKart PRIVATE kart WindowsApp)
   target_compile_options(MowgliKart PRIVATE /EHsc /bigobj)
-  target_link_options(MowgliKart PRIVATE /NODEFAULTLIB:atls.lib)
+  target_link_options(MowgliKart PRIVATE /NODEFAULTLIB:atls.lib /STACK:16777216) # the console's own shader compiler runs on our threads and needs deep stacks
 else()
   add_executable(karttest src/test/main.cpp)
   target_link_libraries(karttest PRIVATE kart)

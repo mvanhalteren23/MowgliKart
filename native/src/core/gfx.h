@@ -11,6 +11,7 @@ struct ViewDesc { float rect[4]; float cam[12]; float fov, aspect, focus[3], boo
 enum Kind { Lit, Road, Verge, Ground, Board, Belt, Cloud, Ridge, Glow, Model, Grass, Sea, Pad, Pool, Sign, Glass, Flame, Bubble, Leaf, Puddle, Scene, Foliage, Lava, Jet, Swirl, Oil, Skid, Pop, PSea, PRoad, Page, Fall, Blast };
 bool init(const Host& h, Diligent::IRenderDevice* d, Diligent::IDeviceContext* c, Diligent::IEngineFactory* f, Diligent::TEXTURE_FORMAT out);
 bool step();                          // one piece of start-up work; true when done
+const char* trouble(); float progress(); bool roomy(); // what stopped start-up if anything, how far it is (0..1), and whether there is a game's share of memory or only an app's
 int mesh(const Vtx* v, uint32_t nv, const uint32_t* idx, uint32_t ni);
 Mesh& meshAt(int id);
 struct Land { float cx, cz, w, d, shore, floor, rolling, page, low, step; uint8_t col[8][3]; };

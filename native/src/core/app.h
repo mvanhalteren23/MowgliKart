@@ -23,6 +23,7 @@ struct Host {
     bool fast = false; int hz = 60;                               // can this TV and console do 120 pictures a second, and what is it doing now
     std::function<void(int hz)> rate = [](int) {};                // ask the TV for another speed
     std::function<void(double& used, double& most)> memory = [](double& u, double& m) { u = m = 0; }; // megabytes in use, and the most this app may have
+    bool tight = false;                                           // pretend there is little memory (tests)
     std::string version = "dev";
     std::function<Diligent::ITextureView*()> target; std::function<void()> show; // used when drawing runs on its own processor core
 };
