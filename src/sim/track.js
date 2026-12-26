@@ -67,7 +67,7 @@ export class Path {
 }
 
 /** Metres along the road that each kind swings out while it turns round. */
-const LOOP = { rover: 4, cart: 3.6, tug: 4.5, crate: 1.2, boulder: 2.6, drum: 2.4, gear: 3, spring: 2, ghost: 3.4 }, P0 = {}, P1 = {}, P2 = {};
+const LOOP = { rover: 4, cart: 3.6, tug: 4.5, crate: 1.2, boulder: 2.6, drum: 2, gear: 3, spring: 2, ghost: 3.4 }, P0 = {}, P1 = {}, P2 = {};
 /**
  * The lap, plus `branches`: side roads that leave it and rejoin it later. Where a side road and the lap overlap (the "mouths") both share one
  * surface, and a kart may be anywhere inside either corridor. Every side-road position maps back to a lap position, so places and laps still add up.
@@ -142,7 +142,7 @@ export class Track extends Path {
   trainAt(q, time) { const f = ((time * q.speed + q.off) % q.gap) - q.reach, a = f * q.dir, b = (f - q.len) * q.dir; return { lo: Math.min(a, b), hi: Math.max(a, b), nose: f, on: f - q.len < q.reach }; }
   hazardLat(h, time) { return Math.sin(time * h.speed + h.phase) * h.amp; }
   /** Where something that crosses the road is: it drives a figure of eight, quick over the middle, braking into a proper turn at each side and pulling away again. No two crossings are quite alike. */
-  drive(h, time, o) { const u = time * h.speed + h.phase, w = u + 0.2 * Math.sin(2 * u), q = Math.sin(u * 0.37); o.lat = h.amp * (1 - 0.14 * q * q) * Math.sin(w); o.ds = (LOOP[h.kind] ?? 2.2) * (1 + 0.18 * Math.sin(u * 0.5)) * Math.sin(2 * w); return o; }
+  drive(h, time, o) { const u = time * h.speed + h.phase, w = u + 0.13 * Math.sin(2 * u), q = Math.sin(u * 0.37); o.lat = h.amp * (1 - 0.14 * q * q) * Math.sin(w); o.ds = (LOOP[h.kind] ?? 2.2) * (1 + 0.18 * Math.sin(u * 0.5)) * Math.sin(2 * w); return o; }
   hazardAt(h, time) { return this.drive(h, time, {}).lat; }
   /** Moves it there, with its speed, which way it points (0 = along the road), how hard it turns and how hard it speeds up or brakes. */
   steer(h, time, dt) { const E = 0.04, a = this.drive(h, time - E, P0), b = this.drive(h, time, P1), c = this.drive(h, time + E, P2), y0 = Math.atan2(a.lat - b.lat, b.ds - a.ds), y1 = Math.atan2(b.lat - c.lat, c.ds - b.ds), v0 = Math.hypot(b.lat - a.lat, b.ds - a.ds) / E, v1 = Math.hypot(c.lat - b.lat, c.ds - b.ds) / E; h.lat = b.lat; h.s = this.wrap(h.s0 + b.ds); h.v = (v0 + v1) / 2; h.yaw = y1; h.turn = Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0)) / E; h.push = (v1 - v0) / E; h.dist += h.v * dt; }
