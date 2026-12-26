@@ -1,0 +1,14 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { Race } from '../src/sim/race.js'; import { TRACKS } from '../src/sim/tracks.js'; import { PAGES } from '../src/sim/pages.js'; import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js'; import { Live, SKY, PLANS } from '../src/sim/live.js'; import { MOMENTS } from '../src/sim/moments.js';
+const grid = () => Array.from({ length: 10 }, (_, i) => ({ kart: KARTS[i % 10], driver: DRIVERS[i % DRIVERS.length], parts: {}, assist: i === 3 ? 'little' : 'off' }));
+const run = (def, seed, o = {}) => { const r = new Race({ def, cls: CLASSES[o.cls ?? 1], entries: grid(), seed, mirror: o.mirror }); r.live = new Live(r, { sky: o.sky ?? 'clear', moments: o.moments ?? true }); const ev = []; let spins = 0; for (let i = 0; i < 60 * 400 && r.state !== 'over'; i++) { r.step([]); for (const e of r.events) { ev.push([r.time, e.type, e]); if (e.type === 'spin') spins++; } r.events.length = 0; } return { r, ev, spins }; };
+test('every course has a big moment on its last lap, everybody still finishes, and it does not wreck the race', () => {
+  for (const def of [...TRACKS, ...PAGES]) for (const mirror of [false, true]) { const a = run(def, 5, { mirror }), b = run(def, 5, { mirror, moments: false }), at = a.ev.find((e) => e[1] === 'moment');
+    assert.ok(a.r.live.moment, `${def.id}: nowhere to put it`); assert.ok(at, `${def.id} ${mirror}: never happened`); assert.ok(a.ev.some((e) => e[1] === 'moment2')); assert.equal(a.r.state, 'over'); assert.ok(a.r.finishers.length === 10);
+    const t = (q) => q.r.finishers.reduce((s, k) => s + k.finish, 0) / 10; assert.ok(t(a) < t(b) + 9, `${def.id} ${mirror}: ${t(a).toFixed(1)} against ${t(b).toFixed(1)}`); if (process.env.SAY) console.log(def.id, mirror, `at ${(a.r.live.moment.s / a.r.track.length).toFixed(2)}`, t(b).toFixed(1), t(a).toFixed(1), 'spins', b.spins, a.spins); }
+});
+test('changing weather goes through its parts, puddles fill and dry, and snow settles', () => {
+  for (const def of TRACKS) { if (!SKY[def.theme].includes('change')) continue; const { r, ev } = run(def, 9, { sky: 'change' }); assert.equal(r.live.part, 2, def.id); const said = ev.filter((e) => e[1] === 'sky').length; assert.ok(said >= 1 && said <= 2); for (const [k, v] of Object.entries(r.live.w)) assert.ok(Number.isFinite(v), `${def.id} ${k}`); }
+  for (const l of Object.values(PLANS)) for (const p of l) assert.equal(p.length, 3); for (const t of TRACKS) assert.ok(MOMENTS[t.theme]);
+});
+test('in the book the weather moves on inside each chapter', () => { const r = new Race({ def: PAGES[0], cls: CLASSES[1], entries: grid(), seed: 3 }); r.live = new Live(r, {}); const top = { rain: 0, snow: 0, white: 0, bow: 0, dim: 0 }; for (let i = 0; i < 60 * 400 && r.state !== 'over'; i++) { r.step([]); r.events.length = 0; for (const k in top) top[k] = Math.max(top[k], r.live.w[k]); } for (const k in top) assert.ok(top[k] > 0.3, `${k} only ${top[k]}`); });

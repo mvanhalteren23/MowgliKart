@@ -30,6 +30,8 @@ export class Items {
   kid(name, x, y, z, rx = 0, ry = 0, rz = 0, s = 1, { base = B, side = 1, c = ONE, em = 0, keep = null } = {}) { KM.compose(V.set(x, y, z), Q.setFromEuler(Eu.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? S3.set(s * side, s, s) : S3.set(...s)); M.multiplyMatrices(base, KM); if (keep) keep.copy(M); if (name) this.put(part(name).gid, this.all + (side < 0 ? 3 : 1), M.elements, c, 1, K.model, em); return M.elements; }
   /** Eyes that look where they are told and blink now and then. */
   eyes(r, x, y, z, yaw, time, seed, base = B) { const b = (time * 0.33 + seed * 0.31) % 1 < 0.04 ? 0.12 : 1; for (const e of [-1, 1]) this.kid('fo.eye.0', e * x, y, z, 0, yaw, 0, [r, r * b, r], { base }); }
+  /** A warning ring lying on the road. */
+  spot(x, y, z, r, c, u, t) { if (this.put) this.fx(disc, this.set(x, y + 0.12, z, 0, [r, 1, r]), c, u, T0.mark, t); }
   fx(shape, e, c, a, type, seed = 0) { this.put(shape, this.all + 6, e, c, a, K.blast, seed, type); }
   /** A flat picture lying on the road, tipped to its slope. */
   lay(P, s, lat, r, up = 0.07) { const p = P.point(P.wrap(s), lat), y = P.height(P.wrap(s), lat), d = 0.8, ys = (P.height(P.wrap(s + d), lat) - y) / d, yl = (P.height(P.wrap(s), lat + d) - y) / d, sn = Math.sin(p.a), cs = Math.cos(p.a), e = M.identity().elements; e[0] = -cs * r; e[1] = yl * r; e[2] = sn * r; e[4] = 0; e[5] = 1; e[6] = 0; e[8] = sn * r; e[9] = ys * r; e[10] = cs * r; e[12] = p.x; e[13] = y + up; e[14] = p.z; return e; }

@@ -1,12 +1,20 @@
 // The living course: weather, open land beyond the barriers, catchers, falling hazards and tumbling crashes. A race without it behaves exactly as before.
 // `px` is the physical world (see native/js/physics.js). It knows nothing about the rules; everything it reports is judged here.
 import { clamp, lerp, wrapAngle } from './track.js';
+import { Moment } from './moments.js';
 export const WEATHER = {
   clear: { name: 'Clear', note: 'Dry road, full grip' }, rain: { name: 'Rain', note: 'Puddles slide. Dodge the shiny patches' }, storm: { name: 'Storm', note: 'Wind, lightning and blocked roads' },
   snow: { name: 'Snow', note: 'It settles as you race' }, fog: { name: 'Fog', note: 'Follow the lights' }, power: { name: 'Power cuts', note: 'Lights out, and the conveyor stops' },
+  change: { name: 'Changing', note: 'It starts one way and ends another' }, ash: { name: 'Ash fall', note: 'The volcano is smoking' }, dust: { name: 'Dust storm', note: 'Strong wind, and hard to see' },
 };
-export const SKY = { snow: ['clear', 'snow', 'storm', 'fog'], beach: ['clear', 'rain', 'storm', 'fog'], jungle: ['clear', 'rain', 'storm', 'fog'], night: ['clear', 'rain', 'storm', 'fog'], robot: ['clear', 'power'],
-  lava: ['clear', 'fog'], candy: ['clear', 'snow', 'rain', 'storm'], moon: ['clear'], witch: ['clear', 'fog', 'rain', 'storm'], canyon: ['clear', 'fog', 'rain', 'storm'], harbour: ['clear'], sketch: ['clear'] };
+export const SKY = { snow: ['change', 'clear', 'snow', 'storm', 'fog'], beach: ['change', 'clear', 'rain', 'storm', 'fog'], jungle: ['change', 'clear', 'rain', 'storm', 'fog'], night: ['change', 'clear', 'rain', 'storm', 'fog'], robot: ['change', 'clear', 'power'],
+  lava: ['change', 'clear', 'ash', 'fog'], candy: ['change', 'clear', 'snow', 'rain', 'storm'], moon: ['clear'], witch: ['change', 'clear', 'fog', 'rain', 'storm'], canyon: ['change', 'clear', 'dust', 'rain', 'storm'], harbour: ['clear'], sketch: ['clear'] };
+/** How the weather can turn during one race: three parts, the second from about a quarter of the way, the third from about two thirds. */
+export const PLANS = {
+  snow: [['clear', 'snow', 'storm'], ['snow', 'clear', 'snow'], ['fog', 'snow', 'clear']], beach: [['clear', 'rain', 'clear'], ['clear', 'storm', 'clear'], ['rain', 'clear', 'rain']], jungle: [['clear', 'rain', 'storm'], ['fog', 'rain', 'clear'], ['rain', 'clear', 'storm']], night: [['clear', 'rain', 'clear'], ['fog', 'clear', 'storm'], ['clear', 'storm', 'rain']],
+  robot: [['clear', 'power', 'power'], ['clear', 'power', 'clear']], lava: [['clear', 'ash', 'clear'], ['clear', 'fog', 'ash'], ['ash', 'clear', 'ash']], candy: [['clear', 'snow', 'clear'], ['clear', 'rain', 'snow'], ['snow', 'clear', 'rain']], witch: [['fog', 'storm', 'clear'], ['clear', 'rain', 'storm'], ['clear', 'fog', 'rain']], canyon: [['clear', 'dust', 'clear'], ['dust', 'rain', 'clear'], ['clear', 'dust', 'storm']],
+};
+const PART = [0.24, 0.62];
 export const HOURS = { dawn: 6.4, day: 11, sunset: 17.7, night: 21.5 };
 /** What lives beyond the barriers, what comes tumbling down, and what is stacked beside the road. */
 export const LAND = {
@@ -38,21 +46,21 @@ export function openLand(T) {
 }
 
 export class Live {
-  constructor(race, { sky = 'clear', hour = 11, rate = 1 / 26, px = null, wild = true, slides = true, stars = [] } = {}) {
-    this.race = race; const T = (this.T = race.track); this.theme = T.def.theme; this.land = LAND[this.theme]; this.px = px; this.rnd = race.rnd; this.sky = sky; this.hour = FIXED[this.theme] ?? hour; this.rate = FIXED[this.theme] ? 0 : rate; this.t = 0;
-    this.w = { rain: 0, snow: 0, fog: 0, wet: sky === 'rain' ? 0.45 : sky === 'storm' && this.theme !== 'snow' ? 0.6 : 0, white: sky === 'snow' ? 0.35 : 0, wind: 0, gust: 0, flash: 0, power: 1 }; this.bolt = 5 + this.rnd() * 5; this.cut = 9 + this.rnd() * 6;
+  constructor(race, { sky = 'clear', hour = 11, rate = 1 / 26, px = null, wild = true, slides = true, stars = [], moments = slides } = {}) {
+    this.race = race; const T = (this.T = race.track); this.theme = T.def.theme; this.land = LAND[this.theme]; this.px = px; this.rnd = race.rnd; this.book = !!T.def.chapters; this.parts = sky === 'change' && PLANS[this.theme] ? PLANS[this.theme][Math.floor(this.rnd() * PLANS[this.theme].length)] : [sky === 'change' ? 'clear' : sky]; this.part = 0; this.sky = sky = this.parts[0]; this.seen = new Set([sky]); const damp = this.book || this.parts.some((q) => q === 'rain' || q === 'storm'); this.hour = FIXED[this.theme] ?? hour; this.rate = FIXED[this.theme] ? 0 : rate; this.t = 0;
+    this.w = { rain: 0, snow: 0, fog: 0, wet: sky === 'rain' ? 0.45 : sky === 'storm' && this.theme !== 'snow' ? 0.6 : 0, white: sky === 'snow' ? 0.35 : 0, wind: 0, gust: 0, flash: 0, power: 1, bow: 0, ash: 0, dim: 0 }; this.since = 9; this.bolt = 5 + this.rnd() * 5; this.cut = 9 + this.rnd() * 6;
     this.things = []; this.giants = []; this.moving = []; this.puddles = []; this.stars = []; this.trees = new Map(); this.solid = []; this.warned = {}; this.props = [];
-    if (sky === 'rain' || sky === 'storm') for (let s = 40; s < T.length - 20; s += 38 + this.rnd() * 40) this.puddles.push(this.pool(T, s)); for (const b of T.branches) if (this.puddles.length && b.length > 80) this.puddles.push(this.pool(b, b.length * 0.5));
-    this.book = !!T.def.chapters; if (this.book) { wild = slides = false; }
+    if (damp) for (let s = 40; s < T.length - 20; s += 38 + this.rnd() * 40) if (!this.book || T.zones.every((z) => s < z.s0 - 12 || s > z.s1 + 12)) this.puddles.push(this.pool(T, s)); if (!this.book) for (const b of T.branches) if (this.puddles.length && b.length > 80) this.puddles.push(this.pool(b, b.length * 0.5));
+    if (this.book) wild = slides = false;
     this.zones = wild && px ? openLand(T) : []; for (const b of T.branches) b.shut = false;
     if (px) { this.IN = new Float32Array(16 * 8); this.OUT = new Float32Array(16 * 8); this.EV = new Float32Array(48 * 8); this.Q = new Float32Array(8); this.N3 = new Float32Array(3); }
     this.slides = slides && px ? [0.36, 0.72].map((t, i) => ({ s: this.calm(t * T.length), lap: 0, tree: this.land.tree && i === 1 })) : [];
-    this.routes = slides ? this.plan() : []; this.want = stars;
+    this.routes = slides ? this.plan() : []; this.want = stars; this.moment = moments ? new Moment(this, this.theme) : null; if (this.moment?.s === null) this.moment = null; const mo = this.moment; if (mo?.bump) { T.bumps.push(mo.bump); this.slides = this.slides.filter((q) => Math.abs(T.delta(q.s, mo.s)) > 70); }
   }
   pool(path, s) { const lat = (this.rnd() - 0.5) * path.hw * 1.2, p = path.point(s, lat); return { path, s, lat, r: 2 + this.rnd() * 1.5, x: p.x, y: p.y, z: p.z }; }
   calm(s) { const T = this.T; for (let q = 0; q < T.length; q += 8) { const u = T.wrap(s + q), i = T.I(Math.round(u / T.ds)); if (!T.near[i].length && !T.near[T.I(i + 8)].length && u > 80) return u; } return s; }
   /** Weather changes the map: a storm shuts one side road, and another only opens once the leader starts the second lap. */
-  plan() { const b = [...this.T.branches].filter((q) => !q.belt), l = []; if (b.length < 3) return l; const take = () => b.splice(Math.floor(this.rnd() * b.length), 1)[0]; if (this.sky === 'storm' || this.sky === 'snow') l.push({ b: take(), kind: 'shut', at: 14 }); if (this.race.laps > 1) { const c = take(); c.shut = true; l.push({ b: c, kind: 'open' }); } return l; }
+  plan() { const b = [...this.T.branches].filter((q) => !q.belt), l = []; if (b.length < 3) return l; const take = () => b.splice(Math.floor(this.rnd() * b.length), 1)[0]; if (this.parts.some((q) => q === 'storm' || q === 'snow')) l.push({ b: take(), kind: 'shut', at: 14 }); if (this.race.laps > 1) { const c = take(); c.shut = true; l.push({ b: c, kind: 'open' }); } return l; }
 
   /** Fill the course once its surfaces exist: stacks by the road, treasure out in the open. */
   furnish(trees = []) {
@@ -88,21 +96,29 @@ export class Live {
   /* ---------- weather */
   weather(dt) {
     if (this.book) return this.page(dt);
-    const w = this.w, s = this.sky, k = Math.min(1, this.t / 9), wave = 0.72 + 0.28 * Math.sin(this.t * 0.11), cold = this.theme === 'snow', go = (n, v, r) => (w[n] += clamp(v - w[n], -r * dt, r * dt)); this.hour = (this.hour + this.rate * dt) % 24;
-    go('rain', !cold && (s === 'rain' ? 0.65 * wave * k : s === 'storm' ? wave * k : 0) || 0, 0.2); go('snow', s === 'snow' ? 0.8 * wave * k : cold && s === 'storm' ? k : 0, 0.2); go('fog', s === 'fog' ? 1 : s === 'storm' ? 0.35 : s === 'snow' ? 0.25 : 0, 0.15);
-    w.wet = clamp(w.wet + (w.rain > 0.1 ? w.rain * 0.03 : -0.008) * dt, 0, 1); w.white = clamp(w.white + w.snow * 0.014 * dt, 0, 1); w.gust = s === 'storm' ? Math.sin(this.t * 0.37) * Math.sin(this.t * 0.83) : 0; w.wind = w.gust * 5.5; w.flash = Math.max(0, w.flash - dt * 1.6);
+    this.turn(); const w = this.w, s = this.sky, k = Math.min(1, this.since / 9), wave = 0.72 + 0.28 * Math.sin(this.t * 0.11), cold = this.theme === 'snow', go = (n, v, r) => (w[n] += clamp(v - w[n], -r * dt, r * dt)); this.since += dt; this.hour = (this.hour + this.rate * dt) % 24;
+    go('rain', !cold && (s === 'rain' ? 0.65 * wave * k : s === 'storm' ? wave * k : 0) || 0, 0.2); go('snow', s === 'snow' ? 0.8 * wave * k : cold && s === 'storm' ? k : s === 'ash' ? 0.7 * k : 0, 0.2); go('fog', s === 'fog' ? 1 : s === 'dust' ? 0.72 : s === 'storm' ? 0.35 : s === 'snow' || s === 'ash' ? 0.25 : 0, 0.15); go('ash', s === 'ash' ? 1 : 0, s === 'ash' ? 9 : 0.12);
+    const flakes = w.snow * (1 - w.ash); w.wet = clamp(w.wet + (w.rain > 0.1 ? w.rain * 0.05 : -0.016) * dt, 0, 1); w.white = clamp(w.white + (flakes > 0.05 ? flakes * 0.024 : cold ? 0 : -0.012) * dt, 0, 1); w.gust = s === 'storm' ? Math.sin(this.t * 0.37) * Math.sin(this.t * 0.83) : s === 'dust' ? 0.75 * Math.sin(this.t * 0.31) * k : 0; w.wind = w.gust * 5.5; w.flash = Math.max(0, w.flash - dt * 1.6);
+    go('bow', w.wet > 0.12 && w.rain < 0.2 && this.part > 0 && !cold && this.hour > 6 && this.hour < 18.4 ? 1 : 0, 0.22); // the sun is back while the road is still wet
     if (s === 'storm' && (this.bolt -= dt) < 0) { this.bolt = 7 + this.rnd() * 9; w.flash = 1; this.race.emit('thunder'); }
     if (s === 'power') { this.cut -= dt; if (this.cut < 0) { this.off = !this.off; this.cut = this.off ? 8 : 15 + this.rnd() * 8; this.race.emit(this.off ? 'dark' : 'light'); } go('power', this.off ? 0 : 1, 3); }
   }
-  /** In the pop-up book the chapter decides the weather. */
+  /** On to the next part of the weather when the leader has come far enough. */
+  turn() { if (this.parts.length < 2 || this.part >= this.parts.length - 1) return; const r = this.race, T = this.T, far = r.extra || r.laps > 20 ? this.t / 100 : Math.max(0, ...r.karts.map((k) => k.prog)) / (r.laps * T.length); if (far < PART[this.part]) return; const was = this.sky; this.sky = this.parts[++this.part]; if (this.sky === was) return; this.seen.add(this.sky); this.since = 0; if (was === 'power') { this.off = false; } if (this.sky === 'power') this.cut = 1.5; this.race.emit('sky', null, { sky: this.sky, was }); }
+  /** How far the puddles have filled, as a share of their full size. */
+  get pond() { return 0.42 + 0.58 * clamp(this.w.wet * 1.3, 0, 1); }
+  /** In the pop-up book the chapter decides the weather, and it moves on inside the chapter too: clouds gather over the sunny morning, the storm blows itself out, and snow falls on the lanterns. */
   page(dt) {
+    { const T = this.T, w = this.w, id = T.chapters[T.chapter].id, r = this.race, lead = r.order?.find((k) => !k.done), u = lead ? clamp(lead.ms / T.length, 0, 1) : 0, go = (n, v, q) => (w[n] += clamp(v - w[n], -q * dt, q * dt)), sm = (a, b) => clamp((u - a) / (b - a), 0, 1); if (!id) { w.dim = 0; } else {
+      const storm = id === 'storm' ? 0.35 + 0.65 * sm(0.05, 0.3) - 0.8 * sm(0.72, 0.95) : id === 'sun' ? 0.22 * sm(0.72, 0.9) : 0; go('dim', id === 'sun' ? 0.55 * sm(0.55, 0.9) : 0, 0.12); go('rain', storm, 0.3); go('wet', id === 'storm' ? 0.25 + 0.4 * sm(0.05, 0.5) : 0, id === 'storm' ? 0.12 : 0.03); go('snow', id === 'night' ? 0.75 * sm(0.3, 0.45) : 0, 0.15); go('white', id === 'night' ? 0.8 * sm(0.32, 0.95) : 0, id === 'night' ? 0.05 : 0.3); go('bow', id === 'storm' ? sm(0.78, 0.92) : 0, 0.3);
+      if (id === 'night' && w.snow > 0.05 && !this.told) { this.told = true; r.emit('sky', null, { sky: 'snow', was: 'clear' }); } if (id !== 'night') this.told = false; w.gust = id === 'storm' ? Math.sin(this.t * 0.37) * Math.sin(this.t * 0.83) : 0; w.wind = id === 'storm' ? (3 + w.gust * 4) * (0.3 + 0.7 * storm) : 0; w.flash = Math.max(0, w.flash - dt * 1.6); if (storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + this.rnd() * 7; w.flash = 1; r.emit('thunder'); } return; } }
     const w = this.w, T = this.T, st = T.chapters[T.chapter].id === 'storm', go = (n, v, r) => (w[n] += clamp(v - w[n], -r * dt, r * dt)); go('rain', st ? 1 : 0, 0.5); go('wet', st ? 0.5 : 0, 0.12); w.gust = st ? Math.sin(this.t * 0.37) * Math.sin(this.t * 0.83) : 0; w.wind = st ? 3 + w.gust * 4 : 0; w.flash = Math.max(0, w.flash - dt * 1.6); if (st && (this.bolt -= dt) < 0) { this.bolt = 6 + this.rnd() * 7; w.flash = 1; this.race.emit('thunder'); }
   }
   /** 1 = dry. Little drivers never notice the weather. */
-  grip(k) { if (k.assist === 'little' || k.comet > 0) return 1; const w = this.w; let g = 1 - 0.13 * w.wet - 0.12 * w.white * (k.off || k.out ? 1.6 : 1); if (k.aqua > 0) g *= 0.35; return k.assist === 'smart' ? lerp(g, 1, 0.5) : g; }
+  grip(k) { if (k.assist === 'little' || k.comet > 0) return 1; const w = this.w; let g = 1 - 0.13 * w.wet - 0.12 * w.white * (k.off || k.out ? 1.6 : 1); /* snow lies deepest where nobody drives */ if (w.white > 0.3 && k.path && Math.abs(k.loc.lat) > k.path.hw * 0.68) g -= 0.2 * w.white; if (k.aqua > 0) g *= 0.35; return k.assist === 'smart' ? lerp(g, 1, 0.5) : g; }
   belt(P) { return this.w.power < 0.5 ? 1 : P.belt; }
   soak(k, dt) { // puddles and wind
-    k.aqua = Math.max(0, (k.aqua ?? 0) - dt); if (k.air || k.held || k.fall > 0) return; if (this.w.wet > 0.3 && k.aqua <= 0 && k.v > 12) for (const p of this.puddles) if (p.path === k.path && Math.abs(p.path.delta(p.s, k.loc.s)) < p.r && Math.hypot(k.x - p.x, k.z - p.z) < p.r) { k.aqua = 0.55; if (k.assist !== 'little') k.v *= 0.95; this.race.emit('splash', k, { x: p.x, y: p.y, z: p.z }); break; }
+    k.aqua = Math.max(0, (k.aqua ?? 0) - dt); if (k.air || k.held || k.fall > 0) return; if (this.w.wet > 0.3 && k.aqua <= 0 && k.v > 12) for (const p of this.puddles) if (p.path === k.path && Math.abs(p.path.delta(p.s, k.loc.s)) < p.r && Math.hypot(k.x - p.x, k.z - p.z) < p.r * this.pond) { k.aqua = 0.55; if (k.assist !== 'little') k.v *= 0.95; this.race.emit('splash', k, { x: p.x, y: p.y, z: p.z }); break; }
     if (this.w.wind && !this.book && k.assist !== 'little') k.kx += this.w.wind * dt * (2 - Math.min(1.5, k.stat.weight)); if (k.out && this.theme === 'beach' && k.y < 0.6 && k.v > 4 && this.rnd() < 0.2) this.race.emit('wade', k);
   }
 
@@ -153,7 +169,7 @@ export class Live {
   explode(x, y, z, by) { const race = this.race; this.boom(x, y, z, 10, 17); race.emit('bang', null, { x, y, z }); for (const k of race.karts) if (Math.hypot(k.x - x, k.z - z) < 5.2 && Math.abs(k.y - y) < 4) race.hit(k, by, 'bang', { x, z }); }
 
   step(dt) {
-    this.t += dt; this.weather(dt); const { race, px } = this; for (const k of race.karts) this.soak(k, dt); if (!px) return; if (race.state === 'race') this.run(dt);
+    this.t += dt; this.weather(dt); const { race, px } = this; if (race.state === 'race') this.moment?.step(dt); for (const k of race.karts) this.soak(k, dt); if (!px) return; if (race.state === 'race') this.run(dt);
     const I = this.IN, n = race.karts.length; race.karts.forEach((k, i) => { const o = i * 8; I[o] = k.x; I[o + 1] = k.y; I[o + 2] = k.z; I[o + 3] = k.a; I[o + 4] = 0; I[o + 5] = 0; I[o + 6] = k.fall > 0 ? 2 : k.held || k.air && k.y > 60 ? 0 : 1; });
     for (const q of race.shots) if (((this.n ?? 0) + q.id) % 4 === 0) px.blast(q.x, q.y + 0.4, q.z, 2.1, q.kind === 'stone' ? 9 : 13);
     const c = px.step(dt, I, n, this.OUT, this.EV); for (let i = 0; i < c; i++) this.judge(i * 8);

@@ -14,7 +14,7 @@ const smoother = (s) => { s = clamp(s, 0, 1); return s * s * (3 - 2 * s); };
 /** One strip of road: a centre line resampled every ~2 m with its curvature, banking and jumps. Closed = the lap, open = a side road. */
 export class Path {
   constructor(pts, closed, hw, verge, waves = []) {
-    this.closed = closed; this.hw = hw; this.limit = hw + verge; this.ramps = [];
+    this.closed = closed; this.hw = hw; this.limit = hw + verge; this.ramps = []; this.bumps = []; // bumps = ramps across part of the road that turn up during a race (moments.js)
     const n = pts.length, raw = [], P = (i) => (closed ? pts[(i + n) % n] : i < 0 ? pts[0].map((v, q) => 2 * v - pts[1][q]) : i >= n ? pts[n - 1].map((v, q) => 2 * v - pts[n - 2][q]) : pts[i]);
     for (let i = 0; i < (closed ? n : n - 1); i++) for (let j = 0; j < 40; j++) { const a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2), t = j / 40; raw.push([0, 1, 2].map((q) => catmull(a[q], b[q], c[q], d[q], t))); }
     raw.push(closed ? raw[0] : pts[n - 1]);
@@ -40,7 +40,8 @@ export class Path {
   heading(s) { const f = this.wrap(s) / this.ds, i = Math.floor(f), a = this.ang[this.I(i)]; return a + wrapAngle(this.ang[this.I(i + 1)] - a) * (f - i); }
   /** Ramp height added to the road at s. */
   ramp(s) { for (const r of this.ramps) { const u = this.delta(r.s, s) / r.len; if (u >= 0 && u <= 1) return r.h * u * u * (1.5 - 0.5 * u); } return 0; }
-  height(s, lat) { return this.sample(this.y, s) - lat * this.sample(this.bank, s) + this.ramp(s); }
+  height(s, lat) { return this.sample(this.y, s) - lat * this.sample(this.bank, s) + this.ramp(s) + (this.bumps.length ? this.hump(s, lat) : 0); }
+  hump(s, lat) { let h = 0; for (const b of this.bumps) { const u = this.delta(b.s, s) / b.len; if (b.k > 0 && u >= 0 && u <= 1) h = Math.max(h, b.h * b.k * u * u * (1.5 - 0.5 * u) * clamp((b.w - Math.abs(lat - b.lat)) / 0.9, 0, 1)); } return h; }
   /** How sharply the road falls away over a crest at s (1/m); fast karts leave the ground when it is steep enough. */
   crest(s) { const q = 5, y = this.y; return -(this.sample(y, s + q) + this.sample(y, s - q) - 2 * this.sample(y, s)) / (q * q); }
   point(s, lat, out = {}) {
