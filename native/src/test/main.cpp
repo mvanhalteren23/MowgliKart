@@ -9,6 +9,7 @@
 #include <sstream>
 #include <vector>
 #include "app.h"
+#include "gfx.h"
 #include "audio.h"
 #include "MapHelper.hpp"
 #if defined(_WIN32)
@@ -53,6 +54,7 @@ int main(int argc, char** argv) {
         if (op == "js") app::eval(c.c_str() + 3);
         else if (op == "run") { double s; in >> s; t0 = std::chrono::steady_clock::now(); int n = int(s * 60 + .5); for (int i = 0; i < n; i++) step(); printf("run %.1fs: %.1f ms a frame\n", s, since() * 1000 / std::max(1, n)); fflush(stdout); }
         else if (op == "wav") { std::string n; double secs; in >> n >> secs; std::vector<float> all; for (int i = 0; i < int(secs * 60); i++) { step(); std::vector<float> b(800 * 2); audio::mix(b.data(), 800); all.insert(all.end(), b.begin(), b.end()); } FILE* o = fopen((std::string(argv[2]) + "/" + n + ".wav").c_str(), "wb"); uint32_t ds = uint32_t(all.size() * 4); auto u32 = [&](uint32_t v) { fwrite(&v, 4, 1, o); }; auto u16 = [&](uint16_t v) { fwrite(&v, 2, 1, o); }; fwrite("RIFF", 1, 4, o); u32(36 + ds); fwrite("WAVEfmt ", 1, 8, o); u32(16); u16(3); u16(2); u32(48000); u32(384000); u16(8); u16(32); fwrite("data", 1, 4, o); u32(ds); fwrite(all.data(), 4, all.size(), o); fclose(o); double e = 0, pk = 0; for (float v : all) { e += v * v; pk = std::max(pk, double(std::fabs(v))); } printf("sound %s: loudness %.3f peak %.3f\n", n.c_str(), std::sqrt(e / all.size()), pk); }
+        else if (op == "gone") printf("start again: %d\n", int(gfx::gone(1))); // as if the graphics chip had dropped the game
         else if (op == "unplug") { int i; in >> i; pads[i & 3] = Pad(); }
         else if (op == "pad") { int i; in >> i; Pad& p = pads[i & 3]; p = Pad(); p.on = true; std::string kv; while (in >> kv) { auto e = kv.find('='); std::string k = kv.substr(0, e); float v = e == std::string::npos ? 1.f : float(atof(kv.c_str() + e + 1)); if (k == "lx") p.lx = v; else if (k == "ly") p.ly = v; else if (k == "rt") p.rt = v; else if (k == "lt") p.lt = v; else { static const char* N[] = {"A", "B", "X", "Y", "LB", "RB", "View", "Menu", "Up", "Down", "Left", "Right"}; for (int b = 0; b < 12; b++) if (k == N[b]) p.btn |= 1u << b; } } }
         else if (op == "until") { std::string n; double most; in >> n >> most; const std::string p = std::string(argv[2]) + n; remove(p.c_str()); t0 = std::chrono::steady_clock::now(); int k = 0; while (since() < most) { step(); k++; if (std::ifstream(p).good()) break; } printf("until %s: %d pictures in %.0fs\n", n.c_str(), k, since()); fflush(stdout); }

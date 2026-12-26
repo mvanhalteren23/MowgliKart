@@ -21,7 +21,7 @@ cbuffer View {
     float4 gWa, gWb;   // colour wash of those two chapters, a = strength of colour
     float4 gBk;        // height of the waves, race clock, lantern glow before and after
     float4 gRise;      // side roads 1 and 2 standing up, and the gates across them
-    float4 gGlA, gGlB, gGlC; // the block of lamp light: corner and on/off, one over its size, how far the lamps are up (from dusk, night only), rainbow, spare
+    float4 gGlA, gGlB, gGlC; // the block of lamp light: corner and on/off, one over its size and how many floors, how far the lamps are up (from dusk, night only), rainbow, spare
     Light gL[32];
 };
 #define PI 3.14159265
@@ -231,10 +231,10 @@ float2 lay(int k, inout float3 n, float2 p, float size, float bend) { float4 a =
 
 // ---------------------------------------------------------------- lighting
 /** Light from lamps that stay put, worked out when the course was loaded (bakeGlow in gfx.cpp). d points to where most of it comes from; the shorter, the more it comes from everywhere. */
-Texture3D gGlowC; SamplerState gGlowC_sampler; Texture3D gGlowD; SamplerState gGlowD_sampler;
+Texture2DArray gGlowC; SamplerState gGlowC_sampler; Texture2DArray gGlowD; SamplerState gGlowD_sampler; // one flat picture for every metre and a half of height; between two of them they are mixed here
 float lanterns(float3 w);
 float3 lamplight(float3 wp, out float3 d) {
-    d = 0; if (gGlA.w < .5) return 0; float3 u = (wp - gGlA.xyz) * gGlB.xyz; if (any(u < 0) || any(u > 1)) return 0; u = u.xzy; float4 a = gGlowC.SampleLevel(gGlowC_sampler, u, 0); if (dot(a.rgb, 1) < .004) return 0; float4 b = gGlowD.SampleLevel(gGlowD_sampler, u, 0); d = b.xyz * 2 - 1;
+    d = 0; if (gGlA.w < .5) return 0; float3 u = (wp - gGlA.xyz) * gGlB.xyz; if (any(u < 0) || any(u > 1)) return 0; float fl = clamp(u.y * gGlB.w - .5, 0, gGlB.w - 1), l0 = floor(fl), l1 = min(l0 + 1, gGlB.w - 1), mx = fl - l0; float4 a = lerp(gGlowC.SampleLevel(gGlowC_sampler, float3(u.xz, l0), 0), gGlowC.SampleLevel(gGlowC_sampler, float3(u.xz, l1), 0), mx); if (dot(a.rgb, 1) < .004) return 0; float4 b = lerp(gGlowD.SampleLevel(gGlowD_sampler, float3(u.xz, l0), 0), gGlowD.SampleLevel(gGlowD_sampler, float3(u.xz, l1), 0), mx); d = b.xyz * 2 - 1;
     float2 up = gGlC.xy; if (gHemiB.w > 9.5) { float g = lanterns(wp); up = saturate(float2(g / 1.55, (g - 1) * 2)); } float on = b.w < .5 ? lerp(1, up.x, b.w * 2) : lerp(up.x, up.y, b.w * 2 - 1); float t = gCam.w; on *= 1 - a.w * (.30 + .22 * sin(t * 7.3 + wp.x * .7) + .18 * sin(t * 17.1 + wp.z * .9) + .1 * sin(t * 31 + wp.x)); return a.rgb * a.rgb * 16 * on;
 }
 float3 washed(float3 c, float3 w) { float4 k = lerp(gWa, gWb, turned(w)); return lerp(dot(c, float3(.3, .59, .11)), c, k.a) * k.rgb; }

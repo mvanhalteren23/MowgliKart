@@ -21,9 +21,13 @@
 #include <cstdio>
 #include <atomic>
 #include <mutex>
+#include <thread>
 #include <vector>
 #include "app.h"
+#include <d3d12.h>
 #include "EngineFactoryD3D12.h"
+#include "RenderDeviceD3D12.h"
+#include "gfx.h"
 using namespace winrt;
 using namespace winrt::Windows::ApplicationModel;
 using namespace winrt::Windows::ApplicationModel::Core;
@@ -71,9 +75,12 @@ struct View : implements<View, IFrameworkViewSource, IFrameworkView> {
         { auto* r = sc->GetCurrentBackBufferRTV(); const float k[4] = {0.05f, 0.23f, 0.27f, 1}; ctx->SetRenderTargets(1, &r, nullptr, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION); ctx->ClearRenderTarget(r, k, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION); sc->Present(1); say("first frame"); }
         Host h; h.assets = to_string(Package::Current().InstalledLocation().Path()) + "\\assets\\"; h.save = to_string(Windows_Storage_AppData::Current().LocalFolder().Path()) + "\\"; h.width = int(sc->GetDesc().Width); h.height = int(sc->GetDesc().Height); h.log = say; h.rumble = [this](int i, float lo, float hi, float sec) { if (i < 0 || i > 3) return; std::lock_guard<std::mutex> l(pm); if (!pads[i]) return; try { GamepadVibration v{}; v.LeftMotor = lo; v.RightMotor = hi; pads[i].Vibration(v); quiet[i] = sec; } catch (...) {} };
         h.memory = [](double& u, double& m) { try { using M = Windows::System::MemoryManager; u = double(M::AppMemoryUsage()) / 1048576; m = double(M::AppMemoryUsageLimit()) / 1048576; } catch (...) {} }; try { auto v = Package::Current().Id().Version(); h.version = std::to_string(v.Major) + "." + std::to_string(v.Minor) + "." + std::to_string(v.Build); } catch (...) {} h.console = kind; h.hz = hz; h.fast = fast; std::atomic<int> changed{0}; h.rate = [&changed](int want) { try { auto m = modeFor(want); if (!m) return; Hdmi::HdmiDisplayInformation::GetForCurrentView().RequestSetCurrentDisplayModeAsync(m).Completed([&changed](auto&&, auto&&) { changed = 1; }); } catch (...) { say("the TV refused"); } };
+        h.lost = [this]() -> long { Diligent::RefCntAutoPtr<Diligent::IRenderDeviceD3D12> q(dev, Diligent::IID_RenderDeviceD3D12); return q ? long(q->GetD3D12Device()->GetDeviceRemovedReason()) : 0L; }; auto lost = h.lost;
         // at 120 pictures a second there is no time to work out a picture and draw it one after the other, so drawing moves to a core of its own
         bool two = hz > 100; h.target = [this] { return sc->GetCurrentBackBufferRTV(); }; h.show = [this] { sc->Present(1); };
-        if (!app::init(h, dev, ctx, fac, sc->GetDesc().ColorBufferFormat)) { say("init failed"); return; }
+        // the chip dropped us: start again without whatever was new, instead of leaving a blank screen
+        auto again = [&](long why) { app::idle(); const bool more = gfx::gone(why); say(more ? "starting again" : "giving up"); if (more) { try { auto r = CoreApplication::RequestRestartAsync(L""); for (int i = 0; i < 150 && r.Status() == winrt::Windows::Foundation::AsyncStatus::Started; i++) { disp.ProcessEvents(CoreProcessEventsOption::ProcessAllIfPresent); std::this_thread::sleep_for(std::chrono::milliseconds(20)); } say(r.Status() == winrt::Windows::Foundation::AsyncStatus::Completed ? "restart refused" : "restart did not answer"); } catch (...) { say("cannot restart by itself"); } } CoreApplication::Exit(); };
+        if (!app::init(h, dev, ctx, fac, sc->GetDesc().ColorBufferFormat)) { say("init failed"); if (const long why = lost()) again(why); return; }
         bool ready = false; auto last = std::chrono::steady_clock::now();
         while (!closed) {
             if (!visible) { disp.ProcessEvents(CoreProcessEventsOption::ProcessOneAndAllPending); last = std::chrono::steady_clock::now(); continue; }
@@ -83,6 +90,7 @@ struct View : implements<View, IFrameworkViewSource, IFrameworkView> {
                 f(GamepadButtons::A, Pad::A); f(GamepadButtons::B, Pad::B); f(GamepadButtons::X, Pad::X); f(GamepadButtons::Y, Pad::Y); f(GamepadButtons::LeftShoulder, Pad::LB); f(GamepadButtons::RightShoulder, Pad::RB); f(GamepadButtons::View, Pad::View); f(GamepadButtons::Menu, Pad::Menu); f(GamepadButtons::DPadUp, Pad::Up); f(GamepadButtons::DPadDown, Pad::Down); f(GamepadButtons::DPadLeft, Pad::Left); f(GamepadButtons::DPadRight, Pad::Right);
                 if (quiet[i] > 0 && (quiet[i] -= dt) <= 0) pads[i].Vibration(GamepadVibration{}); } catch (...) {} } }
             if (changed.exchange(0)) { try { auto m = Hdmi::HdmiDisplayInformation::GetForCurrentView().GetCurrentDisplayMode(); app::idle(); int w = std::min(3840, int(m.ResolutionWidthInRawPixels())), t = std::min(2160, int(m.ResolutionHeightInRawPixels())); hz = m.RefreshRate() > 100 ? 120 : 60; if (w != int(sc->GetDesc().Width) || t != int(sc->GetDesc().Height)) { ctx->Flush(); ctx->WaitForIdle(); sc->Resize(w, t); } app::size(w, t, hz); two = hz > 100; snprintf(b, sizeof b, "TV now %dx%d at %d", w, t, hz); say(b); } catch (...) {} }
+            if (const long why = lost()) { again(why); return; } // nothing can be drawn any more
             if (two) app::frame(dt, out, nullptr); else { app::frame(dt, out, sc->GetCurrentBackBufferRTV()); sc->Present(1); }
         }
         app::shutdown();
