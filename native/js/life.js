@@ -1,7 +1,7 @@
 // The big things in the landscape: Blender set pieces that turn, pour, breach, erupt and wander, and the obstacles that cross the road.
 // Places are worked out from the shape of the ground when a course loads, so nothing had to be put down by hand and mirrored courses work too.
 import * as THREE from 'three';
-import { mesh, part } from './models3d.js';
+import { part } from './models3d.js';
 import { model } from './scenery.js';
 import { rng } from '../../src/sim/race.js';
 const H = Math.PI / 2, K = { scene: 20, foliage: 21, model: 9, fall: 31, glass: 15 }, G = (...m) => { const g = new THREE.Group(); g.add(...m); return g; }, sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -96,15 +96,3 @@ export class Life {
 }
 
 /** Everything that gets in the way on the road, posed limb by limb. */
-export const OBSTACLE = {
-  yeti() { const b = mesh('hz.yeti.0'), arms = [-1, 1].map((e) => { const a = mesh(e > 0 ? 'hz.yeti.1' : 'hz.yetil.0'); a.position.set(e * 1.12, 2.75, 0.05); return a; }), o = G(b, ...arms); o.userData.pose = (p, v, t) => { const w = t * 7, run = Math.min(1, Math.abs(v) / 2.5); o.position.y += Math.abs(Math.sin(w)) * 0.3 * run; o.rotation.set(0.06, p.a + Math.PI + Math.sign(v) * 1.1 * run, Math.sin(w) * 0.1 * run, 'YXZ'); arms.forEach((a, i) => a.rotation.set((i ? -1 : 1) * Math.sin(w) * 0.9 * run - (1 - run) * 2.6, 0, (i ? 1 : -1) * 0.35, 'XYZ')); }; return o; },
-  crab() { const c = [-1, 1].map((e) => { const a = mesh(e > 0 ? 'hz.crab.1' : 'hz.claw.0'); a.position.set(e * 1.25, 1.05, 0.45); return a; }), legs = [-1, 1].flatMap((e) => [0, 1, 2].map((i) => { const l = mesh(e > 0 ? 'hz.crab.2' : 'hz.leg.0'); l.position.set(e * 1.1, 0.95, 0.35 - i * 0.5); return l; })), o = G(mesh('hz.crab.0'), ...c, ...legs); o.userData.pose = (p, v, t, i) => { const w = t * 11; o.position.y += Math.abs(Math.sin(w)) * 0.07; o.rotation.set(0, p.a + Math.PI, Math.sin(w) * 0.05, 'YXZ'); c.forEach((a, j) => a.rotation.set(-0.15 + Math.sin(t * 4 + j * 2 + i) * 0.3, 0, (j ? 1 : -1) * (0.15 + Math.sin(t * 6 + j) * 0.14))); legs.forEach((l, j) => l.rotation.set(0, (j % 3 - 1) * -0.35 * (j < 3 ? 1 : -1), Math.sin(w + j * 2.1) * 0.3)); }; return o; },
-  boulder: () => roller('hz.boulder.0', 1.9, 'x'), drum: () => roller('hz.drum.0', 1.55, 'x'), gear: () => roller('hz.gear.0', 1.8, 'x'),
-  spring() { const o = G(mesh('hz.spring.0')); o.userData.pose = (p, v, t, i) => { const b = Math.abs(Math.sin(t * 4.6 + i)); o.position.y += b * 1.6; o.rotation.set(0, p.a + Math.PI, Math.sin(t * 4.6 + i) * 0.06, 'YXZ'); o.scale.set(1.08 - b * 0.12, 0.7 + b * 0.38, 1.08 - b * 0.12); }; return o; },
-  golem() { const o = G(mesh('hz.golem.0')); o.userData.light = [2.4, 9, [6, 1.6, 0.25]]; o.userData.pose = (p, v, t) => { const w = t * 5; o.position.y += Math.abs(Math.sin(w)) * 0.25; o.rotation.set(0, p.a + Math.PI + Math.sign(v) * 0.7 * Math.min(1, Math.abs(v) / 2), Math.sin(w) * 0.16, 'YXZ'); }; return o; },
-  gummy() { const o = G(mesh('hz.gummy.0')); o.userData.pose = (p, v, t, i) => { const u = (t * 1.5 + i * 0.4) % 1, h = 4 * u * (1 - u), sq = u < 0.14 || u > 0.9 ? 0.8 : 1.06; o.position.y += h * 1.7; o.rotation.set(0, p.a + Math.PI + Math.sin(t) * 0.4, 0, 'YXZ'); o.scale.set(2 - sq, sq, 2 - sq); }; return o; },
-  rover() { const o = G(mesh('sp.rover.0')); o.scale.setScalar(0.95); o.userData.light = [1.6, 7, [0.6, 2.4, 3]]; o.userData.pose = (p, v, t) => { o.position.y += Math.abs(Math.sin(t * 9)) * 0.06; o.rotation.set(0, p.a + (v > 0 ? -H : H), Math.sin(t * 8) * 0.03, 'YXZ'); }; return o; },
-  ghost() { const o = G(mesh('sp.ghost.0')); o.scale.setScalar(1.25); o.userData.light = [2.2, 9, [1.4, 2, 3.2]]; o.userData.pose = (p, v, t, i) => { o.position.y += 2.1 + Math.sin(t * 2.3 + i) * 0.35; o.rotation.set(0.15, p.a + Math.PI + v * 0.12, -v * 0.05, 'YXZ'); }; return o; },
-  cart() { const o = G(mesh('hz.cart.0')); o.userData.light = [1.8, 7, [4, 2.8, 1]]; o.userData.pose = (p, v, t) => { o.position.y += Math.abs(Math.sin(t * 13)) * 0.05; o.rotation.set(0, p.a + (v > 0 ? Math.PI : 0), Math.sin(t * 11) * 0.03, 'YXZ'); }; return o; },
-};
-function roller(n, r, ax) { const m = mesh(n), o = G(m); let q = 0; o.userData.pose = (p, v, t, i, dt) => { q += (v * dt) / r; o.position.y += r; o.rotation.set(0, p.a - H, 0); m.rotation[ax] = q; }; return o; }

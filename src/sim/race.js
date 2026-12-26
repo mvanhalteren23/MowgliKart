@@ -61,7 +61,7 @@ export class Race {
       return;
     }
     this.time += dt; this.turnPage(dt);
-    for (const h of this.track.hazards) h.lat = this.track.hazardLat(h, this.time);
+    for (const h of this.track.hazards) this.track.steer(h, this.time, dt);
     for (const d of this.track.doors) d.lat = this.track.hazardLat(d, this.time); for (const r of this.track.rings) if (r.off > 0) r.off -= dt;
     for (const j of this.track.jets) for (const v of j.vents) { const on = this.track.jetOn(j, v, this.time); if (on && !v.was) this.emit('jet', null, { s: j.s, lat: v.lat }); v.was = on; }
     for (const q of this.track.trains) { const n = this.track.trainAt(q, this.time).nose, near = n > -52 && n < 0; if (near && !q.was) this.emit('train', null, { s: q.s }); q.was = near; }
