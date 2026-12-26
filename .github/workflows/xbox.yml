@@ -83,7 +83,9 @@ jobs:
           cmake -S native -B out -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build out --target karttest -- -k 0 || exit /b 1
           mkdir shots
-          out\karttest.exe native\assets\ shots\ native\tools\ci.txt || exit /b 1
+          out\karttest.exe native\assets\ shots\ native\tools\ci.txt > shots\log.txt || (type shots\log.txt & exit /b 1)
+          type shots\log.txt
+          findstr /c:"SCRIPT" shots\log.txt && exit /b 1
           mkdir checkup
           out\karttest.exe native\assets\ checkup\ native\tools\checkup.txt || exit /b 1
           if not exist checkup\done.txt (echo the check-up did not finish & exit /b 1)

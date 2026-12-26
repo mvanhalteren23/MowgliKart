@@ -8,6 +8,7 @@ run 0.1
 pad 0
 run 0.4
 shot home
+js T.wardrobe()
 js T.G.players=[T.mk(0)];T.garage("single");T.skip(.6)
 run 0.05
 shot garage

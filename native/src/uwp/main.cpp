@@ -99,7 +99,7 @@ struct View : implements<View, IFrameworkViewSource, IFrameworkView> {
     }
 };
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    init_apartment(); try { auto p = to_string(Windows_Storage_AppData::Current().LocalFolder().Path()) + "\\boot.log"; remove((p + ".old").c_str()); rename(p.c_str(), (p + ".old").c_str()); g_log = fopen(p.c_str(), "w"); } catch (...) {} say("start");
+    init_apartment(); try { auto p = to_string(Windows_Storage_AppData::Current().LocalFolder().Path()) + "\\boot.log"; const char* E[] = {"", ".old", ".old2", ".old3", ".old4", ".old5"}; for (int i = 5; i > 0; i--) { remove((p + E[i]).c_str()); rename((p + E[i - 1]).c_str(), (p + E[i]).c_str()); } g_log = fopen(p.c_str(), "w"); } catch (...) {} say("start");
     try { CoreApplication::Run(make<View>()); } catch (hresult_error const& e) { say(to_string(e.message()).c_str()); } catch (std::exception const& e) { say(e.what()); } return 0;
 }
 
