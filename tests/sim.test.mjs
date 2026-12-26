@@ -124,7 +124,7 @@ test('upgrades: the sticky hand pulls the racer in front back, a bubble or a hop
   { const [r, k, o] = duel('hook', 25, { gear: [{ id: 'lid', lv: 1 }] }); o.gear[0].c = 1; const s = roll(r, 60, { g1P: true }, (i) => ({ g1P: !i })); assert.ok(s.reflect && s.grab[0] === k.id, 'the lid should turn the hand round'); }
 });
 test('upgrades: the bin lid sends every kind of shot back to whoever fired it', () => {
-  for (const [item, gap] of [['missile', 30], ['sling', 25], ['snow', 9], ['hen', 30]]) { const [r, k, o] = duel('lid', gap); k.gear = []; o.gear = [{ id: 'lid', lv: 3, c: 1 }]; fire(r, o, o.gear[0]); o.lid = 9; k.item = item; k.uses = 1; r.rankKarts(); r.useItem(k, false, false); k.ai.x = 0; const s = roll(r, 300); assert.ok(s.reflect?.includes(o.id), item + ' not reflected'); assert.ok(s.spin?.includes(k.id) && !s.spin.includes(o.id), item + ' did not come back: ' + JSON.stringify(s)); }
+  for (const [item, gap] of [['missile', 30], ['sling', 12], ['snow', 9], ['hen', 30]]) { const [r, k, o] = duel('lid', gap); k.gear = []; o.gear = [{ id: 'lid', lv: 3, c: 1 }]; fire(r, o, o.gear[0]); o.lid = 9; k.item = item; k.uses = 1; r.rankKarts(); r.useItem(k, false, false); k.ai.x = 0; const s = roll(r, 300); assert.ok(s.reflect?.includes(o.id), item + ' not reflected'); assert.ok(s.spin?.includes(k.id) && !s.spin.includes(o.id), item + ' did not come back: ' + JSON.stringify(s)); }
   { const [r, k, o] = duel('lid', -25); k.lid = 9; o.item = 'sling'; o.uses = 1; r.useItem(o, false, false); const s = roll(r, 200); assert.ok(s.reflect && s.spin?.includes(o.id) && !s.spin.includes(k.id), 'from behind'); }
 });
 test('upgrades: oil takes away grip for a few seconds, jumping it is safe', () => {

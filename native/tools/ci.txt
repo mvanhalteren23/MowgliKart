@@ -121,3 +121,27 @@ run 0.1
 js T.skip(7);(()=>{const K=T.G.race.track,p=K.point(60,38),q=K.point(150,0);T.view.eye=[p.x,p.y+26,p.z,q.x,q.y,q.z]})();
 run 0.05
 shot book10_drawn
+# the Wild Side: up the volcano, through the house, over the rainbow
+js T.view.eye=null;globalThis.fly=(id,f,w)=>{T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(4);const k=T.G.race.karts.find(k=>k.human>=0);let n=0;while(k.form!==f&&n++<6000&&T.G.race.state!=="over")T.skip(.1);T.skip(w);N.log("WILD "+id+" "+k.form+" "+N.stats())};globalThis.at=(id,s,d,h)=>{T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(9);const K=T.G.race.track,p=K.point(K.wrap(s-d),0),q=K.point(K.wrap(s+14),0);T.view.eye=[p.x,p.y+h,p.z,q.x,q.y+2,q.z];N.log("WILD "+id+" "+N.stats())}
+js fly("witch2","plane",.6)
+run 0.1
+shot wild1_window
+js fly("ember2","shot",.8)
+run 0.1
+shot wild2_volcano
+js fly("yeti2","plane",1)
+run 0.1
+shot wild3_skijump
+js fly("moon2","plane",1.5)
+run 0.1
+shot wild4_home
+js T.quick("moon2",{players:4,sky:"clear"});T.skip(30)
+run 0.1
+shot wild5_four
+js at("surf2",1050,8,4)
+run 0.05
+shot wild6_sea
+js at("dragon2",1300,12,7)
+run 0.05
+shot wild7_dragon
+js T.view.eye=null

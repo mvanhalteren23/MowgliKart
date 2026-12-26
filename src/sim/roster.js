@@ -87,7 +87,7 @@ export const ITEMS = {
   soda3: { name: 'Triple Soda', note: 'Three small cans, three boosts', w: [0, 2, 5], uses: 3 },
   banana: { name: 'Banana', note: 'Hold it behind as a shield, let go to drop it, push up to throw', w: [8, 3, 0] },
   banana3: { name: 'Banana Bunch', note: 'Three to leave lying about', w: [4, 2, 0], uses: 3 },
-  sling: { name: 'Slingshot', note: 'Three quick shots. Line them up', w: [3, 5, 2], uses: 3 },
+  sling: { name: 'Slingshot', note: 'Three quick balls that bounce off the barriers', w: [3, 5, 2], uses: 3 },
   missile: { name: 'Missile', note: 'Hunts the kart in front. Hop over it to dodge', w: [0, 6, 4] },
   missile3: { name: 'Triple Missile', note: 'Three of them', w: [0, 1, 3], uses: 3 },
   snow: { name: 'Snowball', note: 'Bounces off the walls', w: [4, 4, 1] },

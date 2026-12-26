@@ -3,9 +3,9 @@ import sys, os, json, base64, gzip
 from playwright.sync_api import sync_playwright
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..')); OUT = R + '/assets'; os.makedirs(OUT, exist_ok=True)
 JS = r"""async([id,mirror])=>{
-const T=await import('/node_modules/.vite/deps/three.js'),{World,THEMES}=await import('/src/view/world.js'),{MAT}=await import('/src/view/kit.js'),{Race}=await import('/src/sim/race.js'),{TRACKS}=await import('/src/sim/tracks.js'),{ARENAS}=await import('/src/sim/modes.js'),R=await import('/src/sim/roster.js');
+const T=await import('/node_modules/.vite/deps/three.js'),{World,THEMES}=await import('/src/view/world.js'),{MAT}=await import('/src/view/kit.js'),{Race}=await import('/src/sim/race.js'),{TRACKS}=await import('/src/sim/tracks.js'),{WILDSIDE}=await import('/src/sim/tracks2.js'),{ARENAS}=await import('/src/sim/modes.js'),R=await import('/src/sim/roster.js');
 const f=new FontFace('Lilita One','url(/node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2)');await f.load();document.fonts.add(f);
-const race=new Race({def:[...TRACKS,...ARENAS].find(t=>t.id===id),cls:R.CLASSES[1],entries:[{kart:R.KARTS[0],driver:R.DRIVERS[0],human:-1}],mirror,seed:1}),s=new T.Scene(),w=new World(s,race.track,'high');s.updateMatrixWorld(true);
+const race=new Race({def:[...TRACKS,...WILDSIDE,...ARENAS].find(t=>t.id===id),cls:R.CLASSES[1],entries:[{kart:R.KARTS[0],driver:R.DRIVERS[0],human:-1}],mirror,seed:1}),s=new T.Scene(),w=new World(s,race.track,'high');s.updateMatrixWorld(true);
 const chunks=[];let size=0;const put=(a)=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength),o=size;chunks.push(u);size+=u.length;const p=(4-size%4)%4;if(p){chunks.push(new Uint8Array(p));size+=p}return [o,a.length]};
 const skip=new Set([w.boxes,w.glass,w.coins,...w.haz.flatMap(h=>{const l=[];h.traverse(o=>l.push(o));return l}),...(()=>{const l=[];/* moving course features, birds and tufts are drawn by the game itself */w.features.g.traverse(o=>l.push(o));for(const b of w.flockB??[])b.o.traverse(o=>l.push(o));l.push(...(w.tuftM??[]));if(w.globe)l.push(w.globe);return l})()]),geos=new Map(),texs=[],tmap=new Map(),items=[],bal=new Set(w.balloons.flatMap(b=>{const l=[];b.traverse(o=>l.push([o,b]));return l.map(q=>q[0])}));
 const tex=async(t)=>{if(tmap.has(t))return tmap.get(t);const b=await new Promise(r=>t.image.toBlob(r,'image/png')),i=texs.length;tmap.set(t,i);texs.push(put(new Uint8Array(await b.arrayBuffer())));return i};
@@ -49,7 +49,7 @@ return [cv.toDataURL('image/png').split(',')[1],at,Object.keys(ICON),btn('A'),Ob
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); pg = b.new_page(); pg.set_default_timeout(300000); pg.on('pageerror', lambda e: print('ERR', str(e)[:400])); pg.on('console', lambda m: print(m.text[:300]) if m.type in ('error', 'log') else None)
     pg.route('**/blank.html', lambda r: r.fulfill(body='<!doctype html><body></body>', content_type='text/html')); pg.goto('http://localhost:5190/blank.html'); want = sys.argv[1:]
-    for t in ('yeti', 'surf', 'jungle', 'dragon', 'robot', 'ember', 'candy', 'moon', 'witch', 'canyon', 'arenaS', 'arenaB', 'arenaR'):
+    for t in ('yeti', 'surf', 'jungle', 'dragon', 'robot', 'ember', 'candy', 'moon', 'witch', 'canyon', 'yeti2', 'surf2', 'jungle2', 'dragon2', 'robot2', 'ember2', 'candy2', 'moon2', 'witch2', 'canyon2', 'arenaS', 'arenaB', 'arenaR'):
         for m in (False, True):
             if m and t.startswith('arena'): continue
             n = t + ('_m' if m else '')

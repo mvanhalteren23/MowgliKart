@@ -84,7 +84,7 @@ export function stepGadgets(race, dt) {
 /** The bin lid at work: a shot changes owner and heads back to whoever sent it. */
 export function reflect(race, q, k) {
   const old = q.by; race.emit('reflect', k, { by: old, kind: q.kind }); race.boost(k, 0.7, 1.28); q.back = (q.back ?? 0) + 1; if (old === k || old.done || q.back > 3) { q.life = 0; return; }
-  Object.assign(q, { by: k, tgt: old, age: 0, miss: null, mark: null, vl: 0, life: 6 }); if (q.kind === 'hen') { q.dive = true; return; }
+  Object.assign(q, { by: k, tgt: old, age: 0, miss: null, mark: null, vl: 0, wx: undefined, life: 6 }); if (q.kind === 'hen') { q.dive = true; return; }
   const d = old.prog >= k.prog ? 1 : -1; Object.assign(q, { v: d > 0 ? race.cls.speed * 1.9 : -race.cls.speed * 0.9, path: k.path, s: k.path.wrap(k.loc.s + d * 2.6), lat: k.loc.lat }); q.ms = race.track.lapS(q.path, q.s); q.prog = k.prog + d * 2.6;
 }
 /** Same for things that are not flying: a banana is flicked onto the road in front of its owner, a blast comes straight back. */

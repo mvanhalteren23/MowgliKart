@@ -76,7 +76,8 @@ const LOOP = { rover: 4, cart: 3.6, tug: 4.5, crate: 1.2, boulder: 2.6, drum: 2,
 export class Track extends Path {
   constructor(def, mirror = false) {
     const m = mirror ? -1 : 1, flip = (l) => l.map((p) => [p[0] * m, p[1], p[2]]);
-    super(flip(def.points), true, def.hw, def.verge ?? VERGE, def.waves); this.def = def;
+    super(flip(def.points), true, def.hw, def.verge ?? VERGE, def.waves); this.def = def; this.flip = m; if (def.lift) this.raise(def.lift);
+    /* second versions: rooms are stretches indoors, skies are roads with nothing under them; a fold called 'shot' fires every kart along the road, a 'plane' lets them glide */ const part = (l) => (l ?? []).map((r) => ({ ...r, s0: r.a * this.length, s1: r.b * this.length })); this.rooms = part(def.rooms); this.skies = part(def.skies); this.shots = part(def.folds?.filter((f) => f.form === 'shot'));
     const at = (t) => t * this.length; this.ramps = (def.ramps ?? []).map((r) => ({ s: at(r.t), len: r.len, h: r.h }));
     this.pads = (def.pads ?? []).map((p) => ({ path: this, s: at(p.t), lat: p.lat * m })); this.rows = def.boxes.map((t) => this.row(this, at(t), 4));
     this.coins = def.coins.flatMap((c) => Array.from({ length: c.n }, (_, i) => ({ path: this, s: (at(c.t) + i * 4) % this.length, lat: c.lat * m, off: 0 })));
@@ -98,6 +99,10 @@ export class Track extends Path {
     for (const o of this.rings) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y + o.up; o.a = p.a; }
     for (const o of [...this.boxes, ...this.coins, ...this.pads]) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y; }
   }
+  /** Extra height along the lap, given as [place, metres] stops with smooth slopes between them: how a road on a flat plan climbs into the sky. */
+  raise(l) { const L = this.length, at = (t) => { for (let i = 0; i < l.length - 1; i++) if (t >= l[i][0] && t <= l[i + 1][0]) return lerp(l[i][1], l[i + 1][1], smoother((t - l[i][0]) / (l[i + 1][0] - l[i][0]))); return 0; }; this.flat = this.y.slice(); for (let i = 0; i < this.n; i++) this.y[i] += at((i * this.ds) / L); }
+  /** Not an ordinary bit of road: indoors, in the sky or in the air (with `m` metres to spare). */
+  odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
   row(path, s, n) { return { path, s, boxes: Array.from({ length: n }, (_, i) => ({ path, s, lat: ((i + 0.5) / n - 0.5) * 1.76 * path.hw, off: 0 })) }; }
   join(d, id, pts, m) {
     const b = new Path(pts, false, d.hw, d.kind === 'short' ? 3 : 4); Object.assign(b, { id, def: d, kind: d.kind, rough: !!d.rough, belt: d.belt ?? 0 }); /* belt = a conveyor running against you: this share of normal speed unless you are boosting */ const T = this, L = {};
