@@ -77,7 +77,7 @@ export const CLASSES = [
 ];
 export const ASSISTS = [
   { id: 'off', name: 'Off', note: 'You do all the driving' },
-  { id: 'smart', name: 'Helper', note: 'Nudges you away from the edges' },
+  { id: 'smart', name: 'Helper', note: 'Goes by itself and nudges you off the edges. You just steer' },
   { id: 'little', name: 'Little Driver', note: 'Drives itself and keeps up. Steer if you like, any button uses items' },
 ];
 export const POINTS = [15, 12, 10, 8, 7, 6, 5, 4, 3, 2];

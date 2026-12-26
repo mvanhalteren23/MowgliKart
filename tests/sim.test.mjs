@@ -158,3 +158,11 @@ test('voices: seven extra lines each, dealt out so nothing repeats back to back'
 const fs = await import('node:fs'), { createHash } = await import('node:crypto'), dir = new URL('../public/audio/', import.meta.url);
   for (const f of fs.readdirSync(dir)) assert.equal(BANK.v[f.slice(0, -4)], createHash('sha1').update(fs.readFileSync(new URL(f, dir))).digest('hex').slice(0, 8), `${f} changed: update its mark in soundbank.js`); for (const d of DRIVERS) { assert.ok(BANK.v['say-' + d.voice]); const l = Object.entries(BANK.talk).filter(([k]) => k.startsWith(d.voice + '_')).map(([, c]) => c).sort((x, y) => x[0] - y[0]); l.forEach((c, i) => assert.ok(!i || c[0] >= l[i - 1][0] + l[i - 1][1], 'clips overlap')); }
 });
+
+test('Helper goes by itself: a child who only steers, never steers, or squeezes every trigger still gets round', () => {
+  for (const def of TRACKS) for (const how of ['nothing', 'wiggle', 'brake']) {
+    const race = new Race({ def, cls: CLASSES[0], entries: grid(4, (i) => (i === 3 ? { human: 0, assist: 'smart' } : {})), seed: 3 }), me = race.karts[3]; let slow = 0;
+    run(race, (r) => { const b = blank(); if (how === 'wiggle') b.steer = Math.sin(r.time * 1.3) > 0 ? 1 : -1; if (how === 'brake') { b.brake = 1; b.gas = 1; } if (r.time > 5 && !me.done && me.v < 1 && !me.spin) slow++; return [b]; }, 400);
+    assert.ok(me.done && !me.est, `${def.id} ${how} got to ${(me.prog / race.track.length).toFixed(2)} laps`); assert.ok(slow * STEP < 4, `${def.id} ${how} stood still for ${(slow * STEP).toFixed(1)} s`); if (process.env.SAY) console.log(def.id, how, me.finish.toFixed(0), race.finishers[0].finish.toFixed(0), slow);
+  }
+});

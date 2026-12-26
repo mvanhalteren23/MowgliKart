@@ -55,7 +55,7 @@ export class Race {
         this.state = 'race'; this.emit('go');
         for (const k of this.karts) { // press gas just before GO for a rocket start; holding it far too long stalls
           const t = k.human >= 0 && k.assist !== 'little' ? k.revT : 0.1 + this.rnd() * 0.9;
-          if (t > 0.03 && t < 0.85) { this.boost(k, 1.1, 1.32); this.emit('launch', k); } else if (t > 2.2 && !inputs[k.human]?.soft) { k.slow = 1.4; this.emit('stall', k); }
+          if (t > 0.03 && t < 0.85) { this.boost(k, 1.1, 1.32); this.emit('launch', k); } else if (t > 2.2 && !inputs[k.human]?.soft && k.assist === 'off') { k.slow = 1.4; this.emit('stall', k); }
         }
       }
       return;
@@ -270,8 +270,10 @@ export class Race {
     if (little) {
       const w = Math.abs(inp.steer) > 0.2 ? Math.max(edge(0.3, 0.45), clamp((Math.abs(k.loc.lat) - k.path.hw * 0.6) / 2, 0, 1)) : 1;
       inp.steer = lerp(inp.steer * 0.6 + g.steer * 0.4, g.steer, w); inp.gas = g.wait ? 0.2 : 1; inp.brake = 0; inp.drift = k.form === 'plane' && g.drift;
-    } else { // only leans in when the kart is heading off the road
-      const w = k.also ? 0 : edge(0.75, 0.5) * 0.8; inp.steer = lerp(inp.steer, g.steer, w);
+    } else { // goes by itself, so a small child only has to steer. Leans in when the kart is heading off the road, and turns it round when it faces the wrong way
+      const lost = clamp((k.wrong - 0.4) * 2, 0, 1), off = Math.abs(wrapAngle(k.a - k.loc.a)), w = Math.max(k.also ? 0 : Math.max(edge(0.68, 0.45) * 0.9, clamp((off - 0.5) * 1.8, 0, 0.92)), lost); inp.steer = lerp(inp.steer, g.steer, w);
+      k.squeeze = inp.brake > 0.1 ? (k.squeeze ?? 0) + dt : 0; if (!this.extra && (k.v < this.cls.speed * 0.3 || k.squeeze > 1.5)) inp.brake = 0; // the brake slows you down, but never stops or reverses, and a small hand that just hangs on to it is ignored
+      inp.gas = Math.max(inp.gas, inp.brake > 0.1 ? 0 : g.wait ? 0.2 : 1);
     }
   }
 
