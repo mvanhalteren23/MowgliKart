@@ -21,9 +21,9 @@ export class Plot {
   one(name, x, y, z, a, s = 1, flags = 1, kind = SCENE, sx = s) { const c = Math.cos(a), q = Math.sin(a); this.add(name, kind, [c * sx, 0, q * s, x, 0, s, 0, y, -q * sx, 0, c * s, z], 0, null, 42, flags); }
   /** Rails, tunnels and warning posts wherever a train crosses the road. */
   tracks(T) {
-    for (const q of T.trains) { const c = T.point(q.s, 0), rx = -Math.cos(c.a), rz = Math.sin(c.a), yaw = Math.atan2(rx, rz), L = T.limit, put = (n, l, y, a, s = 1, sz = s) => { const C = Math.cos(a), S = Math.sin(a); this.add(n, SCENE, [C * s, 0, S * sz, c.x + rx * l, 0, s, 0, c.y + y, -S * s, 0, C * sz, c.z + rz * l], 0, null, 60); };
+    for (const q of T.trains) { const c = T.point(q.s, 0), rx = -Math.cos(c.a), rz = Math.sin(c.a), yaw = Math.atan2(rx, rz), L = T.LIM(q.s), put = (n, l, y, a, s = 1, sz = s) => { const C = Math.cos(a), S = Math.sin(a); this.add(n, SCENE, [C * s, 0, S * sz, c.x + rx * l, 0, s, 0, c.y + y, -S * s, 0, C * sz, c.z + rz * l], 0, null, 60); };
       for (const s of [-1, 1]) { for (let l = L + 4; l < q.reach + 8; l += 8) put('ft.rails.0', s * l, 0, yaw); put('ft.portal.0', s * (q.reach + 0.6), 0, yaw + (s > 0 ? Math.PI : 0)); } put('ft.deck.0', 0, 0.045, yaw, 1, (L * 2) / 8);
-      for (const b of [1, -1]) for (const s of [-1, 1]) { const p = T.point(q.s - b * 5.5, s * (L - 0.9)); this.one('ft.crossing.0', p.x, p.y, p.z, p.a + (b > 0 ? Math.PI : 0)); } }
+      for (const b of [1, -1]) for (const s of [-1, 1]) { const p = T.point(q.s - b * 5.5, s * (T.LIM(q.s) - 0.9)); this.one('ft.crossing.0', p.x, p.y, p.z, p.a + (b > 0 ? Math.PI : 0)); } }
     for (const j of T.jets) for (const v of j.vents) { const p = T.point(j.s, v.lat); this.one('ft.vent.0', p.x, p.y, p.z, v.lat); }
     for (const d of T.doors) { const p = T.point(d.s + d.to, 0); this.one('ft.gate.1', p.x, p.y + 5.4, p.z, p.a, 0.8); }
   }

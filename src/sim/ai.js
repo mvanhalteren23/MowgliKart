@@ -11,7 +11,7 @@ export function think(race, k, inp, dt, quiet = false) {
   if (P === T) {
     const b0 = ai.take; if (b0 && b0.shut) ai.take = null; else if (b0 && (T.delta(b0.from, s) > b0.z0 * b0.ds + 4 || (k.wall > 0 && !k.also && T.delta(b0.from, s) > 0))) ai.take = null; // missed the turning, or up against the barrier beside it
     if (ai.take && !T.here(ai.take) && k.pass !== ai.take) ai.take = null;
-    if (!quiet) for (const b of T.branches) { if (b.shut || !T.here(b)) continue; const g = T.delta(s, b.from); if (g > 0 && g < 45 && ai.ask[b.id] !== k.lap) { ai.ask[b.id] = k.lap; const want = b.def.want !== undefined ? b.def.want + 0.35 * ((per.split ?? 0.4) - 0.4) : b.kind === 'short' ? (per.short ?? 0.4) * (k.item === 'soda' || k.item === 'soda3' ? 1.4 : b.belt ? 0.5 : 1) : per.split ?? 0.4; ai.take = race.rnd() < want ? b : null; } }
+    if (!quiet) for (const b of T.branches) { if (b.shut || !T.here(b) || b.loft) continue; const g = T.delta(s, b.from); if (g > 0 && g < 45 && ai.ask[b.id] !== k.lap) { ai.ask[b.id] = k.lap; if (b.def.gamble) { ai.take = T.stunts.dare(race, k, b, g) ? b : null; continue; } const want = b.def.want !== undefined ? b.def.want + 0.35 * ((per.split ?? 0.4) - 0.4) : b.kind === 'short' ? (per.short ?? 0.4) * (k.item === 'soda' || k.item === 'soda3' ? 1.4 : b.belt ? 0.5 : 1) : per.split ?? 0.4; ai.take = race.rnd() < want ? b : null; } }
   }
   const [R, rs] = race.ahead(k, look), here = (o) => (o.path ?? T) === R; let lat = R.sample(R.line, rs) + (quiet ? 0 : (ai.off * 0.55 * (R.HW(rs) / T.hw) + Math.sin(race.time * (0.5 + (per.wob ?? 1) * 0.22) + ai.wob) * 1.1 * Math.min(R.hw / 6, 1)) * (per.wob ?? 1) * (per.wob === 0 ? 0 : 1));
   const see = 34 * (per.dodge ?? 1), dodge = (o, ol, r) => { const g = R.delta(rs - look, o.s); if (g > 1 && g < see && Math.abs(ol - lat) < r) lat = ol + (Math.abs(ol) > 1.5 ? -Math.sign(ol) : k.loc.lat >= ol ? 1 : -1) * r; };
@@ -38,12 +38,13 @@ export function think(race, k, inp, dt, quiet = false) {
   if (T.form(R, rs) === 'plane') for (const r of T.rings) if (r.fly && r.path === R && T.here(r)) { const g = r.s - rs + look * 0.6; if (g > 0 && g < 60) { if ((k.id * 5 + Math.round(r.s)) % 3) lat = r.lat; break; } }
   let hi = R.HW(rs) - 1.6, lo = -hi; ai.wall = false; if (P === T && R === T && T.walls) { const q = T.bowl(s, 0, 26); if (q && !k.also && T.delta(s, q.s1) > 12 && (k.id * 3 + k.lap + Math.round(q.s0)) % 5 < 2) { ai.wall = true; lat = q.side * (T.LIM(rs) * 0.72 + 0.42 * look * look * Math.abs(T.sample(T.k, s + look * 0.5))); if (q.side > 0) hi = lat; else lo = lat; /* aim wide of it: the straight line to a place round a bend cuts the corner */ } } // some drivers like the wall
   inp.tight = false; if (R === T && T.breaks.length && race.live?.shift) { const w = race.live.shift.way(k, s, s + look, lat); if (w) { lat = w.lat; hi = T.LIM(rs) - 1.5; lo = -hi; inp.tight = !!w.tight; } } // keep to the part of the road that is still there
+  if (T.stunts && k.form === 'kart') { const w = T.stunts.way(race, k, s, look, lat, quiet); if (w !== null) { lat = w; if (quiet && k.assist === 'little') inp.tight = true; } }
   lat = clamp(lat, lo, hi);
   const p = R.point(rs, lat, (k._p ??= {})), want = Math.atan2(p.x - k.x, p.z - k.z), err = -wrapAngle(want - k.a); // + = steer right
   inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false; inp.g1P = inp.g2P = false;
   if (Math.abs(err) > 0.9 && k.v > 14) inp.gas = 0.4;
   // a hairpin tighter than a kart can steer at speed: lift off before it, and touch the brakes when much too fast
-  inp.slow = false; if (k.form === 'kart' && !ai.wall) { let q = 0; for (const d of [6, 14, 22]) { const [Q, u] = race.ahead(k, d); q = Math.max(q, Math.abs(Q.sample(Q.k, u))); } if (q > 0.042) { const top = ((k.drift ? 1.55 : 1.12) * k.stat.turn * Math.sqrt(race.cls.speed / 30)) / q; if (k.v > top) { inp.slow = true; inp.gas = 0; inp.brake = clamp((k.v - top) / 6, 0, 0.8); } } } if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
+  if (T.stunts && ai.hold) inp.wait = true; inp.slow = false; if (k.form === 'kart' && !ai.wall) { let q = 0; for (const d of k.air ? [6, 14, 22, k.v * 0.8] : [6, 14, 22]) { const [Q, u] = race.ahead(k, d); q = Math.max(q, Math.abs(Q.sample(Q.k, u))); } if (q > 0.042) { const top = ((k.drift ? 1.55 : 1.12) * k.stat.turn * Math.sqrt(race.cls.speed / 30)) / q; if (k.v > top) { inp.slow = true; inp.gas = 0; inp.brake = clamp((k.v - top) / 6, 0, 0.8); } } } if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
   if (k.form === 'plane') { // aim for the next hoop, otherwise keep a comfortable height
     let up = 3.5 + (k.id % 4) * 0.8; for (const r of T.rings) if (r.fly && r.path === P && T.here(r)) { const g = r.s - s; if (g > 0 && g < 75) { up = r.up; break; } } inp.drift = k.alt + k.valt * 0.35 < up - 0.8; if (quiet) return;
   } else if (quiet) { inp.drift = false; return; }
@@ -53,11 +54,11 @@ export function think(race, k, inp, dt, quiet = false) {
     inp.steer = clamp((err * 3.4 * 1.32 - k.drift * SLIDE.hold) / SLIDE.play, -1, 1);
     inp.drift = !(err * k.drift < -0.13 || (Math.abs(c) < 0.006 && Math.abs(bend(5)) < 0.009));
   } else {
-    const dir = Math.sign(c), go = Math.abs(c) > 0.0125 / eager && c * c2 > 0 && Math.abs(c2) > 0.008 / eager && k.v > race.cls.speed * 0.6 && !k.air && Math.sign(err) === dir && Math.abs(k.loc.lat) < P.hw - 1.5 && !k.also && !k.done && !ai.wall;
+    const dir = Math.sign(c), go = Math.abs(c) > 0.0125 / eager && c * c2 > 0 && Math.abs(c2) > 0.008 / eager && k.v > race.cls.speed * 0.6 && !k.air && Math.sign(err) === dir && Math.abs(k.loc.lat) < P.HW(s) - 1.5 && !k.also && !P.loft && !P.def?.ledge && !k.done && !ai.wall;
     if (go && !inp.drift) { inp.driftP = true; inp.drift = true; } else if (!go) inp.drift = false;
     if (inp.drift) inp.steer = dir * Math.max(0.4, Math.abs(inp.steer));
   }
-  if (k.air && k.form !== 'plane' && !k.trick && k.airT > 0.12 && ((k.id + race.cls.speed) % 3 > 0.5 || eager > 1)) inp.driftP = true;
+  if (k.air && !inp.slow && k.form !== "plane" && !k.trick && k.airT > 0.12 && ((k.id + race.cls.speed) % 3 > 0.5 || eager > 1)) inp.driftP = true;
 
   if (k.item && !k.done && k.roll <= 0) {
     ai.use -= dt;

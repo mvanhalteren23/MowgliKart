@@ -8,12 +8,12 @@ import { Track } from './track.js';
 import { smooth, r4 } from './sketch.js';
 
 /** Turn a sketch into a course: `plan(at)` places things, where at('name', metres) is a point on the lap. */
-function make({ loop, marks, plan, ...meta }) {
+export function make({ loop, marks, plan, ...meta }) {
   const points = smooth(loop), base = { boxes: [], coins: [], ...meta, points }, T = new Track(base), L = T.length;
   const at = (n, d = 0) => { const m = Array.isArray(n) ? n : marks[n]; return r4((((T.nearest(m[0], m[1])[0] * T.ds + d) / L) % 1 + 1) % 1); }; at.L = L; at.T = T;
   return { waves: [], ramps: [], pads: [], hazards: [], branches: [], ...base, ...plan(at) };
 }
-const row = (t, ...l) => l.map((lat) => ({ t, lat })), coins = (...l) => l.map(([t, lat, n = 6]) => ({ t, lat, n }));
+export const row = (t, ...l) => l.map((lat) => ({ t, lat })), coins = (...l) => l.map(([t, lat, n = 6]) => ({ t, lat, n }));
 
 const SPECS = [
   { id: 'witch2', of: 'witch', name: 'The Witch’s House', place: 'Midnight forest', theme: 'witch', music: 9, hw: 8.5, verge: 4, laps: 2, stars: 2, blurb: 'In at the front door, up the stairs, out of the window.',

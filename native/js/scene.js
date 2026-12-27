@@ -16,6 +16,7 @@ import { loops } from './loops.js';
 import { walls } from './walls.js';
 import { Shifts, shiftShapes } from './shifts.js';
 import { Rooms } from './rooms.js';
+import { stuntEvent } from './stunts.js';
 import { FOES } from './foes.js';
 import { Items, itemShapes } from './items.js';
 import { Page, folds } from './book.js';
@@ -129,7 +130,7 @@ export class NView {
     this.gear = new Gadgets(); this.skids = new Rubber(K, all); this.items = new Items(this); this.pool = {}; this.dropPool = []; this.follow = follow; this.cams = follow.map((id) => ({ id, cam: new THREE.PerspectiveCamera(62, 1, 0.3, 1100), a: race.karts[id]?.a ?? 0, y: null, fov: 62, shake: 0, roll: 0 })); this.time = 0; this.tour = 0; this.ghost = null; this.fade = 1; N.spawn(SP, -1);
   }
   unload() { this.race = null; }
-  onEvent(e) { if (e.type !== 'burst') View.prototype.onEvent.call(this, e); this.items.onEvent(e); }
+  onEvent(e) { if (e.type !== 'burst') View.prototype.onEvent.call(this, e); this.items.onEvent(e); stuntEvent(this, e); }
   syncPools() {} // items.js draws everything that flies
   render(al, dt) { this.al = al;
     dn = ln = vn = 0; this.fade = Math.max(0, this.fade - dt * 1.8); if (this.race) this.course(al, dt); for (const s of this.stage) this.booth(s, dt); N.draw(DL, dn); if (this.race?.live) N.pdraw(this.paused ? 1 : al); N.lights(LB, ln); N.views(VB, vn); N.spawn(SP, sn, this.paused ? 0 : dt); sn = 0; }

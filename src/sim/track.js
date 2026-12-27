@@ -1,4 +1,5 @@
 import { Deck } from './shift.js';
+import { Stunts } from './stunts.js';
 // Course geometry in plain numbers: a closed centre line resampled every ~2 m, plus everything placed on it.
 // The simulation and the 3D world are both built from this, so what you see is exactly what you hit.
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -105,15 +106,15 @@ export class Track extends Path {
     this.jets = (def.jets ?? []).map((j) => ({ s: at(j.t), period: j.period ?? 2.6, r: 1.9, vents: j.lats.map((l, i) => ({ lat: l * m, phase: (j.phase ?? 0) + i * (j.step ?? 0.34) })) })); // rows of lava vents that go off in turn
     this.jelly = (def.jelly ?? []).flatMap((j) => j.lats.map((l) => ({ s: at(j.t), lat: l * m, r: 2.3 }))); this.goo = (def.jelly ?? []).map((j) => ({ s: at(j.t) + 7, len: 10 })); // bounce on the jelly to clear the syrup behind it
     this.doors = (def.doors ?? []).map((d, i) => ({ s: at(d.t), amp: d.amp ?? 4.6, speed: d.speed ?? 0.9, phase: i * 2.1, to: d.to, lat: 0 })); // drifting portals
-    this.trains = (def.trains ?? []).map((q, i) => ({ s: at(q.t), dir: (q.dir ?? 1) * m, len: 21, speed: q.speed ?? 17, reach: 50, gap: q.gap ?? 168, off: i * 77 })); // a train that crosses the road
+    this.trains = (def.trains ?? []).map((q, i) => ({ s: at(q.t), dir: (q.dir ?? 1) * m, len: 21, speed: q.speed ?? 17, reach: q.reach ?? 50, gap: q.gap ?? 168, off: q.off ?? i * 77 })); // a train that crosses the road
     // version 3: a course is a story in chapters. `folds` are stretches where karts become boats or planes; anything with `in: [..]` exists only in those chapters
     this.breaks = (def.shifts ?? []).filter((q) => q.kind === 'break').map((q, i) => new Deck(this, q, i)); this.floods = (def.shifts ?? []).filter((q) => q.kind === 'flood').map((q) => ({ ...q, form: 'flood', s0: q.a * this.length, s1: q.b * this.length, t: -1, level: 0 })); // stretches that change between laps, see shift.js
     this.chapters = def.chapters ?? [{}]; this.chapter = 0; this.swellAmp = this.chapters[0].swell ?? 0; const zones = (P, l) => (P.zones = (l ?? []).map((f) => ({ s0: f.a * P.length, s1: f.b * P.length, form: f.form }))); zones(this, def.folds);
     this.near = Array.from({ length: this.n }, () => []);
     this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m)); for (const b of this.branches) { zones(b, b.def.folds); b.in = b.def.in; }
-    for (const [i, h] of (def.hazards ?? []).entries()) this.hazards[i].amp = h.amp * m;
+    for (const [i, h] of (def.hazards ?? []).entries()) this.hazards[i].amp = h.amp * m; if (def.test) new Stunts(this, def, m);
     this.boxes = this.rows.flatMap((r) => r.boxes);
-    this.rings = [...[this, ...this.branches].flatMap((P) => P.ramps.map((r) => ({ path: P, s: r.s + r.len + 9, lat: 0, up: 3.9 }))), ...(def.jelly ?? []).map((j) => ({ path: this, s: at(j.t) + 11, lat: j.lats[Math.floor(j.lats.length / 2)] * m, up: 2.9 }))].map((r) => ({ ...r, off: 0 })); // gold rings hang over every jump
+    this.rings = [...[this, ...this.branches].filter((P) => !P.loft).flatMap((P) => P.ramps.map((r) => ({ path: P, s: r.s + r.len + 9, lat: 0, up: 3.9 }))), ...(def.jelly ?? []).map((j) => ({ path: this, s: at(j.t) + 11, lat: j.lats[Math.floor(j.lats.length / 2)] * m, up: 2.9 }))].map((r) => ({ ...r, off: 0 })); // gold rings hang over every jump
     for (const [P, l] of [[this, def.hoops], ...this.branches.map((b) => [b, b.def.hoops])]) for (const h of l ?? []) this.rings.push({ path: P, s: h.t * P.length, lat: h.lat * m, up: h.up, off: 0, fly: true, in: h.in }); // hoops to steer a paper plane through
     for (const o of this.rings) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y + o.up; o.a = p.a; }
     for (const o of [...this.boxes, ...this.coins, ...this.pads]) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y; }
@@ -123,6 +124,9 @@ export class Track extends Path {
     const L = this.length, bell = (d, w) => (Math.abs(d) >= w ? 0 : 0.5 + 0.5 * Math.cos((d / w) * Math.PI));
     for (const h of def.hills ?? []) for (let i = 0; i < this.n; i++) this.y[i] += h.h * bell(this.delta(h.t * L, i * this.ds), h.len / 2);
     for (const w of def.wide ?? []) { this.broad = true; for (let i = 0; i < this.n; i++) { const d = w.len / 2 - Math.abs(this.delta(w.t * L, i * this.ds)); if (d > 0) this.wd[i] = Math.max(this.wd[i], w.w * smoother(d / 26)); } }
+    if (def.widths) { // the road breathes: narrow ledges, wide plains, smooth in between
+      this.broad = true; const l = def.widths, n = l.length; for (let i = 0; i < this.n; i++) { const t = (i * this.ds) / L; let a = l[n - 1], b = l[0], q = 1, u = 0; for (let j = 0; j < n; j++) if (l[j][0] <= t && (j === n - 1 || l[j + 1][0] > t)) { a = l[j]; b = l[(j + 1) % n]; break; } q = (b[0] - a[0] + 1) % 1 || 1; u = ((t - a[0] + 1) % 1) / q; this.wd[i] = Math.max(0, lerp(a[1], b[1], smoother(u)) - this.hw); this.line[i] *= 1 + this.wd[i] / this.hw; }
+    }
     this.bowls = (def.bowls ?? []).map(([a, b, h = WALL.high]) => { const s0 = a * L, s1 = b * L; let c = 0; for (let s = s0; s < s1; s += 4) c += this.sample(this.k, s); const side = -Math.sign(c); this.walls = true; for (let i = 0; i < this.n; i++) { const s = i * this.ds, d = Math.min(s - s0, s1 - s) + 9; if (d > 0) this.wl[i] = side * h * smoother(d / 26); } return { s0, s1, side, h }; });
     this.loops = (def.loops ?? []).map((q) => ({ s: q.t * L, r: q.r ?? 10, w: 4.6 * (q.side ?? 1) * this.flip, half: 3.9, form: 'loop' })).map((q) => ({ ...q, s0: q.s - LOOPED.into, s1: q.s + LOOPED.wide + LOOPED.out, round: 2 * Math.PI * q.r }));
     for (const q of this.loops) { const y = this.sample(this.y, q.s), b = this.y.slice(); for (let i = 0; i < this.n; i++) { const d = Math.abs(this.delta(q.s, i * this.ds)); if (d < 52) this.y[i] = lerp(y, b[i], smoother((d - 16) / 36)); if (d < 40) this.bank[i] *= smoother((d - 22) / 18); } } // level ground to stand on
@@ -141,7 +145,7 @@ export class Track extends Path {
   odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies, this.loops, this.breaks, this.floods]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
   /** The banked wall beside this spot, with `m` metres to spare; side 0 = either side. */
   bowl(s, side = 0, m = 0) { s = this.wrap(s); for (const q of this.bowls) if (s > q.s0 - m && s < q.s1 + m && (!side || q.side === side)) return q; return null; }
-  row(path, s, n) { return { path, s, boxes: Array.from({ length: n }, (_, i) => ({ path, s, lat: ((i + 0.5) / n - 0.5) * 1.76 * path.hw, off: 0 })) }; }
+  row(path, s, n) { const w = this.def.widths ? path.HW(s) : path.hw; if (this.def.widths && path === this) n = clamp(Math.round(w / 1.9), 3, 6); return { path, s, boxes: Array.from({ length: n }, (_, i) => ({ path, s, lat: ((i + 0.5) / n - 0.5) * 1.76 * w, off: 0 })) }; }
   join(d, id, pts, m) {
     const b = new Path(pts, false, d.hw, d.kind === 'short' ? 3 : 4); Object.assign(b, { id, def: d, kind: d.kind, rough: !!d.rough, belt: d.belt ?? 0 }); /* belt = a conveyor running against you: this share of normal speed unless you are boosting */ const T = this, L = {};
     // walk in from each end for as long as the two corridors overlap
@@ -175,10 +179,11 @@ export class Track extends Path {
   gust(time) { const g = this.chapters[this.chapter].gust ?? 0; return g ? g * Math.max(0, Math.sin(time * 0.9)) * Math.sign(Math.sin(time * 0.45)) : 0; }
   /** Lap position (metres round the lap) of a place on any road. */
   lapS(path, s) { return path === this ? s : this.wrap(path.from + path.sample(path.map, s)); }
+  /** `no` keeps a driver off every gamble but the one it means to take. */
   /** The other road overlapping this spot, if any: writes the position on it to `out` and returns the road. */
-  beside(path, i, x, z, out, pass) {
+  beside(path, i, x, z, out, pass, no) {
     if (path !== this) { const j = path.mi[i]; if (j < 0) return null; this.locate(x, z, j, out); return this; }
-    for (const { b, j } of this.near[i]) { if (b.shut || (!this.here(b) && b !== pass)) continue; b.locate(x, z, j, out); if (out.s > 0.5 && out.s < b.length - 0.5) return b; }
+    for (const { b, j } of this.near[i]) { if (b.shut || (!this.here(b) && b !== pass) || (b.def.gamble && no && no !== b)) continue; b.locate(x, z, j, out); if (out.s > 0.5 && out.s < b.length - 0.5) return b; }
     return null;
   }
   jetOn(j, v, time) { return (((time / j.period + v.phase) % 1) + 1) % 1 < 0.36; }

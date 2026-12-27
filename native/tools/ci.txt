@@ -183,3 +183,21 @@ shot shift4_lava
 js T.view.eye=null;{const g=T.coursing(T.dress(T.doodle(119),3,[{kind:"loop",at:.3},{kind:"loop",at:.7},{kind:"ramp",at:.5}]));let r;while(!(r=g.next()).done);T.quick("mine",{def:r.value.def,bot:1})};T.skip(6)
 run 0.05
 shot shift5_drawn
+# the four test tracks, with four players on each, and a kart hit in the air
+js T.view.eye=null;for(const id of ["canyon3","jungle3","yeti3","moon3"]){T.quick(id,{players:4,sky:"clear"});T.skip(25);T.quick(id,{bot:1,mirror:1});T.skip(20)}
+js T.quick("canyon3",{bot:1,time:"day",sky:"clear"});T.skip(14)
+run 0.05
+shot test1_canyon
+js T.quick("jungle3",{bot:1,time:"day",sky:"clear"});T.skip(5)
+run 0.05
+shot test2_temple
+js T.quick("yeti3",{bot:1,time:"day",sky:"clear"});T.skip(16)
+run 0.05
+shot test3_palace
+js T.quick("moon3",{bot:1,time:"day",sky:"clear"});T.skip(6);{const r=T.G.race,k=r.karts[T.view.cams[0].id];Object.assign(k,{air:true,airT:0,vy:9,y:k.y+.4});T.skip(.35);r.hit(k,r.karts.find(o=>o!==k),"missile");T.skip(.25);N.log("AIR "+k.air+" "+k.spin+" "+k.v.toFixed(1))}
+run 0.05
+shot test4_air
+js T.skip(4);N.log("AIR down "+!T.G.race.karts[T.view.cams[0].id].air)
+js T.quick("yeti3",{players:4,sky:"clear"});T.skip(30)
+run 0.1
+shot test5_four

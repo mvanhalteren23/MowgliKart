@@ -450,7 +450,7 @@ Texture2DMS<float4> gColorMS;
 #ifndef SAMPLES
 #define SAMPLES 4
 #endif
-float4 psResolve(FOut i) : SV_TARGET { float4 s = 0; float w = 0; [unroll] for (int k = 0; k < SAMPLES; k++) { float4 c = gColorMS.Load(int2(i.pos.xy), k); c.rgb = min(c.rgb, 60.); float q = 1. / (1. + max(c.r, max(c.g, c.b))); s += c * q; w += q; } return s / w; }
+float4 psResolve(FOut i) : SV_TARGET { float4 s = 0; float w = 0; [unroll] for (int k = 0; k < SAMPLES; k++) { float4 c = gColorMS.Load(int2(i.pos.xy), k); c = min(max(c, 0.), 60.); float q = 1. / (1. + max(c.r, max(c.g, c.b))); s += c * q; w += q; } return s / w; }
 // ambient occlusion from the depth picture, half size
 float3 posAt(float2 uv) { float z = gDepth.SampleLevel(gDepth_sampler, uv, 0).r; float l = gProj.z / max(z, 1e-6); float2 u = (uv * gScreen.xy - gRect.xy) / gRect.zw; return float3((u.x * 2 - 1) / gProj.x, (1 - u.y * 2) / gProj.y, 1) * l; }
 float4 psAO(FOut i) : SV_TARGET { // how much sky each spot can see, found by walking outwards both ways along a few lines to the highest thing in view
@@ -476,7 +476,7 @@ float4 psShaft(FOut i) : SV_TARGET { float2 px = i.uv * gScreen.xy; if (gFx.z <=
 float3 film(float3 x) { x *= .92; float3 a = x * (2.51 * x + .03), b = x * (2.43 * x + .59) + .14; return saturate(a / b); }
 float4 psFinal(FOut i) : SV_TARGET {
     float2 px = i.pos.xy, u = (px - gRect.xy) / gRect.zw, uv = px * gScreen.zw, c0 = u - float2(.5, .52); float r = length(c0 * float2(gRect.z / gRect.w, 1)); float3 c = gSrc.SampleLevel(gSrc_sampler, uv, 0).rgb;
-    if (gProj.w > .01) { float k = gProj.w * smoothstep(.16, .8, r); if (k > .003) { float j = hash1(px); float3 a = c; [loop] for (int q = 1; q < 9; q++) { float2 v = u - c0 * k * .16 * (q + j - .5) / 8.; a += gSrc.SampleLevel(gSrc_sampler, (saturate(v) * gRect.zw + gRect.xy) * gScreen.zw, 0).rgb; } c = a / 9.; } }
+    if (gProj.w > .01) { float k = gProj.w * smoothstep(.16, .8, r); if (k > .003) { float j = hash1(px); float3 a = c; [loop] for (int q = 1; q < 9; q++) { float2 v = u - c0 * k * .1 * (q + j - .5) / 8.; a += gSrc.SampleLevel(gSrc_sampler, (saturate(v) * gRect.zw + gRect.xy) * gScreen.zw, 0).rgb; } c = a / 9.; } }
     c += gBloom.SampleLevel(gBloom_sampler, uv, 0).rgb * gP.x; c += gShaft.SampleLevel(gShaft_sampler, uv, 0).r * gSunCol.rgb * gFx.z; c *= gSkyA.w; float3 o = film(c * .78); float l = dot(o, float3(.2126, .7152, .0722)); o = lerp(l, o, 1.17); o = lerp(o, o * o * (3 - 2 * o), .16); o *= 1 - .24 * smoothstep(.55, 1.15, r); o = saturate(o); o = o <= .0031308 ? o * 12.92 : 1.055 * pow(abs(o), 1 / 2.4) - .055; o += (hash1(px + frac(gCam.w)) - .5) / 255.; o = lerp(o, gQ.rgb, gQ.w); return float4(o, 1);
 }
 

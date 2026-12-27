@@ -2,7 +2,7 @@
 // `Deck` is the breaking road itself (its slabs, which of them fall and when); `Shift` decides the moment and what it does to karts. native/js/shifts.js shows it.
 import { clamp } from './track.js';
 export const SHIFTS = {
-  yeti: [{ kind: 'break', a: 0.617, b: 0.655, pat: 'side', name: 'The ice gives way!', line: 'Keep to the ice that holds' }],
+  yeti: [{ kind: 'break', a: 0.832, b: 0.87, pat: 'side', name: 'The ice gives way!', line: 'Keep to the ice that holds' }],
   surf: [{ kind: 'flood', a: 0.262, b: 0.318, name: 'The tide is in!', line: 'Float across' }],
   jungle: [{ kind: 'break', a: 0.223, b: 0.262, pat: 'spine', name: 'The old bridge is falling!', line: 'Stay in the middle' }],
   dragon: [{ kind: 'break', a: 0.061, b: 0.097, pat: 'spine', name: 'The causeway crumbles!', line: 'Stay in the middle' }, { kind: 'flood', a: 0.56, b: 0.63, name: 'The canal is over its banks!', line: 'Float across' }],
@@ -46,14 +46,9 @@ export class Shift {
   /** Over a hole with nothing under the wheels. Little ones bounce across on a puff of air; everybody else drops and is lifted back in a bubble. */
   fall(k, d) {
     const T = this.T; if (k.path !== T || k.air || k.held || k.fall > 0 || k.comet > 0 || k.form !== 'kart' || !d.hole(k.loc.s, k.loc.lat)) return;
-    if (k.assist !== 'off' || k.done) { k.air = true; k.airT = 0; k.trick = 0; k.vy = 9; k.y += 0.05; k.drift = 0; this.race.emit('puff', k); return; }
+    if (k.assist !== 'off' || k.done) { // the puff carries it forward too: straight up and down over a hole is a kart that never lands
+      const near = k.puffT !== undefined && this.race.time - k.puffT < 2.5; k.puffs = near ? k.puffs + 1 : 1; k.puffT = this.race.time; if (k.puffs < 4) { const go = this.race.cls.speed * 0.72; k.air = true; k.airT = 0; k.trick = 0; k.vy = 9 * Math.sqrt(this.race.grav / 28); k.y += 0.05; k.drift = 0; if (k.v < go) k.v = go; k.a += Math.atan2(Math.sin(k.loc.a - k.a), Math.cos(k.loc.a - k.a)) * 0.7; k.ga = k.a; this.race.emit('puff', k); return; } k.puffs = 0; }
     let s = k.loc.s + 7; while (s < d.s1 && d.lane(s - 3, s + 16, k.loc.lat) === null) s += 3; const to = T.wrap(Math.min(s, d.s1 + 2)); k.held = { hole: true, t: 0, x: k.x, y: k.y, z: k.z, a: k.a, s: to, lat: d.lane(to - 3, to + 16, k.loc.lat, 2.4) ?? 0, side: Math.sign(k.loc.lat) || 1, v: k.v }; k.spin = 0; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.wallT = 0; k.safe = 9; k.trail = false; this.race.emit('fell', k);
-  }
-  /** Down, a moment out of sight, then up again on the road that is left. Called while a kart is in one of these holes. */
-  carry(k, dt) {
-    const h = k.held, T = this.T, p = T.point(h.s, h.lat), end = 2.1, dn = 0.75; h.t += dt; if (h.t < dn) { const u = h.t, v = h.v * 0.35; k.x = h.x + Math.sin(h.a) * v * u; k.z = h.z + Math.cos(h.a) * v * u; k.y = h.y - 2 * u - 13 * u * u; k.roll3 = u * 2.2; h.bx = k.x; h.by = k.y; h.bz = k.z; }
-    else { if (h.t - dt < dn) this.race.emit('bubbled', k); const u = clamp((h.t - dn) / (end - dn), 0, 1), e = u * u * (3 - 2 * u); k.x = h.bx + (p.x - h.bx) * e; k.z = h.bz + (p.z - h.bz) * e; k.y = h.by + (p.y - h.by) * e + Math.sin(u * Math.PI) * 4.5; k.a = h.a + Math.atan2(Math.sin(p.a - h.a), Math.cos(p.a - h.a)) * u; k.roll3 = 1.65 * (1 - e); }
-    k.v = 0; if (h.t >= end) { Object.assign(k, { held: null, roll3: 0, tilt: null, out: false, air: false, vy: 0, dy: 0, x: p.x, y: p.y, z: p.z, a: p.a, ga: p.a, v: this.race.cls.speed * 0.6, safe: 1.6, coins: Math.max(0, k.coins - 1) }); k.loc.i = T.I(Math.round(h.s / T.ds)); this.race.emit('back', k, { hole: true }); }
   }
   /** Where across the road a driver should be: the part that stays up. */
   way(k, s, e, lat) {

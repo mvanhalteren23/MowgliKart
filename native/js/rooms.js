@@ -5,6 +5,7 @@ import { has, part } from './models3d.js';
 import { model } from './scenery.js';
 import { clamp, lerp } from '../../src/sim/track.js';
 import { rng } from '../../src/sim/race.js';
+import { stuntArt, stuntSites } from './stunts.js';
 const K = { glow: 8, model: 9, glass: 15, scene: 20, foliage: 21, lava: 22 }, ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), PI = Math.PI, sin = Math.sin, cos = Math.cos;
 const SF = { smooth: 0, rock: 1, bark: 2, wood: 3, snow: 4, leaf: 5, block: 6, metal: 7, cloth: 8, plaster: 9, sand: 10, soil: 11, tile: 13, skin: 14, ice: 15 };
 export const KIND = K;
@@ -24,6 +25,8 @@ export class Sheet {
 const ROOM = {
   house: { W: 2.4, H: 11, sh: 0.95, floor: ['#43283a', '#3b2233', 'wood', '#8a1f3c', '#7c1935', 'cloth', '#d8a030'], wall: [[0, '#4a2a38', 'wood'], [2.2, '#a8742c', 'wood'], [2.6, '#8a62bc', 'plaster'], [9.2, '#a8742c', 'wood'], [9.9, '#5a4468', 'wood']], hull: 'house' },
   volcano: { open: true },
+  snake: { W: 1.8, H: 10.2, sh: 0.9, round: 0.5, floor: ['#d8b07a', '#cfa66e', 'sand', '#a87848', '#9c6e40', 'soil', '#ffe08a'], wall: [[0, '#c98a5a', 'skin'], [3, '#d89a6a', 'skin'], [7, '#b87850', 'skin']], hull: 'snake', ribs: [11, '#f4e6c4', 0.45] },
+  palace: { W: 2.6, H: 13, sh: 0.8, floor: ['#d8f0fc', '#c8e8f8', 'snow', '#8fcbed', '#a4d8f4', 'ice', '#ffffff'], wall: [[0, '#eaf7ff', 'snow'], [1.4, '#8fd0f0', 'ice'], [9.4, '#ffffff', 'snow'], [10.4, '#b8e6fb', 'ice']], hull: 'palace', glow: 0.06, ribs: [13, '#ffffff', 0.4] },
   ice: { W: 2.2, H: 10.5, sh: 0.72, round: 0.9, floor: ['#cfe9f7', '#bfe0f2', 'snow', '#7cc0e6', '#70b4de', 'ice', '#ffffff'], wall: [[0, '#d8f0fc', 'snow'], [1.2, '#79c4ec', 'ice'], [6, '#a4dcf6', 'ice'], [9, '#5fb0e2', 'ice']], hull: 'snow', glow: 0.1 },
   grotto: { W: 1.8, H: 9.5, sh: 0.8, round: 1, floor: ['#d9b77a', '#cfa968', 'sand', '#8a7a72', '#7e6e68', 'rock', '#ffe08a'], wall: [[0, '#a08a6c', 'rock'], [3, '#8a7458', 'rock'], [7, '#6d5b48', 'rock']], hull: 'sand' },
   glass: { W: 0.7, H: 8.4, sh: 0.8, floor: ['#2f8f9c', '#2a8492', 'tile', '#3f5f74', '#385668', 'metal', '#ffd24a'], glass: true },
@@ -38,20 +41,23 @@ const SKY = {
   star: { floor: null }, dragon: { floor: ['#d8922c', '#c67f22', 'tile', '#1a7f68', '#1f927a', 'tile', '#ffe08a'] }, rope: { floor: ['#6d4a2c', '#5f3f25', 'wood', '#9a6d40', '#8a5f36', 'wood', null] }, slide: { floor: ['#ffd23a', '#ffc21a', 'smooth', '#2f9be8', '#2388d6', 'smooth', '#ffffff'] },
   wafer: { floor: ['#e8b878', '#d9a560', 'smooth', '#f0c98c', '#dcae6c', 'smooth', '#ff6fb1'] }, trestle: { floor: ['#6d4a2c', '#5f3f25', 'wood', '#8f6238', '#7d5430', 'wood', null], rails: true },
 };
-const HULL = { house: ['#4b4468', 'wood', '#2c2346', 'tile'], snow: ['#e8f3fc', 'snow', '#ffffff', 'snow'], sand: ['#c9a878', 'rock', '#e2c898', 'sand'], temple: ['#767d6b', 'block', '#8f957f', 'block'], head: ['#b9c4d0', 'metal', '#d5dde6', 'metal'], leg: ['#c9321f', 'metal', '#e8503a', 'metal'], factory: ['#e8649c', 'block', '#fff3e2', 'smooth'], canyon: ['#b4562c', 'rock', '#d67f46', 'rock'] };
+const HULL = { house: ['#4b4468', 'wood', '#2c2346', 'tile'], snow: ['#e8f3fc', 'snow', '#ffffff', 'snow'], sand: ['#c9a878', 'rock', '#e2c898', 'sand'], temple: ['#767d6b', 'block', '#8f957f', 'block'], head: ['#b9c4d0', 'metal', '#d5dde6', 'metal'], leg: ['#c9321f', 'metal', '#e8503a', 'metal'], factory: ['#e8649c', 'block', '#fff3e2', 'smooth'], canyon: ['#b4562c', 'rock', '#d67f46', 'rock'], snake: ['#b98a4c', 'tile', '#e8c484', 'tile'], palace: ['#5fb0ea', 'ice', '#7a4fd0', 'ice'] };
 
 export class Rooms {
   constructor(T, theme, def, plot, life) {
     Object.assign(this, { T, theme, def, plot, life }); this.L = T.limit; this.lamps = []; this.go = []; this.r = rng(def.id.length * 31 + 5); this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
-    for (const z of T.rooms) this.room(z); for (const z of T.skies) this.sky(z); this[theme]?.(); if (def.sprint) this.finish();
+    for (const z of T.rooms) this.room(z); for (const z of T.skies) this.sky(z); if (T.stunts) { this.raw = true; /* from here on places are real metres */ stuntArt(this); } else this[theme]?.(); if (def.sprint) this.finish();
   }
+  def_flip() { return this.T.flip ?? 1; }
+  /** A place across the road, moved out with it where the road is wider than usual. */
+  wide(s, l) { const T = this.T, e = T.broad && !this.raw ? T.sample(T.wd, s) : 0; return e ? (Math.abs(l) <= T.hw ? l * (1 + e / T.hw) : l + Math.sign(l) * e) : l; }
   /** Ground nobody else may build on. */
-  static claim(T) { const o = []; for (const z of T.rooms) for (let s = z.s0 - 14; s < z.s1 + 14; s += 9) { const p = T.point(T.wrap(s), 0); o.push({ x: p.x, z: p.z, R: T.limit + (z.kind === 'brain' ? 26 : z.kind === 'house' ? 24 : 16) }); } if (T.def.cone) o.push({ x: T.def.cone[0] * T.flip, z: T.def.cone[1], R: 152 }); return o; }
+  static claim(T) { const o = stuntSites(T); for (const z of T.rooms) for (let s = z.s0 - 14; s < z.s1 + 14; s += 9) { const p = T.point(T.wrap(s), 0); o.push({ x: p.x, z: p.z, R: T.LIM(T.wrap(s)) + (z.kind === 'brain' ? 26 : z.kind === 'house' || z.kind === 'palace' ? 24 : 16) }); } if (T.def.cone) o.push({ x: T.def.cone[0] * T.flip, z: T.def.cone[1], R: 152 }); return o; }
   /** The exact ends of the stretch the baked road leaves out, so nothing overlaps or gaps. */
   span(z) { const d = this.T.ds; return [Math.ceil(z.s0 / d - 0.5) * d, Math.ceil(z.s1 / d - 0.5) * d]; }
   /** Sweep a cross-section along the road. prof(s, i) gives points {l: metres right, y: height, c, f: surface, g: glow, sh: shade, r, m}; each strip wears the look of the point it starts at. side 1 = seen from outside or above, -1 = from inside. */
   sweep(s0, s1, prof, { step = 2, side = 1, crisp = false, round = false, kind = K.scene, flags = 1, chunk = 24, tint, a, em, solid = false } = {}) {
-    const T = this.T, L = this.L, n = Math.max(1, Math.round((s1 - s0) / step)), d = (s1 - s0) / n, at = (p, s, h) => { const b = T.sample(T.bank, s), y = T.sample(T.y, s) - clamp(p.l, -L, L) * b * clamp(1 - Math.abs(p.y) / 7, 0, 1) + p.y; return [T.sample(T.x, s) - h[0] * p.l, y, T.sample(T.z, s) + h[1] * p.l]; };
+    const T = this.T, L = this.L, n = Math.max(1, Math.round((s1 - s0) / step)), d = (s1 - s0) / n, at = (p, s, h) => { const b = T.sample(T.bank, s), l = this.wide(s, p.l), m = L + (T.broad ? T.sample(T.wd, s) : 0), y = T.sample(T.y, s) - clamp(l, -m, m) * b * clamp(1 - Math.abs(p.y) / 7, 0, 1) + p.y; return [T.sample(T.x, s) - h[0] * l, y, T.sample(T.z, s) + h[1] * l]; };
     for (let c = 0; c < n; c += chunk) {
       const S = new Sheet(), m = Math.min(n, c + chunk), head = (s) => { const q = T.heading(s); return [cos(q), sin(q)]; };
       for (let i = crisp ? c : c; i < (crisp ? m : c + 1); i++) { const rows = []; for (let j = i; j <= (crisp ? i + 1 : m); j++) { const s = s0 + j * d, q = prof(s, crisp ? i : j), h = head(s); rows.push([q, q.map((p) => at(p, s, h)), h]); }
@@ -79,17 +85,19 @@ export class Rooms {
   shell(kind, s, W, H) {
     const T = this.T, [c, f, c2, f2] = HULL[kind], low = (T.flat ? T.sample(T.flat, s) : T.sample(T.y, s)) - T.sample(T.y, s) - 3.5, q = (l, y, a = c, b = f, x = {}) => ({ l, y, c: a, f: b, ...x });
     if (kind === 'house') return [q(-W, low), q(-W, 12.6, '#3a3052', 'wood'), q(-W - 2.6, 11.6, c2, f2), q(-W * 0.5, 20.5, c2, f2), q(0, 27, c2, f2), q(W * 0.5, 20.5, c2, f2), q(W + 2.6, 11.6, '#3a3052', 'wood'), q(W, 12.6), q(W, low)];
+    if (kind === 'palace') return [q(-W - 1.5, low), q(-W - 1.5, 4, '#ffffff', 'snow'), q(-W, 5), q(-W, H + 2, '#ffffff', 'snow'), q(-W - 1, H + 3, c2, f2), q(-W * 0.45, H + 9, c2, f2), q(0, H + 15, c2, f2), q(W * 0.45, H + 9, c2, f2), q(W + 1, H + 3, '#ffffff', 'snow'), q(W, H + 2), q(W, 5, '#ffffff', 'snow'), q(W + 1.5, 4), q(W + 1.5, low)];
+    if (kind === 'snake') { const n = 20, o = [], r = 1 + 0.05 * sin(s * 0.12); for (let i = 0; i <= n; i++) { const t = (i / n) * PI, l = -cos(t), u = Math.abs(((s / 17) % 1) * 2 - 1), w = Math.abs(i - n / 2) / (n / 2), dia = u + w * 1.7 < 0.86, rim = !dia && u + w * 1.7 < 1.12; o.push(q(Math.sign(l) * Math.abs(l) ** 0.8 * (W + 3.6) * r, i === 0 || i === n ? -4 : sin(t) ** 0.85 * (H + 4.6) * r - 1, w > 0.78 ? '#f0ddb0' : dia ? '#6b4522' : rim ? '#f4dca0' : i % 2 ? c : '#c4965a', f)); } return o; }
     if (kind === 'temple') { const o = []; for (let i = 0; i < 4; i++) { const w = W + 9 - i * 3.6; o.push(q(-w, i ? 3 + i * 4 : low), q(-w, 7 + i * 4, c2, f2)); } return [...o, ...o.slice().reverse().map((p, i) => ({ ...p, l: -p.l, c: i % 2 ? c2 : c }))]; }
     if (kind === 'factory') return [q(-W, low), q(-W, 4, '#ffffff', 'smooth'), q(-W, 5, c), q(-W, H + 3, '#fff3e2', 'smooth'), q(-W - 0.8, H + 4, '#fff3e2', 'smooth'), q(-W + 1, H + 4.4, '#ffb0d2', 'tile'), q(0, H + 7.5, '#ffb0d2', 'tile'), q(W - 1, H + 4.4, '#fff3e2', 'smooth'), q(W + 0.8, H + 4, '#fff3e2', 'smooth'), q(W, H + 3, c), q(W, 5, '#ffffff', 'smooth'), q(W, 4), q(W, low)];
     if (kind === 'head' || kind === 'leg') { const n = 16, o = [q(-W, low)]; for (let i = 0; i <= n; i++) { const t = (i / n) * PI, l = -cos(t); o.push(q(Math.sign(l) * Math.abs(l) ** (kind === 'head' ? 0.36 : 0.7) * W, Math.max(-2, sin(t) ** (kind === 'head' ? 0.4 : 0.75) * (H + 2.4)), i > 5 && i < 10 ? c2 : c)); } return [...o, q(W, low)]; }
     const n = 16, o = []; for (let i = 0; i <= n; i++) { const t = (i / n) * PI, l = -cos(t), d = 1 + wob(s * 0.8 + 9, t * 2.6) * 0.16; o.push(q(Math.sign(l) * Math.abs(l) ** 0.8 * (W + 6) * d, i === 0 || i === n ? -5 : sin(t) ** 0.8 * (H + 5) * d - 1, sin(t) > 0.7 ? c2 : c, sin(t) > 0.7 ? f2 : f)); } return o;
   }
   /** Hoops of timber, iron or icing round the inside every few metres. */
-  ribs(s0, s1, R, W, H) { const [every, c, w] = R.ribs; for (let s = s0 + every / 2; s < s1 - 1; s += every) { const q = (p, k) => ({ ...p, l: p.l * k + (p.y > H * 0.9 ? 0 : 0), y: p.y > H * 0.7 ? p.y - (1 - k) * W * 1.0 : p.y, c, f: R.bow ? 'wood' : 'metal', sh: 0.75, g: 0, r: 0.5 }); const pr = this.inner(R, s, W, H).map((p) => q(p, 0.965)); this.sweep(s - w, s + w, () => pr, { step: w, side: -1, flags: 3 }); for (const e of [-1, 1]) { const a = pr.map((p) => ({ ...p })), b = this.inner(R, s, W, H); const S = new Sheet(), T = this.T, h = T.heading(s), F = [sin(h) * e, 0, cos(h) * e]; for (let k = 0; k < a.length; k++) for (const p of [a[k], b[k]]) { const g = T.point(s + w * e, 0); S.v(g.x - cos(h) * p.l, g.y + p.y, g.z + sin(h) * p.l, F, a[k]); } for (let k = 0; k < a.length - 1; k++) S.I.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); S.send(K.scene, 2); } } }
-  lamp(s, lat, y, r, c, fl = 0.2) { r *= 1.15; c = c.map((v) => v * 2.2); const p = this.T.point(this.T.wrap(s), clamp(lat, -this.L, this.L)); const a = p.a; const x = p.x - cos(a) * (lat - clamp(lat, -this.L, this.L)), z = p.z + sin(a) * (lat - clamp(lat, -this.L, this.L)); this.lamps.push([x, p.y + y, z, r, ...c, 0, fl]); }
+  ribs(s0, s1, R, W, H) { const [every, c, w] = R.ribs; for (let s = s0 + every / 2; s < s1 - 1; s += every) { const q = (p, k) => ({ ...p, l: p.l * k + (p.y > H * 0.9 ? 0 : 0), y: p.y > H * 0.7 ? p.y - (1 - k) * W * 1.0 : p.y, c, f: R.bow ? 'wood' : 'metal', sh: 0.75, g: 0, r: 0.5 }); const pr = this.inner(R, s, W, H).map((p) => q(p, 0.965)); this.sweep(s - w, s + w, () => pr, { step: w, side: -1, flags: 3 }); for (const e of [-1, 1]) { const a = pr.map((p) => ({ ...p })), b = this.inner(R, s, W, H); const S = new Sheet(), T = this.T, h = T.heading(s), F = [sin(h) * e, 0, cos(h) * e]; for (let k = 0; k < a.length; k++) for (const p of [a[k], b[k]]) { const g = T.point(s + w * e, 0); { const l = this.wide(s, p.l); S.v(g.x - cos(h) * l, g.y + p.y, g.z + sin(h) * l, F, a[k]); } } for (let k = 0; k < a.length - 1; k++) S.I.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); S.send(K.scene, 2); } } }
+  lamp(s, lat, y, r, c, fl = 0.2) { lat = this.wide(T0(this, s), lat); r *= 1.15; c = c.map((v) => v * 2.2); const p = this.T.point(this.T.closed ? this.T.wrap(s) : s, clamp(lat, -this.L, this.L)); const a = p.a; const x = p.x - cos(a) * (lat - clamp(lat, -this.L, this.L)), z = p.z + sin(a) * (lat - clamp(lat, -this.L, this.L)); this.lamps.push([x, p.y + y, z, r, ...c, 0, fl]); }
   /** Set a Blender piece beside, over or on the road. turn 0 = facing the way the road goes. */
   set(n, s, lat, y = 0, { turn = 0, k = 1, kx = k, ky = k, kz = k, kind = K.scene, cast = 1, flat = false, cell = 60 } = {}) {
-    if (!has(n + '.0') && !has(n)) return null; const name = has(n) ? n : n + '.0', T = this.T, p = T.point(T.wrap(s), 0), a = p.a, x = p.x - cos(a) * lat, z = p.z + sin(a) * lat, Y = flat ? this.life.y(x, z) + y : p.y + y - clamp(lat, -this.L, this.L) * T.sample(T.bank, s) * clamp(1 - y / 7, 0, 1), b = a + turn, c = cos(b), q = sin(b); this.plot.add(name, kind, [c * kx, 0, q * kz, x, 0, ky, 0, Y, -q * kx, 0, c * kz, z], 0, null, cell, cast); return { x, y: Y, z, a: b };
+    if (!has(n + '.0') && !has(n)) return null; lat = this.wide(T0(this, s), lat); const name = has(n) ? n : n + '.0', T = this.T, p = T.point(T.closed ? T.wrap(s) : s, 0), a = p.a, x = p.x - cos(a) * lat, z = p.z + sin(a) * lat, Y = flat ? this.life.y(x, z) + y : p.y + y - clamp(lat, -this.L, this.L) * T.sample(T.bank, s) * clamp(1 - y / 7, 0, 1), b = a + turn, c = cos(b), q = sin(b); this.plot.add(name, kind, [c * kx, 0, q * kz, x, 0, ky, 0, Y, -q * kx, 0, c * kz, z], 0, null, cell, cast); return { x, y: Y, z, a: b };
   }
   /** Pieces every so often down both sides (or one: side 1 or -1), facing the road. */
   line(n, z, every, lat, y, { off = 0, side = 0, vary = 1, k = 1, dk = 0, lamp = null, turn = 0, both = false, ...o } = {}) { let i = 0; for (let s = z[0] + off + every / 2; s < z[1] - 2; s += every, i++) for (const e of side ? [side] : both || !vary ? [-1, 1] : [-1, 1]) { const v = Math.floor(this.r() * vary); this.set(`${n}.${v}`, s, e * lat, y, { turn: (e > 0 ? PI / 2 : -PI / 2) + turn, k: k + (this.r() - 0.5) * dk, ...o }); if (lamp) this.lamp(s, e * (lat - 1.4), y + lamp[0], lamp[1], lamp[2], lamp[3]); } }
@@ -105,7 +113,7 @@ export class Rooms {
     this['in_' + z.kind]?.(s0, s1, W, H, z);
   }
   /** Fill the end between the inside wall and the outer shell. */
-  collar(s, e, R, W, H) { const T = this.T, a = this.inner(R, s, W, H), b = this.shell(R.hull, s, W + 1, H), S = new Sheet(), h = T.heading(s), F = [sin(h) * e, 0, cos(h) * e], g = T.point(T.wrap(s), 0), [c, f] = HULL[R.hull], n = 40, at = (l, t) => { const q = t * (l.length - 1), i = Math.min(l.length - 2, Math.floor(q)), u = q - i; return [lerp(l[i].l, l[i + 1].l, u), lerp(l[i].y, l[i + 1].y, u)]; }; for (let i = 0; i <= n; i++) for (const l of [a, b]) { const [x, y] = at(l, i / n), d = l === b ? 1.5 * e : 0; S.v(g.x - cos(h) * x + F[0] * Math.abs(d), g.y + y, g.z + sin(h) * x + F[2] * Math.abs(d), F, { c, f }); } for (let i = 0; i < n; i++) S.I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); S.send(K.scene, 3); }
+  collar(s, e, R, W, H) { const T = this.T, a = this.inner(R, s, W, H), b = this.shell(R.hull, s, W + 1, H), S = new Sheet(), h = T.heading(s), F = [sin(h) * e, 0, cos(h) * e], g = T.point(T.wrap(s), 0), [c, f] = HULL[R.hull], n = 40, at = (l, t) => { const q = t * (l.length - 1), i = Math.min(l.length - 2, Math.floor(q)), u = q - i; return [lerp(l[i].l, l[i + 1].l, u), lerp(l[i].y, l[i + 1].y, u)]; }; for (let i = 0; i <= n; i++) for (const l of [a, b]) { const [x0, y] = at(l, i / n), x = this.wide(s, x0), d = l === b ? 1.5 * e : 0; S.v(g.x - cos(h) * x + F[0] * Math.abs(d), g.y + y, g.z + sin(h) * x + F[2] * Math.abs(d), F, { c, f }); } for (let i = 0; i < n; i++) S.I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); S.send(K.scene, 3); }
 
   in_house(s0, s1, W, H) {
     this.set('ws.hfront', s0 - 0.3, 0, 0, { turn: PI }); this.set('ws.hback', s1 + 0.3, 0, 0, {}); const z = [s0 + 6, s1 - 6];
@@ -117,8 +125,9 @@ export class Rooms {
   }
   in_ice(s0, s1, W, H) {
     for (let s = s0 + 5; s < s1 - 4; s += 5) { const l = (this.r() - 0.5) * W * 1.5; this.set(`ws.icicle.${Math.floor(this.r() * 2)}`, s, l, H * Math.sqrt(Math.max(0.1, 1 - (l / W) ** 2)) ** 0.8 - 0.2, { turn: this.r() * 6, k: 0.8 + this.r() * 0.8, cast: 0 }); }
-    this.line('ws.crystal', [s0, s1], 17, L0(this) + 1.6, -0.2, { vary: 2, k: 1, dk: 0.5, lamp: [1.6, 14, [0.8, 4.2, 6.5], 0.15] }); const m = (s0 + s1) / 2; this.set('ws.mammoth', m - 8, W + 0.6, -0.3, { turn: PI / 2 - 0.35, k: 1.25 }); this.lamp(m - 8, W - 3.5, 5, 22, [2.4, 6.5, 9], 0.05); for (const s of [s0 + 4, s1 - 4]) this.lamp(s, 0, 7, 18, [2, 3.6, 5], 0);
+    this.line('ws.crystal', [s0, s1], 17, L0(this) + 1.6, -0.2, { vary: 2, k: 1, dk: 0.5, lamp: [1.6, 14, [0.8, 4.2, 6.5], 0.15] }); const m = (s0 + s1) / 2; if (!this.T.stunts) { this.set('ws.mammoth', m - 8, W + 0.6, -0.3, { turn: PI / 2 - 0.35, k: 1.25 }); this.lamp(m - 8, W - 3.5, 5, 22, [2.4, 6.5, 9], 0.05); } for (const s of [s0 + 4, s1 - 4]) this.lamp(s, 0, 7, 18, [2, 3.6, 5], 0);
   }
+  in_palace(s0, s1, W, H) { const l = this.wide(s0, this.L); this.line('ws.crystal', [s0, s1], 16, l + 1.2, -0.2, { vary: 2, k: 0.9, dk: 0.4, lamp: [1.6, 14, [0.8, 4.2, 6.5], 0.15] }); for (let s = s0 + 13, i = 0; s < s1 - 6; s += 22, i++) { const p = this.at(s, 0, H - 0.8); this.lamp(s, 0, H - 4, 28, i % 2 ? [3, 6, 9] : [7, 4, 8], 0.2); this.go.push((t) => this.near(p.x, p.z, 160) && has('ws.chand.0') && this.show('ws.chand.0', p.x, p.y, p.z, sin(t * 1.1 + s) * 0.04, p.a, 0, 1.5, K.model, 0.1)); } void W; }
   in_grotto(s0, s1, W, H) { this.set('ws.gmouth', s0 - 0.6, 0, 0, { turn: PI }); this.line('ws.lantern', [s0, s1], 18, W - 1.4, 4.2, { lamp: [0, 15, [8, 5, 1.8], 0.3] }); this.line('ws.coral', [s0 + 40, s1], 11, L0(this) + 1.2, -0.2, { vary: 3, k: 0.8, dk: 0.4 }); void H; }
   /** The sea bed all round a glass tunnel, under a ceiling of water. */
   in_glass(s0, s1, W, H) {
@@ -219,5 +228,5 @@ export class Rooms {
 
   draw(t, dt, fx, d, eyes, karts) { this.d = d; this.eyes = eyes; const near = (x, z) => { let m = 1e9; for (const k of karts) m = Math.min(m, Math.hypot(k.x - x, k.z - z)); return m; }; for (const f of this.go) f(t, dt, fx, near, d.light); }
 }
-const L0 = (r) => r.T.limit;
+const L0 = (r) => r.T.limit, T0 = (r, s) => r.T.wrap(s);
 void model;

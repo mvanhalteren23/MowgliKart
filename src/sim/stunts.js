@@ -1,0 +1,114 @@
+// What the test tracks can do that the first courses cannot. A course asks for these by name in its own data, so any later course may use them too:
+//   widths   [[place, metres from the middle to the edge], ...]   the road breathes in and out
+//   lofts    roads up in the air that nobody drives onto: you are thrown up to them, and hop down again at the end. gaps = pieces that are missing
+//   hops     something that throws a kart from the road to a loft: a mushroom, a ramp, a geyser
+//   beats    things that come down or go off on a steady beat, with a warning every time: a stone foot, an icicle, a geyser
+//   rollers  boulders rolling along the road at a steady distance from each other. Close behind one is out of the wind
+//   levers   drive through one and something happens to whoever is behind, or for a few seconds a bridge comes up
+//   ice      bare ice down the middle of the road: quick, but it does not hold. The snow at its edges does
+// and side roads marked `gamble` (a ledge with nothing beside it, ice that opens, a leap that needs speed) or `safe` (the long way round).
+// native/js/stunts.js draws all of it.
+import { Path, clamp, lerp, wrapAngle } from './track.js';
+
+/** The beat of each kind, as shares of its period: when the warning starts, when it lets go, when it has landed, when it is over. */
+export const BEAT = { foot: [0.4, 0.58, 0.64, 0.92], icicle: [0.48, 0.68, 0.74, 0.9], geyser: [0.42, 0.6, 0.62, 0.86] };
+const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+/** How far a thing on a beat has got: warn 0..1, down 0..1 (1 = on the ground, or full blast), live = it does something to whoever is there. */
+export function beatAt(o, time, out = {}) {
+  const [w, f, d, e] = BEAT[o.kind], u = (((time / o.period + o.phase) % 1) + 1) % 1; out.u = u; out.warn = u > w && u < f ? (u - w) / (f - w) : u >= f && u < e ? 1 : 0;
+  out.down = u < f ? 0 : u < d ? ((u - f) / (d - f)) ** 2 : u < e ? 1 : 1 - ease((u - e) / (1 - e)); out.live = u >= d && u < e; return out;
+}
+/** Is the ice on this crossing open? 0 = closed, up to 1 = wide open; warn = it is about to be. */
+export function leadAt(o, time, out = {}) { const u = (((time / o.period + o.phase) % 1) + 1) % 1; out.u = u; out.warn = u > 0.5 && u < 0.64 ? (u - 0.5) / 0.14 : 0; out.open = u < 0.64 ? 0 : u < 0.7 ? ease((u - 0.64) / 0.06) : u < 0.93 ? 1 : 1 - ease((u - 0.93) / 0.07); return out; }
+
+/** Where the train's own track runs, `u` metres along its roof road: beside it, then curving off to a tunnel at either end. D = how far the rails lie below the roof. */
+export function rail(T, b, u, D) { const o = u < 0 ? -u : u > b.length ? u - b.length : 0; if (!o) { const p = b.point(u, 0); return [p.x, p.y - D, p.z]; } const s = u < 0 ? b.from + u : b.to + o, side = Math.sign(b.offLat), p = T.point(T.wrap(s), side * (18.5 + 30 * (o / 70) ** 1.7)); return [p.x, T.sample(T.y, T.wrap(s)), p.z]; }
+export class Stunts {
+  constructor(T, def, m) {
+    this.T = T; const at = (t) => t * T.length; T.stunts = this; this.lofts = [];
+    for (const d of def.lofts ?? []) this.lofts.push(this.loft(d, m));
+    this.hops = (def.hops ?? []).map((h) => ({ ...h, s: at(h.t), lat: h.lat * m, to: this.lofts[h.to], w: h.w ?? 1.9 }));
+    this.beats = (def.beats ?? []).map((o) => ({ ...o, s: at(o.t), lat: o.lat * m, phase: o.phase ?? 0, was: false, hop: o.to === undefined ? null : this.lofts[o.to] }));
+    this.rollers = (def.rollers ?? []).map((o) => ({ ...o, s0: at(o.a), s1: at(o.b), side: (o.side ?? 1) * m, phase: o.phase ?? 0, r: o.r ?? 2.1 }));
+    this.levers = (def.levers ?? []).map((o, id) => ({ ...o, id, s: at(o.t), lat: o.lat * m, cool: 0, puts: (o.puts ?? []).map(([t, lat]) => ({ s: at(t), lat: lat * m })) }));
+    this.ice = (def.ice ?? []).map((z) => ({ s0: at(z.a), s1: at(z.b), core: z.core ?? 0.6 })); this.spills = []; this.uid = 1;
+    for (const o of [...this.hops, ...this.beats, ...this.levers, ...this.levers.flatMap((l) => l.puts)]) { const p = T.point(o.s, o.lat); o.x = p.x; o.y = p.y; o.z = p.z; o.a = p.a; }
+    for (const b of T.branches) { b.gate = !!b.def.gate; b.shut = b.gate; b.left = 0; b.leads = (b.def.leads ?? []).map((l) => ({ ...l, s0: l.a * b.length, s1: l.b * b.length, phase: l.phase ?? 0 })); b.leap = b.def.leap ? { s0: b.def.leap.a * b.length, s1: b.def.leap.b * b.length, need: b.def.leap.need } : null; }
+  }
+  /** A road that touches no other. It still has a place on the lap for every metre, so ranks and laps add up. */
+  loft(d, m) {
+    const T = this.T, b = new Path(d.points.map((p) => [p[0] * m, p[1], p[2]]), false, d.hw, d.verge ?? 1.2), id = T.branches.length; Object.assign(b, { id, def: d, kind: 'loft', loft: true, rough: false, belt: d.belt ?? 0, z0: 0, z1: b.n - 1, side: 0, sideOut: 0, zones: [], mi: new Int32Array(b.n).fill(-1) });
+    b.from = d.from * T.length; b.to = d.to * T.length; b.span = T.delta(b.from, b.to); b.saves = b.span - b.length; b.map = b.F(); for (let i = 0; i < b.n; i++) b.map[i] = (i / (b.n - 1)) * b.span;
+    const u = (t) => t * b.length; b.gaps = (d.gaps ?? []).map(([a, c]) => ({ s0: u(a), s1: u(c) })); b.offLat = (d.offLat ?? 0) * m; for (const p of d.pads ?? []) T.pads.push({ path: b, s: u(p.t), lat: p.lat * m }); for (const t of d.boxes ?? []) T.rows.push(T.row(b, u(t), 2)); for (const c of d.coins ?? []) for (let i = 0; i < c.n; i++) T.coins.push({ path: b, s: u(c.t) + i * 3.4, lat: c.lat * m, off: 0 });
+    b.up = new Uint8Array(b.n).fill(1); b.anyUp = true; T.branches.push(b); return b;
+  }
+  /** Bare ice under the wheels: 0 = snow or ordinary road, 1 = glassy. */
+  icy(k) { if (!this.ice.length || k.path !== this.T) return 0; for (const z of this.ice) if (k.loc.s > z.s0 && k.loc.s < z.s1) return clamp((z.core * this.T.HW(k.loc.s) - Math.abs(k.loc.lat)) / 0.8, 0, 1); return 0; }
+  /** Every boulder on the road at this moment: how far along, how far across, and how long since it dropped in. */
+  boulders(o, time, out) { out.length = 0; const T = this.T, L = o.s1 - o.s0, live = L / o.speed; for (let j = Math.max(0, Math.floor((time - o.phase - live) / o.period)); ; j++) { const t = time - o.phase - j * o.period; if (t < 0) break; if (t > live) continue; const u = t / live, s = o.s0 + u * L, w = T.HW(s), edge = clamp(Math.min(u, 1 - u) * live / 0.9, 0, 1), side = o.side * (j % 2 ? -1 : 1); out.push({ s, lat: side * ((1 - 2 * ease(u)) * 0.72 + Math.sin(u * 9) * 0.16) * w + side * (u < 0.5 ? 1 : -1) * (1 - edge) * (w * 0.3 + 4), up: (1 - edge) ** 2 * (u < 0.5 ? 7 : -1.5), t, u, j }); } return out; }
+
+  step(race, dt) {
+    const T = this.T, t = race.time; for (const l of this.levers) l.cool = Math.max(0, l.cool - dt);
+    for (const b of T.branches) if (b.gate && !b.shut) { b.left -= dt; if (b.left <= 0 && race.karts.every((k) => k.path !== b || k.loc.i >= b.z1)) { b.shut = true; race.emit('gate', null, { b, open: false }); } }
+    for (const o of this.beats) { const q = beatAt(o, t, (o.q ??= {})); if (q.live && !o.was) { race.emit('beat', null, { id: o.kind, x: o.x, y: o.y, z: o.z, s: o.s }); if (o.kind !== 'geyser') for (const k of race.karts) this.land(race, k, o); } else if (q.warn > 0 && !o.warned) race.emit('creak', null, { id: o.kind, x: o.x, y: o.y, z: o.z }); o.was = q.live; o.warned = q.warn > 0; }
+    for (const o of this.rollers) { o.on ??= []; this.boulders(o, t, o.on); }
+    for (const q of this.spills) q.t += dt; if (this.spills.length) this.spills = this.spills.filter((q) => q.t < 6.5 && !q.gone);
+  }
+  /** Something heavy has just come down here. */
+  land(race, k, o) {
+    if (k.path !== this.T || k.held || k.fall > 0 || k.done || k.arc) return; const d = Math.hypot(k.x - o.x, k.z - o.z), up = k.y - o.y; if (up > 6) return;
+    if (d < o.r + 0.5) { if (k.assist === 'little') this.toss(race, k, 6); else race.hit(k, null, o.kind, o); } else if (o.kind === 'foot' && d < o.r + 6 && !k.air && k.form === 'kart') this.toss(race, k, 3.4); // the ground jumps
+  }
+  toss(race, k, vy) { if (k.air || k.form !== 'kart' || k.held || k.arc) return; k.air = true; k.airT = 0; k.trick = 0; k.vy = vy * Math.sqrt(race.grav / 28); k.y += 0.05; k.drift = 0; k.driftT = 0; k.tier = 0; }
+
+  /** One kart against everything here. Called while it is on, or just over, the ground. */
+  kart(race, k, h, dt) {
+    const T = this.T, b = k.path, s = k.loc.s, lat = k.loc.lat, up = k.y - h, sp = race.cls.speed;
+    if (b.loft) return this.aloft(race, k, b);
+    if (b !== T) { if (!k.also && b.def.ledge && k.assist !== 'little' && k.loc.i > b.z0 + 7 && k.loc.i < b.z1 - 4 && Math.abs(lat) > b.hw + 0.55 && !k.air) { const n = Math.min(b.length - 1, s + 16); return race.plunge(k, b, n, 0); }
+      for (const l of b.leads) if (s > l.s0 && s < l.s1 && !k.air && !(k.comet > 0) && leadAt(l, race.time, (this._l ??= {})).open > 0.35) return race.plunge(k, T, T.lapS(b, l.s0) - 6, 0, true); /* washed up on the shore */
+      if (b.leap && s > b.leap.s0 && s < b.leap.s1 && !k.arc) { const ok = k.v >= b.leap.need * sp, d = b.leap.s1 - b.leap.s0, v = Math.max(k.v, sp * 0.7); race.emit(ok ? 'leap' : 'short', k); race.fling(k, { path: b, s: ok ? b.leap.s1 + 4 : lerp(b.leap.s0, b.leap.s1, 0.62), lat: clamp(lat, 1.5 - b.hw, b.hw - 1.5) }, (ok ? d : d * 0.62) / (v * 0.94) * (ok ? b.def.leap.float ?? 1 : 1), ok ? 7 + 6 * ((b.def.leap.float ?? 1) - 1) : 3, ok ? null : () => race.plunge(k, b, Math.min(b.length - 1, b.leap.s1 + 6), 0, false, true)); }
+      return; }
+    if (up < 1.5) for (const o of this.hops) if (!k.arc && Math.abs(T.delta(o.s, s)) < 1.9 && Math.abs(lat - o.lat) < o.w && !(o.cool > race.time - 0.05 && o.last === k)) { race.emit('hop', k, { id: o.kind, x: o.x, y: o.y, z: o.z }); this.up(race, k, o.to, o.dur, o.h, o.at); return; }
+    for (const o of this.beats) { const g = Math.abs(T.delta(o.s, s)); if (g > o.r + 3 || up > 3.4) continue; const d = Math.hypot(k.x - o.x, k.z - o.z), q = o.q ?? beatAt(o, race.time, (o.q = {}));
+      if (o.kind === 'geyser') { if (q.live && d < o.r && !k.air) { if (o.hop) { race.emit('hop', k, { id: 'geyser', x: o.x, y: o.y, z: o.z }); this.up(race, k, o.hop, o.dur, o.h); return; } this.toss(race, k, 13); if (k.assist !== 'little') race.hit(k, null, 'geyser'); return; } }
+      else if (q.live && d < o.r + 0.7) { if (o.kind === 'icicle') { if (k.assist === 'little') { k.v *= 1 - 1.5 * dt; } else race.hit(k, null, 'icicle', o); } else { const e = Math.sign(lat - o.lat) || 1, c = Math.cos(k.loc.a), n = Math.sin(k.loc.a), over = o.r + 0.7 - d; k.x -= c * e * over; k.z += n * e * over; k.v -= Math.max(0, k.v - sp * 0.55) * 3 * dt; if (!(k.wall > 0)) race.emit('wall', k, { f: 0.4 }); k.wall = 0.4; } } }
+    for (const o of this.rollers) { let near = false; for (const q of o.on ?? []) { const g = T.delta(s, q.s), l = Math.abs(lat - q.lat); if (q.up > 3) continue; if (Math.abs(g) < o.r + 0.6 && l < o.r + 0.7 && up < 3.4) { const p = T.point(q.s, q.lat, (this._p ??= {})); if (k.assist === 'little') { k.v = Math.min(k.v, o.speed); const e = Math.sign(lat - q.lat) || 1; k.kx -= Math.cos(k.loc.a) * e * 0.8; k.kz += Math.sin(k.loc.a) * e * 0.8; } else race.hit(k, null, 'stone', { x: p.x, z: p.z }); } else if (g > 2 && g < 17 && l < 2.9) near = true; }
+      if (near) { k.tow = (k.tow ?? 0) + dt; if (k.tow > 0.55) { k.tow = 0; race.boost(k, 1.1, 1.34); race.emit('tow', k); } } else if (k.tow > 0) k.tow = Math.max(0, k.tow - 2 * dt); }
+    for (const l of this.levers) if (l.cool <= 0 && Math.abs(T.delta(l.s, s)) < 1.7 && Math.abs(lat - l.lat) < 1.9 && up < 2 && !k.done) this.pull(race, k, l);
+    for (const q of this.spills) if (q.t > 0.25 && !(k === q.by && q.t < 3) && Math.abs(T.delta(q.s, s)) < 2 && Math.abs(lat - q.lat) < q.r && up < 1.9 && k.v > 4) { q.gone = true; race.emit('smash', k, { kind: q.kind === 'log' ? 'crate' : 'pot', x: q.x, y: q.y, z: q.z }); if (k.assist === 'little') k.v *= 0.75; else race.hit(k, q.by === k ? null : q.by, q.kind, q); }
+  }
+  up(race, k, b, dur, h, at = 0) { const v = race.cls.speed; race.fling(k, { path: b, s: 3 + at * b.length, lat: 0 }, dur ?? 1.3, h ?? 6); k.v = Math.max(k.v, v * 0.85); }
+  pull(race, k, l) {
+    const T = this.T; l.cool = l.cool0 ?? 7; race.emit('lever', k, { id: l.act, x: l.x, y: l.y, z: l.z, l });
+    if (l.act === 'bridge') { const b = T.branches.find((q) => q.gate); if (b) { b.shut = false; b.left = l.time ?? 7; race.emit('gate', k, { b, open: true }); k.ai.take = k.human < 0 || k.assist === 'little' ? b : k.ai.take; } return; }
+    for (const q of l.puts) this.spills.push({ id: this.uid++, by: k, kind: l.act, s: q.s, lat: q.lat, x: q.x, y: q.y, z: q.z, a: q.a, r: l.act === 'log' ? 2.7 : 1.7, t: -0.1 * this.spills.length % 0.4 });
+  }
+  /** Up on a loft: over the edge or off the end means a hop down to the road below, never a stop. */
+  aloft(race, k, b) {
+    if (k.arc) return; const T = this.T, s = k.loc.s, lat = k.loc.lat, down = (ahead) => { const m = T.wrap(T.lapS(b, clamp(s, 0, b.length)) + ahead), w = T.HW(m) - 2; race.fling(k, { path: T, s: m, lat: clamp(b.offLat || lat, -w, w) }, b.def.fall ?? 0.9, 1.5); };
+    for (const g of b.gaps) if (s > g.s0 && s < g.s1) { const d = g.s1 - s; if (k.v > race.cls.speed * 0.62) { race.emit('jump', k); race.fling(k, { path: b, s: g.s1 + 2.5, lat: clamp(lat, 1 - b.hw, b.hw - 1) }, d / Math.max(k.v, 12), 1.2 + d * 0.13); } else down(16); return; }
+    if (s > b.length - 2.2) { const m = T.wrap(b.to), w = T.HW(m) - 2; race.fling(k, { path: T, s: m, lat: clamp(b.offLat, -w, w) }, b.def.end ?? 1, b.def.endH ?? 2.5); return; }
+    if (b.def.edge === 'open' && Math.abs(lat) > b.hw + 0.5 && !(k.assist === 'little')) down(k.v * 0.7);
+  }
+
+  /** What a computer driver, or the helping hand of an assisted one, should do about all this: a place across the road to aim for, or null. */
+  way(race, k, s, look, lat, quiet) {
+    k.ai.hold = false; const T = this.T, ai = k.ai, v = Math.max(12, k.v), here = (o) => T.delta(s, o.s), ask = (id, f) => { const n = id + ':' + k.lap; if (ai.asked !== undefined && ai.askN?.[id] === n) return ai.asked[id]; (ai.askN ??= {})[id] = n; return ((ai.asked ??= {})[id] = f()); }, w = T.HW(s + look) - 1.5; let best = null, near = 1e9;
+    if (k.path.loft) { const b = k.path; let l = 0; for (const c of T.coins) if (c.path === b && c.off <= 0) { const g = c.s - s; if (g > 3 && g < 30) { l = c.lat; break; } } return clamp(l, -b.hw + 1.2, b.hw - 1.2); }
+    if (k.path !== T) { const b = k.path; if (b.leap && s < b.leap.s0) for (const p of T.pads) if (p.path === b && p.s > s + 1 && p.s < b.leap.s0) return p.lat; for (const l of b.leads) { const g = l.s0 - s; if (g > 1 && g < 26 && [0, 0.2, 0.45, (l.s1 - l.s0) / v].some((e) => leadAt(l, race.time + g / v + e, (this._l ??= {})).open > 0.05)) ai.hold = true; } return b.def.ledge ? clamp(lat, -b.hw * 0.25, b.hw * 0.25) : null; }
+    const put = (g, l) => { if (g < near) { near = g; best = clamp(l, -w, w); } };
+    for (const o of this.hops) { const g = here(o); if (g > 1 && g < 48 && ask('h' + o.s, () => race.rnd() < (quiet ? (k.assist === 'little' ? 0.8 : 0) : 0.3 + 0.5 * (ai.per.split ?? 0.4)))) put(g, o.lat); else if (g > 1 && g < 30 && Math.abs(lat - o.lat) < o.w + 1) put(g, o.lat + (o.lat > 0 ? -1 : 1) * (o.w + 1.6)); }
+    for (const o of this.beats) { const g = here(o); if (g < 1 || g > 44) continue; const t = race.time + (g - o.r) / v, bad = [0, 0.18, (2 * o.r) / v + 0.15].some((e) => { const q = beatAt(o, t + e, (this._b ??= {})); return o.kind === 'geyser' ? q.live : q.down > 0.2; });
+      if (o.hop) { if (bad && ask('g' + o.s, () => race.rnd() < (quiet ? 0.5 : 0.45))) put(g, o.lat); continue; } if (bad && Math.abs(lat - o.lat) < o.r + 1.9) put(g, o.lat + (o.lat > 0.5 ? -1 : o.lat < -0.5 ? 1 : k.loc.lat >= o.lat ? 1 : -1) * (o.r + 2.1)); }
+    for (const o of this.rollers) for (const q of o.on ?? []) { const g = T.delta(s, q.s); if (g < 0.5 || g > 34) continue; const to = Math.min(3, g / Math.max(3, k.v - o.speed)), n = this.boulders(o, race.time + to, (this._r ??= [])).find((e) => e.j === q.j) ?? q, e = k.loc.lat >= n.lat ? 1 : -1, side = n.lat + e * (o.r + 2) > w ? -1 : n.lat + e * (o.r + 2) < -w ? 1 : e; if (Math.abs(lat - n.lat) < o.r + 2.2) put(g, g > 15 && ask('r' + o.s0 + q.j, () => race.rnd() < 0.4) ? n.lat : n.lat + side * (o.r + 2.1)); }
+    for (const l of this.levers) { const g = here(l); if (quiet || l.cool > 0 || g < 1 || g > 40) continue; if (ask('l' + l.id, () => race.rnd() < (l.act === 'bridge' ? 0.55 : race.karts.some((o) => k.prog - o.prog > 3 && k.prog - o.prog < 45) ? 0.45 : 0.1))) put(g, l.lat); }
+    for (const q of this.spills) { const g = here(q); if (g > 1 && g < 34 && Math.abs(lat - q.lat) < q.r + 1.4) put(g, q.lat + (q.lat > 0 ? -1 : 1) * (q.r + 1.7)); }
+    return best;
+  }
+  /** Would a computer driver chance this gamble now? */
+  dare(race, k, b, g) {
+    const v = Math.max(16, k.v); if (b.gate) return !b.shut && b.left > (g + b.z0 * b.ds) / v; for (const l of b.leads) for (const e of [-0.4, -0.1, 0.2, 0.5, 0.9, 1.2]) if (leadAt(l, race.time + (g + l.s0) / v + e, (this._l ??= {})).open > 0.1) return false; return race.rnd() < (b.def.want ?? 0.45);
+  }
+}
+export { wrapAngle };
