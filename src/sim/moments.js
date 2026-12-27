@@ -25,7 +25,7 @@ export function stage(T, def, rnd = Math.random) {
   if (def.water) { const z = T.zones.find((q) => q.form === 'boat'); return z ? (z.s0 + z.s1) / 2 : null; }
   for (const strict of [2, 1, 0]) {
     for (let s = T.length * 0.22; s < T.length * 0.93 - len; s += 6) {
-      let bad = 0, ok = true; for (let u = def.pads ? -12 : -34; u <= len + (def.pads ? 0 : 26) && ok; u += 6) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.odd(s + u, 6)) ok = false; bad += Math.abs(T.k[i]); if (u >= -12 && u <= len && Math.abs(T.k[i]) > (def.pads ? 0.05 : strict ? 0.016 : 0.03)) ok = false; }
+      let bad = 0, ok = true; for (let u = def.pads ? -12 : -34; u <= len + (def.pads ? 0 : 26) && ok; u += 6) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.odd(s + u, 6) || T.wl[i]) ok = false; bad += Math.abs(T.k[i]); if (u >= -12 && u <= len && Math.abs(T.k[i]) > (def.pads ? 0.05 : strict ? 0.016 : 0.03)) ok = false; }
       if (!ok) continue; const clear = (l, a, b) => l.every((o) => { const d = T.delta(s, o.s0 ?? o.s); return d < -a || d > len + b; }); if (!clear(T.ramps, 40, 34) || !clear(T.jets, 16, 24) || !clear(T.trains, 24, 24) || !clear(T.doors, 20, 20) || !clear(T.goo, 24, 24)) continue;
       if (strict && !clear(T.hazards, 14, 26)) continue; if (strict > 1 && (!clear(T.rows.filter((r) => r.path === T), 5, 6) || !clear(T.pads.filter((p) => p.path === T), 8, 12))) continue; out.push([bad, s]);
     }

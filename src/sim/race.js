@@ -126,7 +126,8 @@ export class Race {
     { const f = T.form(k.path, k.loc.s); if (f !== k.form) this.fold(k, f, T.surface(k.path, k.loc.s, k.loc.lat, this.time)); } if (k.form === 'shot') return this.fired(k, inp, dt); if (k.form === 'loop') return this.looped(k, inp, dt); const fly = k.form === 'plane', boat = k.form === 'boat';
     /* speed */
     const boosting = k.boost > 0 || k.comet > 0;
-    k.off = !k.air && k.form === 'kart' && Math.abs(k.loc.lat) > k.path.HW(k.loc.s) + 0.6 && !k.alsoOn; k.rough = k.path.rough && !k.alsoOn && !k.air;
+    const slope = k.path === T && T.walls && k.form === 'kart' && !k.also ? T.steep(k.loc.s, k.loc.lat) : 0, high = slope > 0.18 && !k.air && Math.cos(k.a - k.loc.a) > 0.3; this.wallRide(k, high && k.v > this.cls.speed * 0.5 ? slope : 0, dt);
+    k.off = !k.air && k.form === 'kart' && Math.abs(k.loc.lat) > k.path.HW(k.loc.s) + 0.6 && !k.alsoOn && !high && !(k.path === T && T.breaks.length && T.deck(k.loc.s)); k.rough = k.path.rough && !k.alsoOn && !k.air;
     let max = base * (1 + 0.006 * k.coins);
     if (k.human < 0 || k.done) max *= k.ai.skill * k.ai.band; else if (k.assist === 'little') max *= k.help;
     if (k.slow > 0) max *= this.time < 1.5 ? 0.15 : 0.6;
@@ -134,6 +135,7 @@ export class Race {
     k.goo = !k.air && k.path === T && T.goo.some((g) => { const d = T.delta(g.s, k.loc.s); return d > 0 && d < g.len; }); if (k.goo) max *= 0.5 + 0.022 * k.stat.grip; // syrup
     if (!k.air) max *= 1 + (k.drift ? 0.46 * (k.stat.turn - 1) : GRIP * k.stat.grip * Math.min(1, Math.abs(k.st) * 1.4)); // good tyres hold speed while steering, a nimble kart holds it while sliding
     if (k.done) max *= this.track.def.sprint ? clamp((this.goal + 78 - k.id * 5 - k.prog) / 45, 0, 0.7) : 0.7; /* a sprint ends in a run-out, where everybody rolls to a stop */ if (k.tug > 0) max *= 0.62; if (k.mud > 0) max *= k.assist === 'little' ? 0.7 : 0.45; /* slow time */ if (this.bombs.length && this.bombs.some((q) => q.on === k && q.fly <= 0)) max *= 1.05; /* nothing makes you hurry like a hot potato */ if (k.slick > 0) max *= 0.8;
+    if (high) max *= 1 + 0.24 * Math.min(1, slope / 0.6); // the long way round the wall is also the fast way
     if (gr < 1) max *= 1 - (1 - gr) * 0.12;
     const acc = 21 * k.stat.accel * (0.5 + 0.5 * gr) * (boosting ? 3.4 : 1);
     if (k.spin > 0) k.v *= Math.exp(-1.2 * dt);
@@ -171,7 +173,7 @@ export class Race {
     if (fly) turn = st * 1.75; else if (boat && !k.drift) turn *= 1.12;
     turn *= k.stat.turn * Math.sqrt(this.cls.speed / 30) * (k.air ? (this.grav < 20 ? 0.8 : 0.5) : 1) * (0.35 + 0.65 * gr);
     if (k.slick > 0) turn = turn * 0.55 + k.swing * Math.sin((k.slick + 0.4) * 5.2) * 0.9; // on oil the wheel does little and the back end swings about
-    k.a = wrapAngle(k.a - turn * dt * (k.v < 0 ? -1 : 1));
+    k.a = wrapAngle(k.a - turn * dt * (k.v < 0 ? -1 : 1)); if (high) { const hug = Math.min(1, slope / 0.4); k.a = wrapAngle(k.a - 0.95 * hug * k.v * T.sample(T.k, k.loc.s) * dt + wrapAngle(k.loc.a - k.a) * Math.min(1, 2.2 * hug * (1 - Math.abs(st)) * dt)); const pull = 9 * slope * Math.sign(T.sample(T.wl, k.loc.s)) * dt; k.kx += Math.cos(k.loc.a) * pull; k.kz -= Math.sin(k.loc.a) * pull; } else if (k.leave > 0 && k.path === T && !k.air) { k.leave -= dt; const e = Math.abs(k.loc.lat) - T.HW(k.loc.s) + 3; k.a = wrapAngle(k.a - 0.8 * (1 - 0.5 * Math.abs(st)) * k.v * T.sample(T.k, k.loc.s) * dt); if (e > 0) { const q = Math.sign(k.loc.lat) * Math.min(1, e / 2) * 26 * dt; k.kx += Math.cos(k.loc.a) * q; k.kz -= Math.sin(k.loc.a) * q; } } // the wall carries a kart round and gently lets it slide back down, and off the end of it back onto the road
     if (k.slick > 0) k.slid = 0.5; if (k.slid > 0) { k.slid -= dt; k.ga += wrapAngle(k.a - k.ga) * Math.min(1, (k.slick > 0 ? 1.5 : 7) * dt); } else if (boat || fly) k.ga += wrapAngle(k.a - k.ga) * Math.min(1, (boat ? 5.5 : 7) * dt); /* water and air let you slide a little */ else k.ga = k.a; // no grip: the kart keeps going the way it was, whatever way it points
     k.lean += ((k.drift ? k.drift * 0.5 * deep + st * 0.16 : st * (fly ? 0.3 : 0.1) * Math.min(1, sp)) - k.lean) * Math.min(1, 9 * dt);
 
@@ -243,6 +245,11 @@ export class Race {
     k.x = p.x; k.z = p.z; k.y = p.y + 0.35; k.a = k.ga = p.a; k.v = k.shotV / Math.hypot(1, g * 0.5); k.vy = 0; k.dy = 0; k.kx = k.kz = 0; k.drift = 0; k.air = false; k.lean += (k.st * 0.25 - k.lean) * Math.min(1, 6 * dt); k.off = k.rough = k.goo = false; k.wrong = 0;
     T.locate(k.x, k.z, T.I(Math.round(n / T.ds)), k.loc); const m = this.track.lapS(T, k.loc.s); k.prog += this.track.delta(k.ms, m); k.ms = m; this.laps1(k);
   }
+  /** Up on a banked wall: stay there a moment and it pays when you come down. */
+  wallRide(k, slope, dt) {
+    if (slope > 0.3) { const was = k.wallT ?? 0; k.wallT = was + dt; if (was < 0.35 && k.wallT >= 0.35) this.emit('wallride', k); }
+    else if (k.wallT > 0) { if (k.wallT > 0.7 && !k.spin && slope < 0.2) { this.boost(k, Math.min(1.5, 0.6 + 0.35 * k.wallT), 1.34); this.emit('wallboost', k); k.wallT = 0; k.leave = 1; } else if (slope < 0.2) k.wallT = 0; }
+  }
   /** Round a loop-the-loop: the road holds on to everybody. Steering moves a kart across its lane, and DRIFT on the way round does a trick that pays at the bottom. */
   looped(k, inp, dt) {
     const T = this.track, q = k.ring8, top = this.cls.speed * k.stat.speed * (k.human < 0 ? k.ai.skill * k.ai.band : 1) * (k.boost > 0 ? 1.3 : 1.05), th = k.lu > 0 && k.lu < q.round ? k.lu / q.r : 0; k.loopV += (top * (1 - 0.13 * (1 - Math.cos(th))) - k.loopV) * Math.min(1, 1.8 * dt); k.st += clamp(clamp(inp.steer, -1, 1) - k.st, -6 * dt, 6 * dt);
@@ -283,13 +290,13 @@ export class Race {
     const g = k._auto ?? (k._auto = blank()); (this.mind ?? think)(this, k, g, dt, true);
     const edge = (from, span) => { // how soon the kart would leave the road on its present heading, 0..1
       const P = k.path, ahead = k.loc.lat - Math.sin(wrapAngle(k.a - k.loc.a)) * Math.max(0, k.v) * 0.7 - P.sample(P.k, k.loc.s + 10) * 45;
-      const w = P.HW(k.loc.s); return clamp((Math.abs(ahead) - w * from) / (w * span), 0, 1);
+      const w = P === T && T.bowl(k.loc.s, Math.sign(ahead)) ? P.LIM(k.loc.s) : P.HW(k.loc.s); return clamp((Math.abs(ahead) - w * from) / (w * span), 0, 1);
     };
     if (little) {
-      const w = Math.abs(inp.steer) > 0.2 ? Math.max(edge(0.3, 0.45), clamp((Math.abs(k.loc.lat) - k.path.hw * 0.6) / 2, 0, 1)) : 1;
+      const w = Math.abs(inp.steer) > 0.2 && !g.tight ? Math.max(edge(0.3, 0.45), clamp((Math.abs(k.loc.lat) - k.path.hw * 0.6) / 2, 0, 1)) : 1;
       inp.steer = lerp(inp.steer * 0.6 + g.steer * 0.4, g.steer, w); inp.gas = g.wait ? 0.2 : g.gas; inp.brake = g.slow ? g.brake : 0; inp.drift = k.form === 'plane' && g.drift;
     } else { // goes by itself, so a small child only has to steer. Leans in when the kart is heading off the road, and turns it round when it faces the wrong way
-      const lost = clamp((k.wrong - 0.4) * 2, 0, 1), off = Math.abs(wrapAngle(k.a - k.loc.a)), w = Math.max(k.also ? 0 : Math.max(edge(0.68, 0.45) * 0.9, clamp((off - 0.5) * 1.8, 0, 0.92)), lost); inp.steer = lerp(inp.steer, g.steer, w);
+      const lost = clamp((k.wrong - 0.4) * 2, 0, 1), off = Math.abs(wrapAngle(k.a - k.loc.a)), w = Math.max(k.also ? 0 : Math.max(edge(0.68, 0.45) * 0.9, clamp((off - 0.5) * 1.8, 0, 0.92)), g.tight ? 0.8 : 0, lost); inp.steer = lerp(inp.steer, g.steer, w);
       k.squeeze = inp.brake > 0.1 ? (k.squeeze ?? 0) + dt : 0; if (!this.extra && (k.v < this.cls.speed * 0.3 || k.squeeze > 1.5)) inp.brake = 0; // the brake slows you down, but never stops or reverses, and a small hand that just hangs on to it is ignored
       inp.gas = Math.max(inp.gas, inp.brake > 0.1 ? 0 : g.wait ? 0.2 : 1);
     }

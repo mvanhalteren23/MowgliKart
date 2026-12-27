@@ -166,3 +166,20 @@ shot new5_garden
 js T.quick("reef",{bot:1});T.skip(14)
 run 0.05
 shot new6_reef
+# banked walls, roads that change between laps, and a drawing with a loop on it in another world
+js T.view.eye=null;globalThis.warp=(s,l)=>{const r=T.G.race,K=r.track,k=r.karts[T.view.cams[0].id],S=K.wrap(s),p=K.point(S,l);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:30,air:false,path:K,ms:S,held:null,fall:0,drift:0,kx:0,kz:0,prog:S});k.loc.i=K.I(Math.round(S/K.ds));k.loc.s=S;k.loc.lat=l};globalThis.shift=(id,t)=>{T.view.eye=null;T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(5);const d=T.G.race.live.shift.list[0].d;d.t=0;warp(d.s0-46,0);T.skip(t);N.log("SHIFT "+id+" "+T.G.race.karts[T.view.cams[0].id].form)};globalThis.over=(id)=>{T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(5);const K=T.G.race.track,d=K.breaks[0];d.t=9;const p=K.point(d.s0-20,14),q=K.point((d.s0+d.s1)/2,0);T.view.eye=[p.x,p.y+13,p.z,q.x,q.y,q.z]}
+js T.quick("witch",{bot:1,time:"day",sky:"clear"});T.skip(5);{const b=T.G.race.track.bowls[0];warp(b.s0-2,7*b.side)};T.skip(1)
+run 0.05
+shot shift1_wall
+js shift("surf",2.8)
+run 0.05
+shot shift2_tide
+js over("yeti")
+run 0.05
+shot shift3_ice
+js over("ember")
+run 0.05
+shot shift4_lava
+js T.view.eye=null;{const g=T.coursing(T.dress(T.doodle(119),3,[{kind:"loop",at:.3},{kind:"loop",at:.7},{kind:"ramp",at:.5}]));let r;while(!(r=g.next()).done);T.quick("mine",{def:r.value.def,bot:1})};T.skip(6)
+run 0.05
+shot shift5_drawn

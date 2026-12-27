@@ -1,3 +1,4 @@
+import { SHIFTS } from './shift.js';
 // Five of the first ten courses, built up: loop-the-loops, hills, stretches where the road opens right out, and longer gaps in the barrier.
 // `t` is the place on the lap. `shift` moves something the course already had out of the way of what is new.
 //   loops  { t }            hold on: the road takes everybody round (sim/race.js looped)
@@ -17,6 +18,14 @@ const MIX = {
     shift: [[0.87, 0.858], [0.93, 0.947], [0.951, 0.974]], pads: [{ t: 0.098, lat: -9 }, { t: 0.098, lat: 9 }], ramps: [{ t: 0.108, len: 13, h: 2.6 }] },
 };
 export const REMIXED = Object.keys(MIX);
+/** Bends whose outside curls up into a wall to ride on: [from, to] round the lap. Every course has some, the pages of the book too. */
+export const BOWLS = {
+  yeti: [[0.388, 0.418], [0.927, 0.951]], surf: [[0.697, 0.721], [0.839, 0.865]], jungle: [[0.518, 0.55], [0.846, 0.884]], dragon: [[0.141, 0.169], [0.807, 0.836]], robot: [[0.08, 0.12], [0.78, 0.83]],
+  ember: [[0.336, 0.38]], candy: [[0.69, 0.735]], moon: [[0.478, 0.525], [0.822, 0.872]], witch: [[0.675, 0.728], [0.815, 0.848]], canyon: [[0.587, 0.625]],
+  harbour: [[0.098, 0.165], [0.568, 0.622]], castle: [[0.57, 0.622], [0.909, 0.955]], dino: [[0.884, 0.93]], rocket: [[0.738, 0.765], [0.924, 0.955]], circus: [[0.777, 0.83]], reef: [[0.882, 0.93]], snowy: [[0.603, 0.655], [0.912, 0.945]], garden: [[0.22, 0.29], [0.708, 0.78]],
+};
+/** Puts them on a course. */
+export const banked = (def) => (BOWLS[def.id] && !def.of ? { ...def, bowls: BOWLS[def.id], shifts: SHIFTS[def.id] } : def);
 export function remix(def) {
   const m = MIX[def.id]; if (!m) return def; const to = (t) => m.shift?.find(([a]) => a === t)?.[1] ?? t, l = (n) => [...(def[n] ?? []).map((q) => (typeof q === 'number' ? to(q) : { ...q, t: to(q.t) })), ...(m[n] ?? [])];
   return { ...def, blurb: m.blurb, loops: m.loops, hills: m.hills, wide: m.wide, open: m.open, boxes: l('boxes'), coins: l('coins'), pads: l('pads'), ramps: l('ramps'), hazards: l('hazards'), waves: l('waves') };

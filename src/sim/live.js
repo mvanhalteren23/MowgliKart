@@ -2,6 +2,7 @@
 // `px` is the physical world (see native/js/physics.js). It knows nothing about the rules; everything it reports is judged here.
 import { clamp, lerp, wrapAngle } from './track.js';
 import { Moment } from './moments.js';
+import { Shift } from './shift.js';
 export const WEATHER = {
   clear: { name: 'Clear', note: 'Dry road, full grip' }, rain: { name: 'Rain', note: 'Puddles slide. Dodge the shiny patches' }, storm: { name: 'Storm', note: 'Wind, lightning and blocked roads' },
   snow: { name: 'Snow', note: 'It settles as you race' }, fog: { name: 'Fog', note: 'Follow the lights' }, power: { name: 'Power cuts', note: 'Lights out, and the conveyor stops' },
@@ -42,7 +43,7 @@ export function openLand(T) {
   const { n: most = 3, len: long = 66 } = T.def.open ?? {}, more = !!T.def.open, low = Math.min(...T.y), all = [], l = []; for (const P of [T, ...T.branches]) for (let i = 0; i < P.n; i += 3) all.push([P.x[i], P.z[i], P === T ? i * P.ds : -1, P.limit]);
   for (const len of more ? [long, 88, 66] : [long]) { // the longest gaps first, then shorter ones wherever there is still room
     if (l.length >= most) break; const out = []; for (const side of [-1, 1]) for (let s = 60; s < T.length - len - 44; s += 12) {
-      let ok = true, room = 60; for (let u = 0; u <= len && ok; u += 11) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.y[i] - low > (more ? 26 : 15) || T.odd(s + u, more ? 12 : 30) || T.wd[i] > 0) { ok = false; break; } for (const d of [8, 20, 32, 44]) { const p = T.point(s + u, side * (T.limit + d)); for (const [x, z, q, lim] of all) { if (q >= 0 && Math.abs(T.delta(s + u, q)) < 26 + d) continue; const g = Math.hypot(p.x - x, p.z - z) - lim; if (g < 7) { if (d < 32) { ok = false; break; } room = Math.min(room, d - 6); } } if (!ok) break; } }
+      let ok = true, room = 60; for (let u = 0; u <= len && ok; u += 11) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.y[i] - low > (more ? 26 : 15) || T.odd(s + u, more ? 12 : 30) || T.wd[i] > 0 || T.wl[i] * side > 0.2) { ok = false; break; } for (const d of [8, 20, 32, 44]) { const p = T.point(s + u, side * (T.limit + d)); for (const [x, z, q, lim] of all) { if (q >= 0 && Math.abs(T.delta(s + u, q)) < 26 + d) continue; const g = Math.hypot(p.x - x, p.z - z) - lim; if (g < 7) { if (d < 32) { ok = false; break; } room = Math.min(room, d - 6); } } if (!ok) break; } }
       if (ok) out.push({ s, e: s + len, side, room: Math.max(26, room), v: room - Math.abs(T.y[T.I(Math.round(s / T.ds))] - low) });
     }
     out.sort((a, b) => b.v - a.v); for (const z of out) if (l.length < most && l.every((q) => Math.abs(T.delta((q.s + q.e) / 2, (z.s + z.e) / 2)) > (q.e - q.s + len) / 2 + (more && q.side !== z.side ? 10 : 44))) l.push(z);
@@ -60,22 +61,22 @@ export class Live {
     this.zones = wild && px ? openLand(T) : []; for (const b of T.branches) b.shut = false;
     if (px) { this.IN = new Float32Array(16 * 8); this.OUT = new Float32Array(16 * 8); this.EV = new Float32Array(48 * 8); this.Q = new Float32Array(8); this.N3 = new Float32Array(3); }
     this.slides = slides && px ? [0.36, 0.72].map((t, i) => ({ s: this.calm(t * T.length), lap: 0, tree: this.land.tree && i === 1 })) : [];
-    this.routes = slides ? this.plan() : []; this.want = stars; this.moment = moments ? new Moment(this, this.theme) : null; if (this.moment?.s === null) this.moment = null; const mo = this.moment; if (mo?.bump) { T.bumps.push(mo.bump); this.slides = this.slides.filter((q) => Math.abs(T.delta(q.s, mo.s)) > 70); }
+    this.routes = slides ? this.plan() : []; this.want = stars; this.moment = moments ? new Moment(this, this.theme) : null; if (this.moment?.s === null) this.moment = null; this.shift = moments && !this.book && (T.breaks.length || T.floods.length) ? new Shift(this) : null; const mo = this.moment; if (mo?.bump) { T.bumps.push(mo.bump); this.slides = this.slides.filter((q) => Math.abs(T.delta(q.s, mo.s)) > 70); }
   }
   pool(path, s) { const lat = (this.rnd() - 0.5) * path.hw * 1.2, p = path.point(s, lat); return { path, s, lat, r: 2 + this.rnd() * 1.5, x: p.x, y: p.y, z: p.z }; }
-  calm(s) { const T = this.T; for (let q = 0; q < T.length; q += 8) { const u = T.wrap(s + q), i = T.I(Math.round(u / T.ds)); if (!T.near[i].length && !T.near[T.I(i + 8)].length && u > 80 && !T.odd(u, 40)) return u; } return s; }
+  calm(s) { const T = this.T; for (let q = 0; q < T.length; q += 8) { const u = T.wrap(s + q), i = T.I(Math.round(u / T.ds)); if (!T.near[i].length && !T.near[T.I(i + 8)].length && u > 80 && !T.odd(u, 40) && !T.bowl(u, 0, 24)) return u; } return s; }
   /** Weather changes the map: a storm shuts one side road, and another only opens once the leader starts the second lap. */
-  plan() { const b = [...this.T.branches].filter((q) => !q.belt), l = []; if (b.length < 3) return l; const take = () => b.splice(Math.floor(this.rnd() * b.length), 1)[0]; if (this.parts.some((q) => q === 'storm' || q === 'snow')) l.push({ b: take(), kind: 'shut', at: 14 }); if (this.race.laps > 1) { const c = take(); c.shut = true; l.push({ b: c, kind: 'open' }); } return l; }
+  plan() { const b = [...this.T.branches].filter((q) => !q.belt), l = []; if (b.length < 3) { if (b.length === 2 && this.race.laps > 1 && !this.parts.some((q) => q === 'storm' || q === 'snow')) { const c = b[Math.floor(this.rnd() * 2)]; c.shut = true; l.push({ b: c, kind: 'open' }); } return l; } const take = () => b.splice(Math.floor(this.rnd() * b.length), 1)[0]; if (this.parts.some((q) => q === 'storm' || q === 'snow')) l.push({ b: take(), kind: 'shut', at: 14 }); if (this.race.laps > 1) { const c = take(); c.shut = true; l.push({ b: c, kind: 'open' }); } return l; }
 
   /** Fill the course once its surfaces exist: stacks by the road, treasure out in the open. */
   furnish(trees = []) {
     const { T, px, rnd } = this; if (!px) return; for (const [x, z, r] of trees) { const k = `${Math.floor(x / 12)},${Math.floor(z / 12)}`; if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k).push([x, z, r]); }
     const pick = () => { const l = this.land.props, n = l.reduce((a, q) => a + q[1], 0); let r = rnd() * n; for (const q of l) if ((r -= q[1]) <= 0) return q[0]; return l[0][0]; };
     for (const P of [T, ...T.branches]) for (let s = P === T ? 34 : 16; s < P.length - 16; s += 15 + rnd() * 15) {
-      const i = P.I(Math.round(s / P.ds)); if (P === T ? T.near[i].length : P.mi[i] >= 0) continue; if ((this.book && (P !== T || !this.dry(s))) || (P === T && T.odd(s, 6))) continue; const side = rnd() < 0.5 ? -1 : 1, lat = side * (P.HW(s) + 1.5 + rnd() * Math.max(0, P.limit - P.hw - 3.2)); this.stack(pick(), P, s, lat);
+      const i = P.I(Math.round(s / P.ds)); if (P === T ? T.near[i].length : P.mi[i] >= 0) continue; if ((this.book && (P !== T || !this.dry(s))) || (P === T && T.odd(s, 6))) continue; const side = (P === T && T.wl[i] ? -Math.sign(T.wl[i]) : 0) || (rnd() < 0.5 ? -1 : 1), lat = side * (P.HW(s) + 1.5 + rnd() * Math.max(0, P.limit - P.hw - 3.2)); this.stack(pick(), P, s, lat);
     }
     if (T.def.arena) { for (let i = 0; i < 30; i++) { const s = rnd() * T.length, lat = (rnd() - 0.5) * T.hw * 1.5; if (T.ramps.some((q) => Math.abs(T.delta(q.s + 6, s)) < 11) || T.boxes.some((b) => { const p = T.point(s, lat); return Math.hypot(p.x - b.x, p.z - b.z) < 4; })) continue; this.stack(pick(), T, s, lat); } return; }
-    for (const r of T.rows.slice(0, 5)) if (r.path === T) { const s = T.wrap(r.s + 46), i = T.I(Math.round(s / T.ds)); if (T.near[i].length || T.ramps.some((q) => Math.abs(T.delta(q.s, s)) < 24) || T.odd(s, 14)) continue; const side = rnd() < 0.5 ? -1 : 1; for (let q = 0; q < 3; q++) this.stack(this.book ? 'carton' : { robot: 'block', candy: 'block', jungle: 'pot', night: 'pot', witch: 'pot' }[this.theme] ?? 'crate', T, s, side * (T.hw * 0.28 + q * 1.6), 1); } // a wall across half the road, asking to be driven through
+    for (const r of T.rows.slice(0, 5)) if (r.path === T) { const s = T.wrap(r.s + 46), i = T.I(Math.round(s / T.ds)); if (T.near[i].length || T.ramps.some((q) => Math.abs(T.delta(q.s, s)) < 24) || T.odd(s, 14) || T.bowl(s, 0, 14)) continue; const side = rnd() < 0.5 ? -1 : 1; for (let q = 0; q < 3; q++) this.stack(this.book ? 'carton' : { robot: 'block', candy: 'block', jungle: 'pot', night: 'pot', witch: 'pot' }[this.theme] ?? 'crate', T, s, side * (T.hw * 0.28 + q * 1.6), 1); } // a wall across half the road, asking to be driven through
     for (const z of this.zones) {
       const m = (z.s + z.e) / 2; for (let i = 0; i < 7; i++) this.coin(m - 18 + i * 6, z.side * (T.limit + 7 + Math.sin((i / 6) * Math.PI) * (z.room - 12))); for (const q of [-4, 4]) { const p = this.spot(m + q, z.side * (T.limit + z.room * 0.62)); if (p) T.boxes.push({ path: T, s: T.wrap(m), lat: 0, off: 0, wild: true, x: p.x, y: p.y, z: p.z }); }
       for (const q of [z.s + 3, z.e - 3]) this.stack('cone', T, q, z.side * (T.limit - 0.6), 1); for (let i = 0; i < 4; i++) { const p = this.spot(z.s + rnd() * (z.e - z.s), z.side * (T.limit + 12 + rnd() * (z.room - 14))); if (p) this.put(pick(), p.x, p.y, p.z, rnd() * 6, 3); }
@@ -143,7 +144,7 @@ export class Live {
   grab(k) { k.held = { t: 0, x: k.x, y: k.y, z: k.z, a: k.a, s: k.loc.s, side: Math.sign(k.loc.lat) }; k.meter = 0; k.spin = 0; k.drift = 0; k.boost = 0; k.safe = 9; k.trail = false; this.race.emit('caught', k, { who: this.land.who }); }
   /** Carried by a giant, or tumbling through a crash: somebody else is moving this kart. */
   move(k, dt) {
-    if (k.held) {
+    if (k.held?.hole) return this.shift.carry(k, dt); if (k.held) {
       const h = k.held, T = this.T, p = T.point(h.s, 0); h.t += dt; const lift = 0.95, end = 2.5; if (h.t < lift) { const u = h.t / lift, e = u * u * (3 - 2 * u); k.x = h.x; k.z = h.z; k.y = h.y + e * 5.5; k.roll3 = Math.sin(u * 9) * 0.2; }
       else { const u = clamp((h.t - lift) / (end - lift), 0, 1); k.x = lerp(h.x, p.x, u); k.z = lerp(h.z, p.z, u); k.y = lerp(h.y + 5.5, p.y, u) + Math.sin(u * Math.PI) * 7; k.a = h.a + wrapAngle(p.a - h.a) * u; k.roll3 = u * Math.PI * 4; if (h.t - dt < lift) this.race.emit('thrown', k); }
       k.v = 0; if (h.t >= end) { k.held = null; k.roll3 = 0; k.tilt = null; k.out = false; k.air = false; k.vy = 0; k.y = p.y; k.a = p.a; k.v = this.race.cls.speed * 0.35; k.safe = 2; k.coins = Math.max(0, k.coins - 3); k.loc.i = T.I(Math.round(h.s / T.ds)); this.race.emit('back', k); } return;
@@ -154,7 +155,7 @@ export class Live {
   /** Turn a big hit into a real tumble. Returns false when this kart should just spin. */
   crash(k, dx, dz, power) {
     if (this.book && (k.form !== 'kart' || k.path !== this.T || !this.dry(k.loc.s))) return false; // nobody tumbles into the harbour
-    if (!this.px || k.assist === 'little' || k.held || k.fall > 0 || k.done) return false; const l = Math.hypot(dx, dz) || 1, r = () => this.rnd() * 2 - 1, v = k.v * 0.62, s = clamp(1.25 - k.stat.weight * 0.22, 0.65, 1.2) * power; dx /= l; dz /= l;
+    if (k.form !== 'kart' || (k.path === this.T && this.T.deck(k.loc.s))) return false; if (!this.px || k.assist === 'little' || k.held || k.fall > 0 || k.done) return false; const l = Math.hypot(dx, dz) || 1, r = () => this.rnd() * 2 - 1, v = k.v * 0.62, s = clamp(1.25 - k.stat.weight * 0.22, 0.65, 1.2) * power; dx /= l; dz /= l;
     this.px.tumble(k.id, [k.x, k.y + 0.12, k.z, k.a, Math.sin(k.a) * v + dx * 5 * s, 5.2 * s, Math.cos(k.a) * v + dz * 5 * s, dz * 6.5 * s + r() * 2, r() * 3.5, -dx * 6.5 * s + r() * 2]); k.fall = 1.15; k.fv = v; k.out ||= false; k.air = false; return true;
   }
 
@@ -174,7 +175,7 @@ export class Live {
   explode(x, y, z, by) { const race = this.race; this.boom(x, y, z, 10, 17); race.emit('bang', null, { x, y, z }); for (const k of race.karts) if (Math.hypot(k.x - x, k.z - z) < 5.2 && Math.abs(k.y - y) < 4) race.hit(k, by, 'bang', { x, z }); }
 
   step(dt) {
-    this.t += dt; this.weather(dt); const { race, px } = this; if (race.state === 'race') this.moment?.step(dt); for (const k of race.karts) this.soak(k, dt); if (!px) return; if (race.state === 'race') this.run(dt);
+    this.t += dt; this.weather(dt); const { race, px } = this; if (race.state === 'race') this.moment?.step(dt); if (race.state === 'race') this.shift?.step(dt); for (const k of race.karts) this.soak(k, dt); if (!px) return; if (race.state === 'race') this.run(dt);
     const I = this.IN, n = race.karts.length; race.karts.forEach((k, i) => { const o = i * 8; I[o] = k.x; I[o + 1] = k.y; I[o + 2] = k.z; I[o + 3] = k.a; I[o + 4] = 0; I[o + 5] = 0; I[o + 6] = k.fall > 0 ? 2 : k.held || k.air && k.y > 60 ? 0 : 1; });
     for (const q of race.shots) if (((this.n ?? 0) + q.id) % 4 === 0) px.blast(q.x, q.y + 0.4, q.z, 2.1, q.kind === 'stone' ? 9 : 13);
     const c = px.step(dt, I, n, this.OUT, this.EV); for (let i = 0; i < c; i++) this.judge(i * 8);

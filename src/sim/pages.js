@@ -4,6 +4,7 @@
 import { Track } from './track.js';
 import { smooth, r4 } from './sketch.js';
 import { MORE } from './pages-more.js';
+import { banked } from './remix.js';
 
 const HARBOUR = {
   id: 'harbour', name: 'Origami Harbour', place: 'Page one', theme: 'harbour', scale: 0.9, hw: 9, laps: 3, stars: 1, music: ['harbour1', 'harbour2', 'harbour3'],
@@ -33,7 +34,7 @@ const harbour = bind(HARBOUR, (m) => ({
     { kind: 'split', id: 'sky', in: [2], over: true, want: 0.62, hw: 6, rough: false, sign: 'sky', points: [[238, 145, 4], [262, 167, 5], [286, 191, 7.4], [316, 211, 10.6], [352, 221, 14], [392, 224, 15.6], [432, 221, 15.4], [470, 212, 14.6], [506, 196, 11.6], [540, 174, 7.6], [570, 150, 5.6]], folds: [{ a: 0.29, b: 0.8, form: 'plane' }], pads: [{ t: 0.16, lat: 0 }], hoops: [{ t: 0.36, lat: 0, up: 6 }, { t: 0.45, lat: -3, up: 8 }, { t: 0.54, lat: 3, up: 6 }, { t: 0.63, lat: 0, up: 8 }, { t: 0.72, lat: 0, up: 4 }] },
   ],
 }));
-export const PAGES = [harbour, ...MORE];
+export const PAGES = [harbour, ...MORE].map(banked);
 /** Grand Prix. page = which course, order = which chapter each lap tells. */
 const race = (id, o = {}) => ({ page: PAGES.findIndex((t) => t.id === id), name: PAGES.find((t) => t.id === id).name, ...o });
 export const CUPS = [

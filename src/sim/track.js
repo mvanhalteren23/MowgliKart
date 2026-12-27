@@ -1,3 +1,4 @@
+import { Deck } from './shift.js';
 // Course geometry in plain numbers: a closed centre line resampled every ~2 m, plus everything placed on it.
 // The simulation and the 3D world are both built from this, so what you see is exactly what you hit.
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -11,6 +12,8 @@ function catmull(p0, p1, p2, p3, t) {
 }
 
 const smoother = (s) => { s = clamp(s, 0, 1); return s * s * (3 - 2 * s); };
+/** Banked walls: how far out across the road they begin (share of its half width) and how high they stand. */
+export const WALL = { from: 0.3, high: 5.4 };
 /** One strip of road: a centre line resampled every ~2 m with its curvature, banking and jumps. Closed = the lap, open = a side road. */
 export class Path {
   constructor(pts, closed, hw, verge, waves = []) {
@@ -21,7 +24,7 @@ export class Path {
     const cum = [0]; for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
     this.length = cum.at(-1); const seg = Math.round(this.length / 2), N = (this.n = closed ? seg : seg + 1); this.ds = this.length / seg;
     const F = () => new Float64Array(N); this.F = F;
-    for (const k of ['x', 'z', 'y', 'tx', 'tz', 'ang', 'k', 'bank', 'line', 'wd']) this[k] = F(); // wd = extra metres of road on each side where a course opens out
+    for (const k of ['x', 'z', 'y', 'tx', 'tz', 'ang', 'k', 'bank', 'line', 'wd', 'wl']) this[k] = F(); // wd = extra metres of road on each side where a course opens out, wl = how high a banked wall stands beside the bend (metres, + = on the right)
     for (let i = 0, j = 0; i < N; i++) { const s = i * this.ds; while (j < raw.length - 2 && cum[j + 1] < s) j++; const u = (s - cum[j]) / (cum[j + 1] - cum[j]), p = raw[j], q = raw[j + 1]; this.x[i] = lerp(p[0], q[0], u); this.z[i] = lerp(p[1], q[1], u); this.y[i] = lerp(p[2], q[2], u); }
     for (const w of waves) { // rollers: a run of smooth humps, `n` of them, each `len` metres long and `h` high
       const s0 = w.t * this.length, L = w.n * w.len; for (let i = 0; i < N; i++) { const d = this.wrap(i * this.ds - s0); if (d < L) this.y[i] += w.h * 0.5 * (1 - Math.cos((d / w.len) * 2 * Math.PI)); }
@@ -45,7 +48,15 @@ export class Path {
   spread(lat, i) { const e = this.wd[i]; return e ? (Math.abs(lat) <= this.hw ? lat * (1 + e / this.hw) : lat + Math.sign(lat) * e) : lat; }
   /** Ramp height added to the road at s. */
   ramp(s) { for (const r of this.ramps) { const u = this.delta(r.s, s) / r.len; if (u >= 0 && u <= 1) return r.h * u * u * (1.5 - 0.5 * u); } return 0; }
-  height(s, lat) { return this.sample(this.y, s) - lat * this.sample(this.bank, s) + this.ramp(s) + (this.bumps.length ? this.hump(s, lat) : 0); }
+  height(s, lat) { return this.sample(this.y, s) - lat * this.sample(this.bank, s) + this.ramp(s) + (this.bumps.length ? this.hump(s, lat) : 0) + (this.walls ? this.rise(lat, this.sample(this.wl, s), s) : 0); }
+  /** A banked wall: the outside of a bend curls up like the side of a bowl, from a third of the way across the road to the barrier. Beyond the barrier it falls away again. */
+  rise(lat, w, s) { const x = lat * Math.sign(w); if (!w || x <= this.hw * WALL.from) return 0; const L = this.LIM(s), u = (x - this.hw * WALL.from) / (L - this.hw * WALL.from); return Math.abs(w) * (u <= 1 ? u * u : 1 - smoother((x - L) / 7)); }
+  /** Height of the plain ground under a wall on sample i: a little lower than the wall itself, whose own surface lies on top (native/js/walls.js). */
+  bed(lat, i) { const h = this.walls ? this.rise(lat, this.wl[i], i * this.ds) : 0; return h - Math.min(0.16, h * 0.5); }
+  /** How steep the wall is here: 0 on an ordinary road, about 0.9 at the very top. */
+  steep(s, lat) { if (!this.walls) return 0; const w = this.sample(this.wl, s), x = lat * Math.sign(w), a = this.hw * WALL.from, L = this.LIM(s); return !w || x <= a ? 0 : (2 * Math.abs(w) * Math.min(1, (x - a) / (L - a))) / (L - a); }
+  /** Slope across the road, + = the right side is lower. */
+  tilt(s, lat) { return this.sample(this.bank, s) - (this.walls ? Math.sign(this.sample(this.wl, s)) * this.steep(s, lat) : 0); }
   hump(s, lat) { let h = 0; for (const b of this.bumps) { const u = this.delta(b.s, s) / b.len; if (b.k > 0 && u >= 0 && u <= 1) h = Math.max(h, b.h * b.k * u * u * (1.5 - 0.5 * u) * clamp((b.w - Math.abs(lat - b.lat)) / 0.9, 0, 1)); } return h; }
   /** How sharply the road falls away over a crest at s (1/m); fast karts leave the ground when it is steep enough. */
   crest(s) { const q = 5, y = this.y; return -(this.sample(y, s + q) + this.sample(y, s - q) - 2 * this.sample(y, s)) / (q * q); }
@@ -96,6 +107,7 @@ export class Track extends Path {
     this.doors = (def.doors ?? []).map((d, i) => ({ s: at(d.t), amp: d.amp ?? 4.6, speed: d.speed ?? 0.9, phase: i * 2.1, to: d.to, lat: 0 })); // drifting portals
     this.trains = (def.trains ?? []).map((q, i) => ({ s: at(q.t), dir: (q.dir ?? 1) * m, len: 21, speed: q.speed ?? 17, reach: 50, gap: q.gap ?? 168, off: i * 77 })); // a train that crosses the road
     // version 3: a course is a story in chapters. `folds` are stretches where karts become boats or planes; anything with `in: [..]` exists only in those chapters
+    this.breaks = (def.shifts ?? []).filter((q) => q.kind === 'break').map((q, i) => new Deck(this, q, i)); this.floods = (def.shifts ?? []).filter((q) => q.kind === 'flood').map((q) => ({ ...q, form: 'flood', s0: q.a * this.length, s1: q.b * this.length, t: -1, level: 0 })); // stretches that change between laps, see shift.js
     this.chapters = def.chapters ?? [{}]; this.chapter = 0; this.swellAmp = this.chapters[0].swell ?? 0; const zones = (P, l) => (P.zones = (l ?? []).map((f) => ({ s0: f.a * P.length, s1: f.b * P.length, form: f.form }))); zones(this, def.folds);
     this.near = Array.from({ length: this.n }, () => []);
     this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m)); for (const b of this.branches) { zones(b, b.def.folds); b.in = b.def.in; }
@@ -111,6 +123,7 @@ export class Track extends Path {
     const L = this.length, bell = (d, w) => (Math.abs(d) >= w ? 0 : 0.5 + 0.5 * Math.cos((d / w) * Math.PI));
     for (const h of def.hills ?? []) for (let i = 0; i < this.n; i++) this.y[i] += h.h * bell(this.delta(h.t * L, i * this.ds), h.len / 2);
     for (const w of def.wide ?? []) { this.broad = true; for (let i = 0; i < this.n; i++) { const d = w.len / 2 - Math.abs(this.delta(w.t * L, i * this.ds)); if (d > 0) this.wd[i] = Math.max(this.wd[i], w.w * smoother(d / 26)); } }
+    this.bowls = (def.bowls ?? []).map(([a, b, h = WALL.high]) => { const s0 = a * L, s1 = b * L; let c = 0; for (let s = s0; s < s1; s += 4) c += this.sample(this.k, s); const side = -Math.sign(c); this.walls = true; for (let i = 0; i < this.n; i++) { const s = i * this.ds, d = Math.min(s - s0, s1 - s) + 9; if (d > 0) this.wl[i] = side * h * smoother(d / 26); } return { s0, s1, side, h }; });
     this.loops = (def.loops ?? []).map((q) => ({ s: q.t * L, r: q.r ?? 10, w: 4.6 * (q.side ?? 1) * this.flip, half: 3.9, form: 'loop' })).map((q) => ({ ...q, s0: q.s - LOOPED.into, s1: q.s + LOOPED.wide + LOOPED.out, round: 2 * Math.PI * q.r }));
     for (const q of this.loops) { const y = this.sample(this.y, q.s), b = this.y.slice(); for (let i = 0; i < this.n; i++) { const d = Math.abs(this.delta(q.s, i * this.ds)); if (d < 52) this.y[i] = lerp(y, b[i], smoother((d - 16) / 36)); if (d < 40) this.bank[i] *= smoother((d - 22) / 18); } } // level ground to stand on
   }
@@ -122,8 +135,12 @@ export class Track extends Path {
   }
   /** Extra height along the lap, given as [place, metres] stops with smooth slopes between them: how a road on a flat plan climbs into the sky. */
   raise(l) { const L = this.length, at = (t) => { for (let i = 0; i < l.length - 1; i++) if (t >= l[i][0] && t <= l[i + 1][0]) return lerp(l[i][1], l[i + 1][1], smoother((t - l[i][0]) / (l[i + 1][0] - l[i][0]))); return 0; }; this.flat = this.y.slice(); for (let i = 0; i < this.n; i++) this.y[i] += at((i * this.ds) / L); }
+  /** Broken road, or road about to be: slabs from barrier to barrier. */
+  deck(s) { for (const d of this.breaks) if (s > d.s0 && s < d.s1) return d; return null; }
   /** Not an ordinary bit of road: indoors, in the sky or in the air (with `m` metres to spare). */
-  odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies, this.loops]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
+  odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies, this.loops, this.breaks, this.floods]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
+  /** The banked wall beside this spot, with `m` metres to spare; side 0 = either side. */
+  bowl(s, side = 0, m = 0) { s = this.wrap(s); for (const q of this.bowls) if (s > q.s0 - m && s < q.s1 + m && (!side || q.side === side)) return q; return null; }
   row(path, s, n) { return { path, s, boxes: Array.from({ length: n }, (_, i) => ({ path, s, lat: ((i + 0.5) / n - 0.5) * 1.76 * path.hw, off: 0 })) }; }
   join(d, id, pts, m) {
     const b = new Path(pts, false, d.hw, d.kind === 'short' ? 3 : 4); Object.assign(b, { id, def: d, kind: d.kind, rough: !!d.rough, belt: d.belt ?? 0 }); /* belt = a conveyor running against you: this share of normal speed unless you are boosting */ const T = this, L = {};

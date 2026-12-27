@@ -36,12 +36,14 @@ export function think(race, k, inp, dt, quiet = false) {
     for (const [i, d] of T.doors.entries()) { const g = T.delta(s, d.s); if (g > 0 && g < 60) { if (ai.ask['d' + i] !== k.lap) { ai.ask['d' + i] = k.lap; ai.door = race.rnd() < (quiet ? 0.7 : 0.25 + 0.5 * (per.short ?? 0.4)) ? d : null; } if (ai.door === d) lat = T.hazardLat(d, eta(g)); } }
   }
   if (T.form(R, rs) === 'plane') for (const r of T.rings) if (r.fly && r.path === R && T.here(r)) { const g = r.s - rs + look * 0.6; if (g > 0 && g < 60) { if ((k.id * 5 + Math.round(r.s)) % 3) lat = r.lat; break; } }
-  lat = clamp(lat, 1.6 - R.HW(rs), R.HW(rs) - 1.6);
+  let hi = R.HW(rs) - 1.6, lo = -hi; ai.wall = false; if (P === T && R === T && T.walls) { const q = T.bowl(s, 0, 26); if (q && !k.also && T.delta(s, q.s1) > 12 && (k.id * 3 + k.lap + Math.round(q.s0)) % 5 < 2) { ai.wall = true; lat = q.side * (T.LIM(rs) * 0.72 + 0.42 * look * look * Math.abs(T.sample(T.k, s + look * 0.5))); if (q.side > 0) hi = lat; else lo = lat; /* aim wide of it: the straight line to a place round a bend cuts the corner */ } } // some drivers like the wall
+  inp.tight = false; if (R === T && T.breaks.length && race.live?.shift) { const w = race.live.shift.way(k, s, s + look, lat); if (w) { lat = w.lat; hi = T.LIM(rs) - 1.5; lo = -hi; inp.tight = !!w.tight; } } // keep to the part of the road that is still there
+  lat = clamp(lat, lo, hi);
   const p = R.point(rs, lat, (k._p ??= {})), want = Math.atan2(p.x - k.x, p.z - k.z), err = -wrapAngle(want - k.a); // + = steer right
   inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false; inp.g1P = inp.g2P = false;
   if (Math.abs(err) > 0.9 && k.v > 14) inp.gas = 0.4;
   // a hairpin tighter than a kart can steer at speed: lift off before it, and touch the brakes when much too fast
-  inp.slow = false; if (k.form === 'kart') { let q = 0; for (const d of [6, 14, 22]) { const [Q, u] = race.ahead(k, d); q = Math.max(q, Math.abs(Q.sample(Q.k, u))); } if (q > 0.042) { const top = ((k.drift ? 1.55 : 1.12) * k.stat.turn * Math.sqrt(race.cls.speed / 30)) / q; if (k.v > top) { inp.slow = true; inp.gas = 0; inp.brake = clamp((k.v - top) / 6, 0, 0.8); } } } if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
+  inp.slow = false; if (k.form === 'kart' && !ai.wall) { let q = 0; for (const d of [6, 14, 22]) { const [Q, u] = race.ahead(k, d); q = Math.max(q, Math.abs(Q.sample(Q.k, u))); } if (q > 0.042) { const top = ((k.drift ? 1.55 : 1.12) * k.stat.turn * Math.sqrt(race.cls.speed / 30)) / q; if (k.v > top) { inp.slow = true; inp.gas = 0; inp.brake = clamp((k.v - top) / 6, 0, 0.8); } } } if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
   if (k.form === 'plane') { // aim for the next hoop, otherwise keep a comfortable height
     let up = 3.5 + (k.id % 4) * 0.8; for (const r of T.rings) if (r.fly && r.path === P && T.here(r)) { const g = r.s - s; if (g > 0 && g < 75) { up = r.up; break; } } inp.drift = k.alt + k.valt * 0.35 < up - 0.8; if (quiet) return;
   } else if (quiet) { inp.drift = false; return; }
@@ -51,7 +53,7 @@ export function think(race, k, inp, dt, quiet = false) {
     inp.steer = clamp((err * 3.4 * 1.32 - k.drift * SLIDE.hold) / SLIDE.play, -1, 1);
     inp.drift = !(err * k.drift < -0.13 || (Math.abs(c) < 0.006 && Math.abs(bend(5)) < 0.009));
   } else {
-    const dir = Math.sign(c), go = Math.abs(c) > 0.0125 / eager && c * c2 > 0 && Math.abs(c2) > 0.008 / eager && k.v > race.cls.speed * 0.6 && !k.air && Math.sign(err) === dir && Math.abs(k.loc.lat) < P.hw - 1.5 && !k.also && !k.done;
+    const dir = Math.sign(c), go = Math.abs(c) > 0.0125 / eager && c * c2 > 0 && Math.abs(c2) > 0.008 / eager && k.v > race.cls.speed * 0.6 && !k.air && Math.sign(err) === dir && Math.abs(k.loc.lat) < P.hw - 1.5 && !k.also && !k.done && !ai.wall;
     if (go && !inp.drift) { inp.driftP = true; inp.drift = true; } else if (!go) inp.drift = false;
     if (inp.drift) inp.steer = dir * Math.max(0.4, Math.abs(inp.steer));
   }
