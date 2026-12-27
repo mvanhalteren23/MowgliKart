@@ -21,7 +21,7 @@ export class Path {
     const cum = [0]; for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
     this.length = cum.at(-1); const seg = Math.round(this.length / 2), N = (this.n = closed ? seg : seg + 1); this.ds = this.length / seg;
     const F = () => new Float64Array(N); this.F = F;
-    for (const k of ['x', 'z', 'y', 'tx', 'tz', 'ang', 'k', 'bank', 'line']) this[k] = F();
+    for (const k of ['x', 'z', 'y', 'tx', 'tz', 'ang', 'k', 'bank', 'line', 'wd']) this[k] = F(); // wd = extra metres of road on each side where a course opens out
     for (let i = 0, j = 0; i < N; i++) { const s = i * this.ds; while (j < raw.length - 2 && cum[j + 1] < s) j++; const u = (s - cum[j]) / (cum[j + 1] - cum[j]), p = raw[j], q = raw[j + 1]; this.x[i] = lerp(p[0], q[0], u); this.z[i] = lerp(p[1], q[1], u); this.y[i] = lerp(p[2], q[2], u); }
     for (const w of waves) { // rollers: a run of smooth humps, `n` of them, each `len` metres long and `h` high
       const s0 = w.t * this.length, L = w.n * w.len; for (let i = 0; i < N; i++) { const d = this.wrap(i * this.ds - s0); if (d < L) this.y[i] += w.h * 0.5 * (1 - Math.cos((d / w.len) * 2 * Math.PI)); }
@@ -38,6 +38,11 @@ export class Path {
   delta(a, b) { if (!this.closed) return b - a; let d = (b - a) % this.length; if (d > this.length / 2) d -= this.length; if (d < -this.length / 2) d += this.length; return d; }
   sample(arr, s) { const f = this.wrap(s) / this.ds, i = Math.floor(f), u = f - i; return lerp(arr[this.I(i)], arr[this.I(i + 1)], u); }
   heading(s) { const f = this.wrap(s) / this.ds, i = Math.floor(f), a = this.ang[this.I(i)]; return a + wrapAngle(this.ang[this.I(i + 1)] - a) * (f - i); }
+  /** Half the width of the road here, and how far out its barriers stand. */
+  HW(s) { return this.broad ? this.hw + this.sample(this.wd, s) : this.hw; }
+  LIM(s) { return this.broad ? this.limit + this.sample(this.wd, s) : this.limit; }
+  /** Where a point across an ordinary piece of road moves to on sample i once the road opens out: the road stretches, the ground beside it shifts. */
+  spread(lat, i) { const e = this.wd[i]; return e ? (Math.abs(lat) <= this.hw ? lat * (1 + e / this.hw) : lat + Math.sign(lat) * e) : lat; }
   /** Ramp height added to the road at s. */
   ramp(s) { for (const r of this.ramps) { const u = this.delta(r.s, s) / r.len; if (u >= 0 && u <= 1) return r.h * u * u * (1.5 - 0.5 * u); } return 0; }
   height(s, lat) { return this.sample(this.y, s) - lat * this.sample(this.bank, s) + this.ramp(s) + (this.bumps.length ? this.hump(s, lat) : 0); }
@@ -67,6 +72,8 @@ export class Path {
   nearest(x, z, from = 0, to = this.n) { let b = 0, d = Infinity; for (let i = from; i < to; i++) { const j = this.I(i), q = (this.x[j] - x) ** 2 + (this.z[j] - z) ** 2; if (q < d) { d = q; b = j; } } return [b, Math.sqrt(d)]; }
 }
 
+/** A loop-the-loop: how far before it karts are taken in hand, how far after it they are let go, and how much of the lap the circle itself counts for. */
+export const LOOPED = { into: 27, out: 12, wide: 3 };
 /** Metres along the road that each kind swings out while it turns round. */
 const LOOP = { rover: 4, cart: 3.6, tug: 4.5, crate: 1.2, boulder: 2.6, drum: 2, gear: 1.9, spring: 2, ghost: 3.4 }, P0 = {}, P1 = {}, P2 = {};
 /**
@@ -76,7 +83,7 @@ const LOOP = { rover: 4, cart: 3.6, tug: 4.5, crate: 1.2, boulder: 2.6, drum: 2,
 export class Track extends Path {
   constructor(def, mirror = false) {
     const m = mirror ? -1 : 1, flip = (l) => l.map((p) => [p[0] * m, p[1], p[2]]);
-    super(flip(def.points), true, def.hw, def.verge ?? VERGE, def.waves); this.def = def; this.flip = m; if (def.lift) this.raise(def.lift);
+    super(flip(def.points), true, def.hw, def.verge ?? VERGE, def.waves); this.def = def; this.flip = m; if (def.lift) this.raise(def.lift); this.shape(def);
     /* second versions: rooms are stretches indoors, skies are roads with nothing under them; a fold called 'shot' fires every kart along the road, a 'plane' lets them glide */ const part = (l) => (l ?? []).map((r) => ({ ...r, s0: r.a * this.length, s1: r.b * this.length })); this.rooms = part(def.rooms); this.skies = part(def.skies); this.shots = part(def.folds?.filter((f) => f.form === 'shot'));
     const at = (t) => t * this.length; this.ramps = (def.ramps ?? []).map((r) => ({ s: at(r.t), len: r.len, h: r.h }));
     this.pads = (def.pads ?? []).map((p) => ({ path: this, s: at(p.t), lat: p.lat * m })); this.rows = def.boxes.map((t) => this.row(this, at(t), 4));
@@ -99,10 +106,24 @@ export class Track extends Path {
     for (const o of this.rings) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y + o.up; o.a = p.a; }
     for (const o of [...this.boxes, ...this.coins, ...this.pads]) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y; }
   }
+  /** Big hills, wide stretches and loop-the-loops: all changes to the lap itself, made before any side road is joined on. */
+  shape(def) {
+    const L = this.length, bell = (d, w) => (Math.abs(d) >= w ? 0 : 0.5 + 0.5 * Math.cos((d / w) * Math.PI));
+    for (const h of def.hills ?? []) for (let i = 0; i < this.n; i++) this.y[i] += h.h * bell(this.delta(h.t * L, i * this.ds), h.len / 2);
+    for (const w of def.wide ?? []) { this.broad = true; for (let i = 0; i < this.n; i++) { const d = w.len / 2 - Math.abs(this.delta(w.t * L, i * this.ds)); if (d > 0) this.wd[i] = Math.max(this.wd[i], w.w * smoother(d / 26)); } }
+    this.loops = (def.loops ?? []).map((q) => ({ s: q.t * L, r: q.r ?? 10, w: 4.6 * (q.side ?? 1) * this.flip, half: 3.9, form: 'loop' })).map((q) => ({ ...q, s0: q.s - LOOPED.into, s1: q.s + LOOPED.wide + LOOPED.out, round: 2 * Math.PI * q.r }));
+    for (const q of this.loops) { const y = this.sample(this.y, q.s), b = this.y.slice(); for (let i = 0; i < this.n; i++) { const d = Math.abs(this.delta(q.s, i * this.ds)); if (d < 52) this.y[i] = lerp(y, b[i], smoother((d - 16) / 36)); if (d < 40) this.bank[i] *= smoother((d - 22) / 18); } } // level ground to stand on
+  }
+  /** Going round a loop: `u` metres along its own road (0 = the bottom, where it starts to climb), `off` metres right of its middle, `up` metres off its surface. Gives a place, the way forward and the way up. */
+  ride(q, u, off = 0, up = 0, o = {}) {
+    const C = q.round, on = u > 0 && u < C, th = on ? u / q.r : 0, s = u <= 0 ? q.s + u : on ? q.s : q.s + (u - C) * (1 + LOOPED.wide / LOOPED.out), lat = u <= 0 ? -q.w : on ? q.w * (2 * smoother(u / C) - 1) : q.w, p = this.point(s, on ? 0 : lat + off, o), fx = Math.sin(p.a), fz = Math.cos(p.a), c = Math.cos(th), n = Math.sin(th);
+    if (on) { const l = lat + off, R = q.r - up; o.x += fx * R * n - Math.cos(p.a) * l; o.z += fz * R * n + Math.sin(p.a) * l; o.y += q.r - R * c; } else o.y += up;
+    o.th = u >= C ? 2 * Math.PI : th; o.fx = fx * c; o.fy = n; o.fz = fz * c; o.ux = -fx * n; o.uy = c; o.uz = -fz * n; o.s = u <= 0 ? s : on ? q.s + (u / C) * LOOPED.wide : q.s + LOOPED.wide + u - C; return o;
+  }
   /** Extra height along the lap, given as [place, metres] stops with smooth slopes between them: how a road on a flat plan climbs into the sky. */
   raise(l) { const L = this.length, at = (t) => { for (let i = 0; i < l.length - 1; i++) if (t >= l[i][0] && t <= l[i + 1][0]) return lerp(l[i][1], l[i + 1][1], smoother((t - l[i][0]) / (l[i + 1][0] - l[i][0]))); return 0; }; this.flat = this.y.slice(); for (let i = 0; i < this.n; i++) this.y[i] += at((i * this.ds) / L); }
   /** Not an ordinary bit of road: indoors, in the sky or in the air (with `m` metres to spare). */
-  odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
+  odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies, this.loops]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
   row(path, s, n) { return { path, s, boxes: Array.from({ length: n }, (_, i) => ({ path, s, lat: ((i + 0.5) / n - 0.5) * 1.76 * path.hw, off: 0 })) }; }
   join(d, id, pts, m) {
     const b = new Path(pts, false, d.hw, d.kind === 'short' ? 3 : 4); Object.assign(b, { id, def: d, kind: d.kind, rough: !!d.rough, belt: d.belt ?? 0 }); /* belt = a conveyor running against you: this share of normal speed unless you are boosting */ const T = this, L = {};
@@ -126,7 +147,7 @@ export class Track extends Path {
   /** Is this in the chapter being raced now? Works for side roads, hazards, hoops, anything with an `in` list. */
   here(o, c = this.chapter) { return !o.in || o.in.includes(c); }
   /** What a kart is on this bit of road: 'kart', 'boat' or 'plane'. */
-  form(P, s) { for (const z of P.zones) if (s >= z.s0 && s <= z.s1) return z.form; return 'kart'; }
+  form(P, s) { if (P === this) for (const q of this.loops) if (s >= q.s0 && s < q.s1) return 'loop'; for (const z of P.zones) if (s >= z.s0 && s <= z.s1) return z.form; return 'kart'; }
   /** How far into a water stretch this is, 0 at its banks: waves fade in from there. */
   wet(P, s) { for (const z of P.zones) if (z.form === 'boat' && s >= z.s0 && s <= z.s1) return Math.min(1, Math.min(s - z.s0, z.s1 - s) / 14); return 0; }
   /** Height of the waves here and now. The picture uses the same sum, so boats sit on the waves you see. */

@@ -145,3 +145,24 @@ js at("dragon2",1300,12,7)
 run 0.05
 shot wild7_dragon
 js T.view.eye=null
+# the drawing that once came out with no road (it ran out of room for shapes, which now counts as a failure)
+js T.view.eye=null;{const g=T.coursing("fITha9hTzj3BQqhUlWmFfnWTZqtbxV_abeWE5Z_btcO-rbKenJmDmGmaT6A1ryDGE90H9gHqF9orxTusPpM3eytjIEoYMRgdKAw9CVYKcBGJHKElui3TNetD_13_d_-O9g");let r;while(!(r=g.next()).done);T.quick("mine",{def:r.value.def,bot:1})};T.skip(6)
+run 0.1
+shot new1_drawn
+# round a loop, and the later pages of the book
+js T.view.eye=null;globalThis.into=(id,u)=>{T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(3);const r=T.G.race,k=r.karts.find(k=>k.human>=0);let n=0;while((k.form!=="loop"||k.lu<u)&&n++<9000&&r.state!=="over")T.skip(1/60);N.log("LOOP "+id+" "+k.form+" "+k.lu)}
+js into("yeti",26)
+run 0.05
+shot new2_loop
+js into("circus",18)
+run 0.05
+shot new3_circus
+js T.quick("castle",{bot:1,order:[1,0,2]});T.skip(30)
+run 0.05
+shot new4_castle
+js T.quick("garden",{bot:1,order:[2,0,1]});T.skip(18)
+run 0.05
+shot new5_garden
+js T.quick("reef",{bot:1});T.skip(14)
+run 0.05
+shot new6_reef

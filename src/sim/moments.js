@@ -17,6 +17,8 @@ export const MOMENTS = {
   harbour: { name: 'The paper whale!', line: 'Ride her wave', warn: 2.6, surf: 60, water: true },
   sketch: { name: 'The giant pencil!', line: 'It is drawing you boosters', warn: 2.2, pads: 7 },
 };
+/** The later pages of the picture book borrow from the first ones: a whale where there is water to swim in, otherwise the pencil that draws boosters. */
+const AS = { castle: 'harbour', reef: 'harbour', dino: 'sketch', rocket: 'sketch', circus: 'sketch', snowy: 'sketch', garden: 'sketch' };
 /** A calm, fairly straight stretch of the lap with room before and after it. */
 export function stage(T, def, rnd = Math.random) {
   const len = (def.ramp?.[0] ?? 0) + (def.after?.len ?? 0) + (def.pads ? def.pads * 10 : 0), out = [];
@@ -33,7 +35,7 @@ export function stage(T, def, rnd = Math.random) {
 }
 export class Moment {
   constructor(live, theme) {
-    const T = (this.T = live.T), d = (this.def = MOMENTS[theme]); this.live = live; this.race = live.race; this.id = theme; this.t = -1; this.bombs = []; this.pads = []; this.s = d ? stage(T, d, live.rnd) : null; if (this.s === null) return;
+    theme = AS[theme] ?? theme; const T = (this.T = live.T), d = (this.def = MOMENTS[theme]); this.live = live; this.race = live.race; this.id = theme; this.t = -1; this.bombs = []; this.pads = []; this.s = d ? stage(T, d, live.rnd) : null; if (this.s === null) return;
     this.side = live.rnd() < 0.5 ? -1 : 1; this.len = d.ramp?.[0] ?? 0; this.end = this.len + (d.after?.len ?? 0); if (d.ramp) this.bump = { s: T.wrap(this.s), len: d.ramp[0], h: d.ramp[1], lat: this.side * T.hw * 0.52, w: T.hw * 0.5 + 1, k: 0 }; this.gap = -this.side * T.hw * 0.55;
     const p = T.point(this.s, this.bump?.lat ?? 0); this.x = p.x; this.y = p.y; this.z = p.z; this.a = p.a;
   }

@@ -21,7 +21,7 @@ export function swapFor(race, k) { if (race.extra || k.out || k.fall > 0 || k.he
 /** Is there anything to use it on? If not, it stays in your hand. */
 export const ready = (race, k, it) => (it === 'swap' ? !!swapFor(race, k) : it === 'potato' ? !!potatoFor(race, k) : it === 'sheep' ? k.form !== 'plane' : true);
 
-const WHERE = ['x', 'y', 'z', 'a', 'ga', 'v', 'vy', 'dy', 'kx', 'kz', 'loc', 'path', 'ms', 'prog', 'air', 'airT', 'alt', 'valt', 'form', 'also', 'alsoOn', '_o', 'pass', 'onSide', 'lean', 'rough', 'goo', 'swap', 'st'];
+const WHERE = ['x', 'y', 'z', 'a', 'ga', 'v', 'vy', 'dy', 'kx', 'kz', 'loc', 'path', 'ms', 'prog', 'air', 'airT', 'alt', 'valt', 'form', 'shotV', 'ring8', 'lu', 'loff', 'lgo', 'ldy', 'lda', 'loopV', 'th', 'foldT', 'also', 'alsoOn', '_o', 'pass', 'onSide', 'lean', 'rough', 'goo', 'swap', 'st'];
 export function trick(race, k, it, back) {
   const T = race.track;
   if (it === 'potato') { const o = potatoFor(race, k); race.bombs.push({ id: race.uid++, by: k, on: o, t: FUSE, fly: 0.65, x: k.x, y: k.y + 1.6, z: k.z, sx: k.x, sy: k.y + 1.6, sz: k.z, cool: 0 }); return; }

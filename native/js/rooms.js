@@ -7,11 +7,12 @@ import { clamp, lerp } from '../../src/sim/track.js';
 import { rng } from '../../src/sim/race.js';
 const K = { glow: 8, model: 9, glass: 15, scene: 20, foliage: 21, lava: 22 }, ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), PI = Math.PI, sin = Math.sin, cos = Math.cos;
 const SF = { smooth: 0, rock: 1, bark: 2, wood: 3, snow: 4, leaf: 5, block: 6, metal: 7, cloth: 8, plaster: 9, sand: 10, soil: 11, tile: 13, skin: 14, ice: 15 };
+export const KIND = K;
 const cc = new Map(), col = (c) => { let q = cc.get(c); if (!q) { const l = new THREE.Color(c); cc.set(c, (q = [Math.sqrt(l.r) * 255, Math.sqrt(l.g) * 255, Math.sqrt(l.b) * 255])); } return q; };
 const wob = (a, b) => 0.5 * sin(a * 0.31 + sin(b * 1.7) * 1.3) + 0.3 * sin(a * 0.83 + b * 3.1) + 0.2 * sin(a * 1.9 - b * 5.3);
 
 /** A growing mesh: position, normal, colour, finish. */
-class Sheet {
+export class Sheet {
   constructor() { this.P = []; this.N = []; this.T = []; this.F = []; this.I = []; }
   v(x, y, z, n, q) { const c = col(q.c); this.P.push(x, y, z); this.N.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); this.T.push(c[0], c[1], c[2], (q.r ?? 0.7) * 255); this.F.push((q.m ?? 0) * 255, (q.g ?? 0) * 255, (q.sh ?? 1) * 255, SF[q.f ?? 'smooth']); return this.P.length / 3 - 1; }
   /** A box: middle, half sizes along right, up and forward, turned by a. */

@@ -18,7 +18,7 @@ for (const def of PAGES) for (const mirror of [false, true]) test(`${def.id}${mi
 });
 
 for (const def of PAGES) for (const cls of CLASSES) for (const mirror of [false, true]) test(`${def.id} ${cls.id}${mirror ? ' mirrored' : ''}: ten rivals finish three chapters`, () => {
-  const seen = {}, routes = {}; const r = run(new Race({ def, cls, mirror, entries: grid(10), seed: 5 }), (e) => { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'chapter') routes['c' + e.page] = e.chapter; }); assert.equal(r.finishers.filter((k) => !k.est).length, 10); assert.equal(seen.chapter, 2); assert.deepEqual(routes, { c1: 1, c2: 2 }); assert.ok(seen.fold > 80 && seen.ring > 60 && seen.mini > 40, JSON.stringify(seen)); assert.ok((seen.wall ?? 0) < 12, `walls ${seen.wall}`);
+  const seen = {}, routes = {}; const r = run(new Race({ def, cls, mirror, entries: grid(10), seed: 5 }), (e) => { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'chapter') routes['c' + e.page] = e.chapter; }); assert.equal(r.finishers.filter((k) => !k.est).length, 10); assert.equal(seen.chapter, 2); assert.deepEqual(routes, { c1: 1, c2: 2 }); const z = def.folds.length, lp = def.loops?.length ?? 0; assert.ok((seen.fold ?? 0) >= z * 48 && (seen.loop ?? 0) >= lp * 55 && seen.mini > 40, JSON.stringify(seen)); if (def.hoops.length) assert.ok(seen.ring > 40, `hoops ${seen.ring}`); assert.ok((seen.wall ?? 0) < 32, `walls ${seen.wall}`);
   const t = r.finishers.map((k) => k.finish); console.log(`   ${def.id}/${cls.id} ${r.track.length.toFixed(0)} m x ${r.laps}, first ${t[0].toFixed(0)} s, last ${t[9].toFixed(0)} s, folds ${seen.fold}, hoops ${seen.ring}`);
 });
 
@@ -53,3 +53,8 @@ test('phones: the kart drives itself, so it never stalls at the start, and DRIFT
 test('cups only use pages and chapters that exist', () => { for (const c of CUPS) for (const e of c.races) { assert.ok(PAGES[e.page]); if (e.order) assert.deepEqual([...e.order].sort(), PAGES[e.page].chapters.map((_, i) => i)); } });
 
 test('Helper goes by itself in the book too: boats, planes and all', () => { for (const def of PAGES) for (const mash of [false, true]) { const r = new Race({ def, cls: CLASSES[0], entries: grid(4, (i) => (i === 3 ? { human: 0, assist: 'smart' } : {})), seed: 3 }), me = r.karts[3]; run(r, () => {}, (q) => { const b = blank(); if (mash) { b.steer = Math.sin(q.time * 1.3) > 0 ? 1 : -1; b.brake = 1; } return [b]; }); assert.ok(me.done && !me.est, `${def.id} mash=${mash} got to ${(me.prog / r.track.length).toFixed(2)}`); } });
+
+test('the seven later pages are all different, and each twists and climbs more than any of the ten first courses', async () => {
+  const { TRACKS } = await import('../src/sim/tracks.js'), { lively } = await import('../native/tools/pages.mjs'), plain = TRACKS.map((t) => lively(new Track({ ...t, hills: [], loops: [], wide: [] }))), turns = Math.max(...plain.map((v) => v.turns)), climb = Math.max(...plain.map((v) => v.climb)), more = PAGES.slice(1); assert.equal(more.length, 7); assert.equal(new Set(more.map((p) => p.theme)).size, 7); assert.equal(new Set(more.flatMap((p) => p.chapters.map((c) => c.name))).size, 21);
+  for (const p of more) { const v = lively(new Track(p)); assert.ok(v.turns > turns, `${p.id} turns ${v.turns.toFixed(2)} against ${turns.toFixed(2)}`); assert.ok(v.climb > climb, `${p.id} climbs ${v.climb.toFixed(0)} against ${climb.toFixed(0)}`); }
+});

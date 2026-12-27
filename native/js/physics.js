@@ -25,7 +25,7 @@ function mul(a, b) { const [x, y, z, w] = a, [X, Y, Z, W] = b; return [w * X + x
 export function rails(T, zones) {
   const P3 = [], I = []; for (const P of [T, ...T.branches]) for (const s of [-1, 1]) { let run = -1; const last = P.closed ? P.n : P.n - 1; for (let i = 0; i <= last; i += 2) {
     const j = P.I(i), st = j * P.ds, open = P === T ? T.near[j].length || T.near[P.I(i + 2)].length || zones.some((z) => z.side === s && T.delta(z.s, st) > -4 && T.delta(z.s, st) < z.e - z.s + 2) : P.mi[j] >= 0 || P.mi[P.I(i + 2)] >= 0; if (open) { run = -1; continue; }
-    const p = P.point(st, s * (P.limit + 0.1)), o = P3.length / 3; P3.push(p.x, p.y - 1, p.z, p.x, p.y + 7, p.z); if (run >= 0) I.push(run, run + 1, o, run + 1, o + 1, o, run, o, run + 1, run + 1, o, o + 1); run = o; } }
+    const p = P.point(st, s * (P.LIM(st) + 0.1)), o = P3.length / 3; P3.push(p.x, p.y - 1, p.z, p.x, p.y + 7, p.z); if (run >= 0) I.push(run, run + 1, o, run + 1, o + 1, o, run, o, run + 1, run + 1, o, o + 1); run = o; } }
   N.pground(F(...[]).length ? null : new Float32Array(P3), new Uint32Array(I), 1);
 }
 export { wrapAngle };

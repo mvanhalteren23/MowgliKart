@@ -13,7 +13,7 @@ export function think(race, k, inp, dt, quiet = false) {
     if (ai.take && !T.here(ai.take) && k.pass !== ai.take) ai.take = null;
     if (!quiet) for (const b of T.branches) { if (b.shut || !T.here(b)) continue; const g = T.delta(s, b.from); if (g > 0 && g < 45 && ai.ask[b.id] !== k.lap) { ai.ask[b.id] = k.lap; const want = b.def.want !== undefined ? b.def.want + 0.35 * ((per.split ?? 0.4) - 0.4) : b.kind === 'short' ? (per.short ?? 0.4) * (k.item === 'soda' || k.item === 'soda3' ? 1.4 : b.belt ? 0.5 : 1) : per.split ?? 0.4; ai.take = race.rnd() < want ? b : null; } }
   }
-  const [R, rs] = race.ahead(k, look), here = (o) => (o.path ?? T) === R; let lat = R.sample(R.line, rs) + (quiet ? 0 : (ai.off * 0.55 * (R.hw / T.hw) + Math.sin(race.time * (0.5 + (per.wob ?? 1) * 0.22) + ai.wob) * 1.1 * Math.min(R.hw / 6, 1)) * (per.wob ?? 1) * (per.wob === 0 ? 0 : 1));
+  const [R, rs] = race.ahead(k, look), here = (o) => (o.path ?? T) === R; let lat = R.sample(R.line, rs) + (quiet ? 0 : (ai.off * 0.55 * (R.HW(rs) / T.hw) + Math.sin(race.time * (0.5 + (per.wob ?? 1) * 0.22) + ai.wob) * 1.1 * Math.min(R.hw / 6, 1)) * (per.wob ?? 1) * (per.wob === 0 ? 0 : 1));
   const see = 34 * (per.dodge ?? 1), dodge = (o, ol, r) => { const g = R.delta(rs - look, o.s); if (g > 1 && g < see && Math.abs(ol - lat) < r) lat = ol + (Math.abs(ol) > 1.5 ? -Math.sign(ol) : k.loc.lat >= ol ? 1 : -1) * r; };
   if (!quiet && k.v > 10) for (const o of race.karts) { // temperament: what this driver does about the kart next to, in front of or behind it
     if (o === k || o.path !== P) continue; const g = o.prog - k.prog, l = o.loc.lat - k.loc.lat;
@@ -36,10 +36,12 @@ export function think(race, k, inp, dt, quiet = false) {
     for (const [i, d] of T.doors.entries()) { const g = T.delta(s, d.s); if (g > 0 && g < 60) { if (ai.ask['d' + i] !== k.lap) { ai.ask['d' + i] = k.lap; ai.door = race.rnd() < (quiet ? 0.7 : 0.25 + 0.5 * (per.short ?? 0.4)) ? d : null; } if (ai.door === d) lat = T.hazardLat(d, eta(g)); } }
   }
   if (T.form(R, rs) === 'plane') for (const r of T.rings) if (r.fly && r.path === R && T.here(r)) { const g = r.s - rs + look * 0.6; if (g > 0 && g < 60) { if ((k.id * 5 + Math.round(r.s)) % 3) lat = r.lat; break; } }
-  lat = clamp(lat, -R.hw + 1.6, R.hw - 1.6);
+  lat = clamp(lat, 1.6 - R.HW(rs), R.HW(rs) - 1.6);
   const p = R.point(rs, lat, (k._p ??= {})), want = Math.atan2(p.x - k.x, p.z - k.z), err = -wrapAngle(want - k.a); // + = steer right
   inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false; inp.g1P = inp.g2P = false;
-  if (Math.abs(err) > 0.9 && k.v > 14) inp.gas = 0.4; if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
+  if (Math.abs(err) > 0.9 && k.v > 14) inp.gas = 0.4;
+  // a hairpin tighter than a kart can steer at speed: lift off before it, and touch the brakes when much too fast
+  inp.slow = false; if (k.form === 'kart') { let q = 0; for (const d of [6, 14, 22]) { const [Q, u] = race.ahead(k, d); q = Math.max(q, Math.abs(Q.sample(Q.k, u))); } if (q > 0.042) { const top = ((k.drift ? 1.55 : 1.12) * k.stat.turn * Math.sqrt(race.cls.speed / 30)) / q; if (k.v > top) { inp.slow = true; inp.gas = 0; inp.brake = clamp((k.v - top) / 6, 0, 0.8); } } } if (inp.wait) { inp.gas = 0.15; inp.brake = k.v > 12 ? 0.5 : 0; }
   if (k.form === 'plane') { // aim for the next hoop, otherwise keep a comfortable height
     let up = 3.5 + (k.id % 4) * 0.8; for (const r of T.rings) if (r.fly && r.path === P && T.here(r)) { const g = r.s - s; if (g > 0 && g < 75) { up = r.up; break; } } inp.drift = k.alt + k.valt * 0.35 < up - 0.8; if (quiet) return;
   } else if (quiet) { inp.drift = false; return; }

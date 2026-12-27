@@ -3,6 +3,7 @@
 //   folds     stretches where every kart is a 'boat' or a 'plane'       in     only in these chapters (0, 1, 2)
 import { Track } from './track.js';
 import { smooth, r4 } from './sketch.js';
+import { MORE } from './pages-more.js';
 
 const HARBOUR = {
   id: 'harbour', name: 'Origami Harbour', place: 'Page one', theme: 'harbour', scale: 0.9, hw: 9, laps: 3, stars: 1, music: ['harbour1', 'harbour2', 'harbour3'],
@@ -32,9 +33,12 @@ const harbour = bind(HARBOUR, (m) => ({
     { kind: 'split', id: 'sky', in: [2], over: true, want: 0.62, hw: 6, rough: false, sign: 'sky', points: [[238, 145, 4], [262, 167, 5], [286, 191, 7.4], [316, 211, 10.6], [352, 221, 14], [392, 224, 15.6], [432, 221, 15.4], [470, 212, 14.6], [506, 196, 11.6], [540, 174, 7.6], [570, 150, 5.6]], folds: [{ a: 0.29, b: 0.8, form: 'plane' }], pads: [{ t: 0.16, lat: 0 }], hoops: [{ t: 0.36, lat: 0, up: 6 }, { t: 0.45, lat: -3, up: 8 }, { t: 0.54, lat: 3, up: 6 }, { t: 0.63, lat: 0, up: 8 }, { t: 0.72, lat: 0, up: 4 }] },
   ],
 }));
-export const PAGES = [harbour];
-/** Grand Prix: the same story told three ways, until the book has more pages. order = which chapter each lap tells. */
+export const PAGES = [harbour, ...MORE];
+/** Grand Prix. page = which course, order = which chapter each lap tells. */
+const race = (id, o = {}) => ({ page: PAGES.findIndex((t) => t.id === id), name: PAGES.find((t) => t.id === id).name, ...o });
 export const CUPS = [
-  { id: 'harbour', name: 'Harbour Cup', note: 'Three races, three ways to tell the story', races: [{ page: 0, name: 'As Written' }, { page: 0, name: 'Mirror Image', mirror: true }, { page: 0, name: 'Pages Shuffled', order: [2, 1, 0] }] },
+  { id: 'harbour', name: 'Harbour Cup', note: 'Three races, three ways to tell the story', races: [race('harbour', { name: 'As Written' }), race('harbour', { name: 'Mirror Image', mirror: true }), race('harbour', { name: 'Pages Shuffled', order: [2, 1, 0] })] },
+  { id: 'story', name: 'Story Cup', note: 'Four new pages: petals, dips, water and a castle', races: [race('garden'), race('dino'), race('reef'), race('castle')] },
+  { id: 'twist', name: 'Twister Cup', note: 'The four wildest pages of all', races: [race('snowy'), race('circus'), race('rocket'), race('castle', { name: 'Castle in the Mirror', mirror: true })] },
 ];
 export const pageById = (id) => PAGES.find((t) => t.id === id) ?? PAGES[0];

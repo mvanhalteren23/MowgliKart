@@ -9,6 +9,7 @@ export const WEATHER = {
 };
 export const SKY = { snow: ['change', 'clear', 'snow', 'storm', 'fog'], beach: ['change', 'clear', 'rain', 'storm', 'fog'], jungle: ['change', 'clear', 'rain', 'storm', 'fog'], night: ['change', 'clear', 'rain', 'storm', 'fog'], robot: ['change', 'clear', 'power'],
   lava: ['change', 'clear', 'ash', 'fog'], candy: ['change', 'clear', 'snow', 'rain', 'storm'], moon: ['clear'], witch: ['change', 'clear', 'fog', 'rain', 'storm'], canyon: ['change', 'clear', 'dust', 'rain', 'storm'], harbour: ['clear'], sketch: ['clear'] };
+for (const id of ['castle', 'dino', 'rocket', 'circus', 'reef', 'snowy', 'garden']) SKY[id] = ['clear']; // the picture book tells its own weather
 /** How the weather can turn during one race: three parts, the second from about a quarter of the way, the third from about two thirds. */
 export const PLANS = {
   snow: [['clear', 'snow', 'storm'], ['snow', 'clear', 'snow'], ['fog', 'snow', 'clear']], beach: [['clear', 'rain', 'clear'], ['clear', 'storm', 'clear'], ['rain', 'clear', 'rain']], jungle: [['clear', 'rain', 'storm'], ['fog', 'rain', 'clear'], ['rain', 'clear', 'storm']], night: [['clear', 'rain', 'clear'], ['fog', 'clear', 'storm'], ['clear', 'storm', 'rain']],
@@ -33,16 +34,20 @@ export const LAND = {
 /** Some places have only one hour: the Moon has no weather or dusk, and the wood is always at midnight. */
 const FIXED = { moon: 11, witch: 22.5 };
 /** mass decides how much a hit slows you; danger = it knocks you over when it is moving. */
+for (const id of ['castle', 'dino', 'rocket', 'circus', 'reef', 'snowy', 'garden']) LAND[id] = LAND.harbour;
 export const THING = { carton: { m: 6, box: 1 }, wad: { m: 1.5 }, cup: { m: 1.5 }, crate: { m: 16, box: 1 }, drum: { m: 24 }, tnt: { m: 14, bang: 1 }, cone: { m: 2 }, tyre: { m: 9 }, snow1: { m: 14 }, snow2: { m: 9 }, snow3: { m: 5 }, ball: { m: 2 }, pot: { m: 8, box: 1 }, melon: { m: 4 }, blockA: { m: 7 }, blockM: { m: 7 }, blockK: { m: 7 }, lantern: { m: 2 }, pin: { m: 3 }, fence: { m: 30 }, log: { m: 180, danger: 1 }, snowball: { m: 400, danger: 1, r: 1.45 }, rock: { m: 500, danger: 1, r: 1.35 }, barrel: { m: 120, danger: 1, r: 1.2 }, marble: { m: 200, danger: 1, r: 1.1 }, beachball: { m: 14, r: 1.6, shove: 1 } };
 
 /** Stretches of the lap where the barrier can come down: open, fairly level land with no other road close by. */
 export function openLand(T) {
-  const out = [], low = Math.min(...T.y), len = 66, all = []; for (const P of [T, ...T.branches]) for (let i = 0; i < P.n; i += 3) all.push([P.x[i], P.z[i], P === T ? i * P.ds : -1, P.limit]);
-  for (const side of [-1, 1]) for (let s = 60; s < T.length - 110; s += 12) {
-    let ok = true, room = 60; for (let u = 0; u <= len && ok; u += 11) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.y[i] - low > 15 || T.odd(s + u, 30)) { ok = false; break; } for (const d of [8, 20, 32, 44]) { const p = T.point(s + u, side * (T.limit + d)); for (const [x, z, q, lim] of all) { if (q >= 0 && Math.abs(T.delta(s + u, q)) < 26 + d) continue; const g = Math.hypot(p.x - x, p.z - z) - lim; if (g < 7) { if (d < 32) { ok = false; break; } room = Math.min(room, d - 6); } } if (!ok) break; } }
-    if (ok) out.push({ s, e: s + len, side, room: Math.max(26, room), v: room - Math.abs(T.y[T.I(Math.round(s / T.ds))] - low) });
+  const { n: most = 3, len: long = 66 } = T.def.open ?? {}, more = !!T.def.open, low = Math.min(...T.y), all = [], l = []; for (const P of [T, ...T.branches]) for (let i = 0; i < P.n; i += 3) all.push([P.x[i], P.z[i], P === T ? i * P.ds : -1, P.limit]);
+  for (const len of more ? [long, 88, 66] : [long]) { // the longest gaps first, then shorter ones wherever there is still room
+    if (l.length >= most) break; const out = []; for (const side of [-1, 1]) for (let s = 60; s < T.length - len - 44; s += 12) {
+      let ok = true, room = 60; for (let u = 0; u <= len && ok; u += 11) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.y[i] - low > (more ? 26 : 15) || T.odd(s + u, more ? 12 : 30) || T.wd[i] > 0) { ok = false; break; } for (const d of [8, 20, 32, 44]) { const p = T.point(s + u, side * (T.limit + d)); for (const [x, z, q, lim] of all) { if (q >= 0 && Math.abs(T.delta(s + u, q)) < 26 + d) continue; const g = Math.hypot(p.x - x, p.z - z) - lim; if (g < 7) { if (d < 32) { ok = false; break; } room = Math.min(room, d - 6); } } if (!ok) break; } }
+      if (ok) out.push({ s, e: s + len, side, room: Math.max(26, room), v: room - Math.abs(T.y[T.I(Math.round(s / T.ds))] - low) });
+    }
+    out.sort((a, b) => b.v - a.v); for (const z of out) if (l.length < most && l.every((q) => Math.abs(T.delta((q.s + q.e) / 2, (z.s + z.e) / 2)) > (q.e - q.s + len) / 2 + (more && q.side !== z.side ? 10 : 44))) l.push(z);
   }
-  out.sort((a, b) => b.v - a.v); const l = []; for (const z of out) if (l.length < 3 && l.every((q) => Math.abs(T.delta(q.s, z.s)) > 110)) l.push(z); return l;
+  return l;
 }
 
 export class Live {
@@ -67,10 +72,10 @@ export class Live {
     const { T, px, rnd } = this; if (!px) return; for (const [x, z, r] of trees) { const k = `${Math.floor(x / 12)},${Math.floor(z / 12)}`; if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k).push([x, z, r]); }
     const pick = () => { const l = this.land.props, n = l.reduce((a, q) => a + q[1], 0); let r = rnd() * n; for (const q of l) if ((r -= q[1]) <= 0) return q[0]; return l[0][0]; };
     for (const P of [T, ...T.branches]) for (let s = P === T ? 34 : 16; s < P.length - 16; s += 15 + rnd() * 15) {
-      const i = P.I(Math.round(s / P.ds)); if (P === T ? T.near[i].length : P.mi[i] >= 0) continue; if ((this.book && (P !== T || !this.dry(s))) || (P === T && T.odd(s, 6))) continue; const side = rnd() < 0.5 ? -1 : 1, lat = side * (P.hw + 1.5 + rnd() * Math.max(0, P.limit - P.hw - 3.2)); this.stack(pick(), P, s, lat);
+      const i = P.I(Math.round(s / P.ds)); if (P === T ? T.near[i].length : P.mi[i] >= 0) continue; if ((this.book && (P !== T || !this.dry(s))) || (P === T && T.odd(s, 6))) continue; const side = rnd() < 0.5 ? -1 : 1, lat = side * (P.HW(s) + 1.5 + rnd() * Math.max(0, P.limit - P.hw - 3.2)); this.stack(pick(), P, s, lat);
     }
     if (T.def.arena) { for (let i = 0; i < 30; i++) { const s = rnd() * T.length, lat = (rnd() - 0.5) * T.hw * 1.5; if (T.ramps.some((q) => Math.abs(T.delta(q.s + 6, s)) < 11) || T.boxes.some((b) => { const p = T.point(s, lat); return Math.hypot(p.x - b.x, p.z - b.z) < 4; })) continue; this.stack(pick(), T, s, lat); } return; }
-    for (const r of T.rows.slice(0, 5)) if (r.path === T) { const s = T.wrap(r.s + 46), i = T.I(Math.round(s / T.ds)); if (T.near[i].length || T.ramps.some((q) => Math.abs(T.delta(q.s, s)) < 24) || T.odd(s, 14)) continue; const side = rnd() < 0.5 ? -1 : 1; for (let q = 0; q < 3; q++) this.stack({ robot: 'block', candy: 'block', jungle: 'pot', night: 'pot', witch: 'pot', harbour: 'carton', sketch: 'carton' }[this.theme] ?? 'crate', T, s, side * (T.hw * 0.28 + q * 1.6), 1); } // a wall across half the road, asking to be driven through
+    for (const r of T.rows.slice(0, 5)) if (r.path === T) { const s = T.wrap(r.s + 46), i = T.I(Math.round(s / T.ds)); if (T.near[i].length || T.ramps.some((q) => Math.abs(T.delta(q.s, s)) < 24) || T.odd(s, 14)) continue; const side = rnd() < 0.5 ? -1 : 1; for (let q = 0; q < 3; q++) this.stack(this.book ? 'carton' : { robot: 'block', candy: 'block', jungle: 'pot', night: 'pot', witch: 'pot' }[this.theme] ?? 'crate', T, s, side * (T.hw * 0.28 + q * 1.6), 1); } // a wall across half the road, asking to be driven through
     for (const z of this.zones) {
       const m = (z.s + z.e) / 2; for (let i = 0; i < 7; i++) this.coin(m - 18 + i * 6, z.side * (T.limit + 7 + Math.sin((i / 6) * Math.PI) * (z.room - 12))); for (const q of [-4, 4]) { const p = this.spot(m + q, z.side * (T.limit + z.room * 0.62)); if (p) T.boxes.push({ path: T, s: T.wrap(m), lat: 0, off: 0, wild: true, x: p.x, y: p.y, z: p.z }); }
       for (const q of [z.s + 3, z.e - 3]) this.stack('cone', T, q, z.side * (T.limit - 0.6), 1); for (let i = 0; i < 4; i++) { const p = this.spot(z.s + rnd() * (z.e - z.s), z.side * (T.limit + 12 + rnd() * (z.room - 14))); if (p) this.put(pick(), p.x, p.y, p.z, rnd() * 6, 3); }
