@@ -12,7 +12,7 @@ const hump = (lo, hi) => (u) => lo + (hi - lo) * Math.sin(Math.min(1, Math.max(0
 const REWORK = {
   surf: (T) => ({ blurb: 'Waves over the road, a pier in the air, beach balls as big as a bus and a Ferris wheel to drive under.', over: { ferris: 0.7785 },
     wide: [{ t: 0.962, len: 130, w: 5 }], gone: [0.9587, 0.6345],
-    lofts: [{ look: 'pier', hw: 4.6, verge: 1, from: 0.531, to: 0.6, offLat: -9, end: 1.0, endH: 2.6, points: along(T, 0.531, 0.598, -23, hump(6.4, 9)), coins: [{ t: 0.1, lat: 0, n: 7 }, { t: 0.45, lat: -1.6, n: 6 }, { t: 0.72, lat: 1.6, n: 6 }], boxes: [0.6], pads: [{ t: 0.36, lat: 0 }] }],
+    lofts: [{ look: 'pier', hw: 4.6, verge: 1, from: 0.531, to: 0.6, offLat: -9, end: 1.0, endH: 2.6, down: { len: 66 }, points: along(T, 0.531, 0.598, -23, hump(6.4, 9)), coins: [{ t: 0.1, lat: 0, n: 7 }, { t: 0.45, lat: -1.6, n: 6 }, { t: 0.72, lat: 1.6, n: 6 }], boxes: [0.6], pads: [{ t: 0.36, lat: 0 }] }],
     hops: [{ kind: 'ramp', t: 0.5205, lat: -5.6, w: 2.4, to: 0, dur: 1.0, h: 3.4 }],
     beats: [{ kind: 'wave', t: 0.398, side: 1, len: 13, period: 5.2, phase: 0 }, { kind: 'wave', t: 0.944, side: 1, len: 13, period: 5.2, phase: 0.2 }, { kind: 'wave', t: 0.976, side: 1, len: 13, period: 5.2, phase: 0.7 }],
     rollers: [{ look: 'ball', a: 0.606, b: 0.664, period: 4.8, speed: 20, r: 2.3, phase: 0.5 }],
@@ -36,7 +36,7 @@ const REWORK = {
   witch: (T) => ({ blurb: 'Mind the pendulum, take a cauldron up into the treetops and watch what comes out of the ground.', over: { clock: 0.2735 },
     wide: [{ t: 0.957, len: 120, w: 5 }, { t: 0.4, len: 60, w: 3 }], gone: [0.375, 0.605], boxMove: [[0.29, 0.287]],
     lofts: [{ look: 'trees', hw: 4.2, verge: 1, from: 0.594, to: 0.672, offLat: 8, end: 1.0, endH: 2.4, points: along(T, 0.594, 0.668, 20, (u) => 7.4 + 1.6 * Math.sin(u * 7)), coins: [{ t: 0.08, lat: 0, n: 6 }, { t: 0.4, lat: 0, n: 7 }, { t: 0.75, lat: 0, n: 6 }], boxes: [0.55], pads: [{ t: 0.3, lat: 0 }] }],
-    hops: [], beats: [{ kind: 'geyser', look: 'brew', t: 0.5825, lat: -4.6, r: 3, period: 4.2, phase: 0, to: 0, dur: 1.35, h: 7 }, { kind: 'geyser', look: 'brew', t: 0.5825, lat: 4.6, r: 3, period: 4.2, phase: 0.5, to: 0, dur: 1.35, h: 7 }, { kind: 'foot', look: 'hand', t: 0.392, lat: -5.4, r: 3.3, period: 4.6, phase: 0 }, { kind: 'foot', look: 'hand', t: 0.405, lat: 5.4, r: 3.3, period: 4.6, phase: 0.5 }],
+    hops: [], beats: [{ kind: 'geyser', look: 'brew', t: 0.5825, lat: -4.6, r: 3, period: 4.2, phase: 0, to: 0, dur: 1.35, h: 7 }, { kind: 'geyser', look: 'brew', t: 0.5825, lat: 4.6, r: 3, period: 4.2, phase: 0.5, to: 0, dur: 1.35, h: 7 }, { kind: 'foot', look: 'hand', t: 0.39, lat: -5.4, r: 3.5, period: 4.8, phase: 0 }, { kind: 'foot', look: 'hand', t: 0.402, lat: 5.4, r: 3.5, period: 4.8, phase: 0.5 }, { kind: 'foot', look: 'hand', t: 0.414, lat: -4.6, r: 3.5, period: 4.8, phase: 0.25 }, { kind: 'foot', look: 'hand', t: 0.426, lat: 5, r: 3.5, period: 4.8, phase: 0.75 }],
     levers: [{ t: 0.93, lat: 5.6, act: 'pot', look: 'pumpkin', cool: 7, puts: [[0.923, 4], [0.9185, 0], [0.914, -4]] }],
     pads: [{ t: 0.95, lat: -7 }, { t: 0.95, lat: 7 }], coins: [{ t: 0.965, lat: 0, n: 7 }], hazards: [{ kind: 'pend', t: 0.2735, amp: 6.8, speed: 1.2, r: 1.9 }, { kind: 'ghost', t: 0.355, amp: 6, speed: 0.8, r: 1.7 }, { kind: 'ghost', t: 0.036, amp: 5.5, speed: 0.8, r: 1.7 }] }),
 };

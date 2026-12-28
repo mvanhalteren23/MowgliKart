@@ -1,6 +1,6 @@
 // The skin of a banked wall: striped slabs that curl up from the road to the barrier, arrows to chase, and a string of lights along the top.
 import { Sheet, KIND } from './rooms.js';
-import { DRESS } from './loops.js';
+import { DRESS } from './dressing.js';
 import { WALL } from '../../src/sim/track.js';
 export function walls(T, theme, solid) {
   const D = DRESS[theme] ?? DRESS.paper; for (const q of T.bowls) {

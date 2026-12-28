@@ -96,15 +96,22 @@ def mlogs(v, far): # canyon: a jam of tree trunks and planks, slippery and steep
     chevs(p, L, h, '#f5b81f', 'paint', .2)
     for i in range(6 if far else 15): x = (r.rand() * 2 - 1) * 4.6; z = L + 1 + r.rand() * 13; a = r.rand() * 6; k = .22 + .2 * r.rand(); p.a(cyl(k, k * .8, 2 + 2 * r.rand(), (x, .2, z), (H - .2, a, 0), 8), '#7a5234', 'bark', '#b98a5c') if i % 3 else p.a(rock(k * 2.4, (1, .7, 1), i, 40 if far else 160).at((x, .2, z)), '#a8482a', 'rock', '#d98a56')
     p.a(box(2.2, 1.5, 1.6, (-2.4, .7, L + 5), (.3, .6, .25), b=.05), '#9a6a3c', 'wood', '#c8945c').a([torus(.8, .1, (-2.4 + e * .95, .8, L + 5.6), (.2, H + .6, 0), seg=18, m=6) for e in (-1, 1)], '#5a3a22', 'wood'); return p
-def mwave(v, far): # beach: a stretch of breaking wave, 12 long along z, running towards -x; six high
-    p = P2(); nz, nq = (4, 10) if far else (18, 30); C = [(6, 0), (4.4, 1.2), (3.0, 2.7), (1.8, 4.4), (.6, 5.6), (-1.0, 6.1), (-2.4, 5.7), (-3.2, 4.7), (-3.3, 3.9), (-2.7, 4.3), (-1.7, 4.6), (-.8, 4.0), (-.5, 2.6), (-1.1, 1.2), (-2.6, .2), (-4.4, -.1)]; c = spline([(x, y, 0) for x, y in C], nq); V, F = [], []
-    for j in range(nz + 1):
-        for i, q in enumerate(c): z = (j / nz - .5) * 12; V.append((q[0] + .35 * sin(z * 1.047 + q[1] * .6) , q[1] * (1 + .05 * sin(z * .5236 * 2 + i)), z))
-    m = len(c)
-    for j in range(nz):
-        for i in range(m - 1): a = j * m + i; F.append((a, a + 1, a + m + 1, a + m))
-    g = G(V, F, 70); p.a(g, '#1a86a8', 'wet', '#5fd0dc').a(G(g.v, [f[::-1] for f in g.f], 70).at((.02, -.05, 0)), '#157a9c', 'wet', '#4fc0d0'); r = RS(81)
-    for i in range(16 if far else 90): z = (r.rand() - .5) * 12; k = .25 + .4 * r.rand(); x, y = ((-3.2 + r.randn() * .3, 4.2 + r.rand() * 1.2), (-4.2 + r.randn() * .7, .25), (-1.5 + r.randn() * .9, 6.0))[i % 3]; p.a(ball((k, k * .7, k), (x, y, z), seg=7 if far else 10), '#ffffff', 'cloth')
+def mwave(v, far): # beach: a whole breaking wave with a proper end on each side, running towards -x. 0 = 16 long for the ones that wash over the road, 1 = 86 long, the big one
+    p = P2(); L, H0 = ((16, 1.0), (86, 1.12))[v]; nz = ((10, 46), (22, 130))[v][0 if far else 1]; nq = 12 if far else 34; r = RS(81 + v)
+    C = [(17, .02), (12, .16), (8.4, .7), (5.6, 1.9), (3.4, 3.5), (1.4, 5.0), (-.5, 5.9), (-2.3, 5.9), (-3.7, 5.1), (-4.3, 4.0), (-4.2, 3.4), (-3.6, 3.9), (-2.7, 4.3), (-1.9, 3.8), (-1.6, 2.7), (-2.0, 1.5), (-3.2, .6), (-5.0, .16), (-6.6, .02)]; M0 = [(17, .02), (12, .1), (8.4, .3), (5.6, .7), (3.4, 1.15), (1.4, 1.5), (-.5, 1.7), (-1.4, 1.65), (-2.1, 1.5), (-2.6, 1.32), (-3.0, 1.14), (-3.3, .98), (-3.6, .82), (-3.9, .66), (-4.3, .5), (-4.7, .36), (-5.2, .22), (-5.9, .1), (-6.6, .02)]
+    a, b = spline([(x, y, 0) for x, y in C], nq), spline([(x, y, 0) for x, y in M0], nq); m = len(a); edge = min(5.2, L * .3)
+    def at(i, z, o=0): # a point on the water: which place on the outline, how far along. o = lifted off the surface
+        u = max(0, min(1, (L / 2 - abs(z)) / edge)); e = u * u * (3 - 2 * u); k = e * (.93 + .1 * vn(z * .16, 3, v, 1) + .05 * vn(z * .5, 9, v, 1)); fi = max(0, min(m - 1.001, i)); q = int(fi); f = fi - q; A, B_ = a[q] * (1 - f) + a[q + 1] * f, b[q] * (1 - f) + b[q + 1] * f; h = max(0, min(1, k * 1.25 - .25)); w = B_ * (1 - h) + A * h; x, y = w[0], w[1] * min(1, u * 3) * H0 * (.55 + .45 * k)
+        return np.array((x + (1 - e) * 4.2 + .45 * vn(z * .3, y * .2, 5 + v, 1) + o * -.35, y + o, z))
+    Z = [(j / nz * 2 - 1) for j in range(nz + 1)]; Z = [(L / 2) * (z if abs(z) < .8 else math.copysign(.8 + .2 * math.sin((abs(z) - .8) / .2 * pi / 2), z)) for z in Z]; V = [at(i, z) for z in Z for i in range(m)]
+    def part(i0, i1, col, c2, surf='wet'): F = [(q, q + 1, q + m + 1, q + m) for j in range(nz) for i in range(i0, i1) for q in (j * m + i,)]; ids = sorted({k for f in F for k in f}); mp = {k: n for n, k in enumerate(ids)}; g = G([tuple(V[k]) for k in ids], [tuple(mp[k] for k in f) for f in F], 80); p.a(g, col, surf, c2)
+    s = lambda q: int(round(q * (m - 1))); part(0, s(.42), '#1c93b0', '#4fc4d8'); part(s(.42), s(.56), '#8fe6ea', '#d8fbf8'); part(s(.56), s(.80), '#0f86a4', '#5fe0dc'); part(s(.80), m - 1, '#3fb8cc', '#9feaf0')
+    rib = lambda z0, i0, i1, w, n: (lambda P_: G([tuple(q) for q in P_], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(n - 1)] + [(2 * k + 2, 2 * k + 3, 2 * k + 1, 2 * k) for k in range(n - 1)], 80))([at(i0 + (i1 - i0) * k / (n - 1), z0 + .5 * sin(k * .9 + z0 * 3) * w + e * w * (.15 + .85 * math.sin(pi * (k + .3) / (n - .4))), .07) for k in range(n) for e in (-1, 1)])
+    if not far:
+        for _ in range(int(L * 1.7)): z = (r.rand() - .5) * (L - 3); q = r.rand(); p.a(rib(z, *((m * .58, m * (.72 + .12 * r.rand())) if q < .55 else (m * (.12 + .1 * r.rand()), m * .42)), .07 + .16 * r.rand(), 9), '#f2ffff', 'smooth') # white water running up the face and down the back
+    n = int(L * (1.3 if far else 13 if v == 0 else 8))
+    for k in range(n):
+        z = (r.rand() - .5) * L * .985; w = r.rand(); i = m * (.505 + .035 * r.randn()) if w < .44 else m * (.95 + .045 * r.rand()) if w < .8 else m * (.30 + .16 * r.rand()); u = min(1, (L / 2 - abs(z)) / edge + .25); q = (.16 + .30 * r.rand() ** 1.6) * (2 if far else 1.25 if v else 1) * (.6 + .4 * u); c = at(min(m - 1.01, i), z, .02); p.a(ball((q * 1.1, q * .72, q * 1.25), tuple(c), seg=6 if far else 7 if v else 8), '#ffffff', 'snow', '#e4fbff')
     return p
 def mmeteor(v, far): # radius about 1: 0 a lava bomb, 1 a gumball, 2 a moon rock
     p = P2(); r = RS(91 + v)
@@ -124,4 +131,4 @@ def pwhale(v, far): # the paper whale. 0 body, nose along +z, middle at the orig
         sheet(p, o([(e * 1.2, -.1, 5.2), (0, -1.5, 3.4), (e * 2.3, .7, 2.6)]), C, th=.08); sheet(p, o([(e * 2.3, .7, 2.6), (0, -1.5, 3.4), (0, -1.6, -.6), (e * 2.0, .5, -1.6)]), C, th=.08); sheet(p, o([(e * 2.0, .5, -1.6), (0, -1.6, -.6), (0, -.2, -4.4), (e * .75, .3, -4.2)]), C, th=.08); sheet(p, [(0, 1.5, 5.4), (0, -.4, 5.5), (e * 1.2, -.1, 5.2)] if e < 0 else [(0, 1.5, 5.4), (e * 1.2, -.1, 5.2), (0, -.4, 5.5)], B, th=.08)
         sheet(p, o([(e * 1.9, .2, 2.0), (e * 4.6, -.7, .2), (e * 2.0, .1, .4)]), B, th=.08); sheet(p, o([(e * 1.9, .2, 2.0), (e * 3.4, .3, -.4), (e * 4.6, -.7, .2)][::-1]), A, th=.08); p.a(ball(.34, (e * 1.78, .72, 3.7), seg=12), EDGE, 'card').a(ball(.19, (e * 1.99, .75, 3.8), seg=10), INKC, 'card').a(ball((.3, .16, .3), (e * 1.5, .1, 4.4), seg=10), '#ff9fb0', 'card')
     far or [p.a(tube([(x, -.95 - .1 * abs(x), 4.4), (x * 1.2, -1.45 + abs(x) * .2, 2.0), (x, -1.45 + abs(x) * .25, -.8)], .045, 5, 8), '#c9b48e', 'card') for x in (-.9, -.45, 0, .45, .9)]; return p
-J.update({'mo.' + k: q for k, q in dict(drift=(mdrift, 1), board=(mboard, 1), titan=(mtitan, 2), gear=(mgear, 2), basalt=(mbasalt, 1), wafer=(mwafer, 1), crater=(mcrater, 1), oak=(moak, 4), oakl=(mirror(moak, 1), 1), logs=(mlogs, 1), wave=(mwave, 1), rock=(mmeteor, 3), whale=(pwhale, 3)).items()})
+J.update({'mo.' + k: q for k, q in dict(drift=(mdrift, 1), board=(mboard, 1), titan=(mtitan, 2), gear=(mgear, 2), basalt=(mbasalt, 1), wafer=(mwafer, 1), crater=(mcrater, 1), oak=(moak, 4), oakl=(mirror(moak, 1), 1), logs=(mlogs, 1), wave=(mwave, 2), rock=(mmeteor, 3), whale=(pwhale, 3)).items()})

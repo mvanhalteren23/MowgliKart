@@ -17,9 +17,11 @@ const HARBOUR = {
   loop: [[0, -60, 4], [0, 0, 4], [0, 60, 4], [0, 120, 4], [18, 178, 4.5], [70, 212, 5.5], [122, 190, 6.5], [150, 142, 7], [196, 122, 6], [246, 150, 3.6], [290, 168, 0.6], [345, 172, 0], [400, 170, 0], [455, 168, 0], [510, 166, 0.6], [556, 156, 4], [604, 128, 8], [618, 74, 13], [578, 36, 18], [560, -10, 22], [600, -56, 26], [594, -112, 28.5], [540, -146, 29], [480, -150, 27], [420, -146, 23], [360, -138, 19], [300, -134, 15], [240, -138, 10], [184, -150, 6], [130, -146, 4.5], [92, -108, 4.5], [52, -112, 4.2], [14, -112, 4]],
 };
 const at = (T, x, z) => T.nearest(x, z)[0] * T.ds;
+/** The harbour is wider than it was first drawn: everything from the middle of the water on lies further east, so there is time to get used to being a boat, or a bird. */
+const far = (x) => x + 116 * Math.min(1, Math.max(0, (x - 320) / 160));
 /** Places given as spots on the map become positions along the road. */
 function bind({ scale: q = 1, ...sp }, place) {
-  const sc = (l) => l.map(([x, z, y]) => [x * q, z * q, y]), points = smooth(sc(sp.loop)), base = { ...sp, points, boxes: [], coins: [] }, T = new Track(base), L = T.length, o = place((x, z) => r4(at(T, x * q, z * q) / L)); for (const b of o.branches ?? []) b.points = sc(b.points); return { ...base, ...o };
+  const sc = (l) => l.map(([x, z, y]) => [far(x) * q, z * q, y]), points = smooth(sc(sp.loop)), base = { ...sp, points, boxes: [], coins: [] }, T = new Track(base), L = T.length, o = place((x, z) => r4(at(T, far(x) * q, z * q) / L)); for (const b of o.branches ?? []) b.points = sc(b.points); return { ...base, ...o };
 }
 const harbour = bind(HARBOUR, (m) => ({
   folds: [{ a: m(312, 170), b: m(498, 167), form: 'boat' }, { a: m(524, -149), b: m(262, -136), form: 'plane' }],
@@ -41,5 +43,9 @@ export const CUPS = [
   { id: 'harbour', name: 'Harbour Cup', note: 'Three races, three ways to tell the story', races: [race('harbour', { name: 'As Written' }), race('harbour', { name: 'Mirror Image', mirror: true }), race('harbour', { name: 'Pages Shuffled', order: [2, 1, 0] })] },
   { id: 'story', name: 'Story Cup', note: 'Four new pages: petals, dips, water and a castle', races: [race('garden'), race('dino'), race('reef'), race('castle')] },
   { id: 'twist', name: 'Twister Cup', note: 'The four wildest pages of all', races: [race('snowy'), race('circus'), race('rocket'), race('castle', { name: 'Castle in the Mirror', mirror: true })] },
+  { id: 'wet', name: 'Splash Cup', note: 'Four soggy pages: a whale, a bath, a clock and a cannon', races: [race('whale'), race('bath'), race('clock'), race('treasure')] },
+  { id: 'tale', name: 'Tall Tales Cup', note: 'Up a beanstalk, through the shadows and home for cake', races: [race('kite'), race('shadow'), race('bean'), race('party')] },
 ];
+/** The second half of the book reads one way round only. */
+export const ONEWAY = new Set(['whale', 'bath', 'kite', 'bean', 'shadow', 'party', 'clock', 'treasure']);
 export const pageById = (id) => PAGES.find((t) => t.id === id) ?? PAGES[0];

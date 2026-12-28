@@ -1,6 +1,6 @@
-// Banked walls, roads that change between laps, and drawings with loops, jumps and a world of their own.
+// Banked walls, roads that change between laps, and drawings with hills, jumps and a world of their own.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { TRACKS } from '../src/sim/tracks.js'; import { PAGES } from '../src/sim/pages.js'; import { Track } from '../src/sim/track.js'; import { Race, blank } from '../src/sim/race.js'; import { Live } from '../src/sim/live.js'; import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js'; import { faults } from '../src/sim/sketch.js';
+import { TRACKS } from '../src/sim/tracks.js'; import { PAGES } from '../src/sim/pages.js'; import { Track } from '../src/sim/track.js'; import { Race, blank } from '../src/sim/race.js'; import { Live } from '../src/sim/live.js'; import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js'; import { faults } from '../src/sim/sketch.js'; import { wrong } from '../native/tools/pages.mjs';
 import { course, doodle, dress, undress, rename, WORLDS } from '../src/sim/draw.js';
 const make = (def, o = {}) => { const r = new Race({ def, cls: CLASSES[o.cls ?? 1], seed: o.seed ?? 5, mirror: o.mirror, entries: Array.from({ length: o.n ?? 10 }, (_, i) => ({ kart: KARTS[i % KARTS.length], driver: DRIVERS[i % DRIVERS.length], human: o.help && !i ? 0 : -1, assist: o.help && !i ? o.help : 'off' })) }); r.live = new Live(r, { sky: 'clear' }); return r; };
 const run = (r, until, inputs = [blank()], on = () => {}) => { while (!until() && r.time < 420) { r.step(inputs); for (const e of r.events) on(e); r.events.length = 0; } };
@@ -8,7 +8,7 @@ const put = (r, k, s, lat, v = 30) => { const T = r.track, p = T.point(T.wrap(s)
 
 test('every course and page has a wall on the outside of a bend, clear of everything else', () => {
   for (const def of [...TRACKS, ...PAGES]) for (const m of [false, true]) { const T = new Track(def, m); assert.ok(T.bowls.length, def.id);
-    for (const q of T.bowls) { const mid = (q.s0 + q.s1) / 2; assert.ok(T.sample(T.k, mid) * q.side < 0, `${def.id} the outside`); assert.ok(T.height(mid, q.side * T.LIM(mid)) - T.height(mid, 0) > 4, def.id); assert.equal(T.steep(mid, -q.side * 9), 0); for (let s = q.s0 - 8; s < q.s1 + 8; s += 4) { assert.ok(!T.near[T.I(Math.round(T.wrap(s) / T.ds))].length, `${def.id} no turning on the wall`); assert.ok(!T.odd(s), `${def.id} ${s}`); } } assert.deepEqual(faults(T).filter((f) => f.why !== 'tight'), [], def.id); }
+    for (const q of T.bowls) { const mid = (q.s0 + q.s1) / 2; assert.ok(T.sample(T.k, mid) * q.side < 0, `${def.id} the outside`); assert.ok(T.height(mid, q.side * T.LIM(mid)) - T.height(mid, 0) > 4, def.id); assert.equal(T.steep(mid, -q.side * 9), 0); for (let s = q.s0 - 8; s < q.s1 + 8; s += 4) { assert.ok(!T.near[T.I(Math.round(T.wrap(s) / T.ds))].length, `${def.id} no turning on the wall`); assert.ok(!T.odd(s), `${def.id} ${s}`); } } assert.deepEqual((def.chapters ? wrong(T) : faults(T)).filter((f) => f.why !== 'tight'), [], def.id); }
 });
 test('up on the wall you are carried round without steering, and it pays when you come down', () => {
   const r = make(TRACKS.find((d) => d.id === 'witch'), { n: 1, help: 'off' }), k = r.karts[0], T = r.track, q = T.bowls[0]; run(r, () => r.state === 'race'); put(r, k, q.s0 - 4, q.side * T.LIM(q.s0) * 0.5); const seen = {}; const go = Object.assign(blank(), { gas: 1 });
@@ -23,10 +23,10 @@ test('over a hole you drop and a bubble brings you back; a little one just bounc
 });
 test('flood water turns karts into floats and back', () => { const r = make(TRACKS.find((d) => d.id === 'surf'), { n: 1, help: 'little' }), k = r.karts[0], T = r.track, d = T.floods[0]; run(r, () => r.state === 'race'); assert.equal(T.form(T, d.s0 + 20), 'kart'); d.t = 0; put(r, k, d.s0 - 90, 0); const forms = new Set(); run(r, () => T.delta(d.s1 + 12, k.loc.s) > 0, undefined, () => {}); void forms; assert.equal(T.form(T, d.s0 + 20), 'boat'); assert.equal(k.form, 'kart'); });
 
-test('a drawing keeps its world, loops and jumps in its code', () => {
-  const c = dress(doodle(3), 4, [{ kind: 'loop', at: 0.25 }, { kind: 'ramp', at: 0.9 }]), u = undress(c); assert.equal(u.world, 4); assert.deepEqual(u.marks.map((m) => m.kind), ['loop', 'ramp']); assert.ok(Math.abs(u.marks[0].at - 0.25) < 0.02); assert.equal(undress(rename(c, 9)).world, 4); assert.equal(dress(c, 0), doodle(3)); for (const bad of [doodle(3) + '.', doodle(3) + '.Az', doodle(3) + '.9', doodle(3) + '.A.A', 'x.A']) if (bad !== doodle(3) + '.') assert.equal(undress(bad), null, bad.slice(130));
+test('a drawing keeps its world, hills and jumps in its code', () => {
+  const c = dress(doodle(3), 4, [{ kind: 'hill', at: 0.25 }, { kind: 'ramp', at: 0.9 }]), u = undress(c); assert.equal(u.world, 4); assert.deepEqual(u.marks.map((m) => m.kind), ['hill', 'ramp']); assert.ok(Math.abs(u.marks[0].at - 0.25) < 0.02); assert.equal(undress(rename(c, 9)).world, 4); assert.equal(dress(c, 0), doodle(3)); for (const bad of [doodle(3) + '.', doodle(3) + '.Az', doodle(3) + '.9', doodle(3) + '.A.A', 'x.A']) if (bad !== doodle(3) + '.') assert.equal(undress(bad), null, bad.slice(130));
 });
-test('stamped loops and jumps end up on the road near where they were put, in every world', () => {
-  WORLDS.forEach((w, i) => { const { def, why } = course(dress(doodle(i * 311 + 5), i, [{ kind: 'loop', at: 0.15 }, { kind: 'loop', at: 0.65 }, { kind: 'ramp', at: 0.4 }])); assert.ok(def, why); assert.equal(def.theme, w.id); assert.equal(def.chapters.length, 3); assert.equal(def.loops.length, 2); assert.equal(def.ramps.length, 1); assert.deepEqual(faults(new Track(def), { grade: 0.37 }), []);
-    const r = make(def, { cls: 1 }); let loops = 0; run(r, () => r.karts.every((k) => k.done), undefined, (e) => { if (e.type === 'loop' && e.form === 'loop') loops++; }); assert.ok(r.karts.every((k) => k.done), w.id); assert.ok(loops >= 50, `${w.id} ${loops}`); });
+test('stamped hills and jumps end up on the road near where they were put, in every world', () => {
+  WORLDS.forEach((w, i) => { const { def, why } = course(dress(doodle(i * 311 + 5), i, [{ kind: 'hill', at: 0.15 }, { kind: 'hill', at: 0.65 }, { kind: 'ramp', at: 0.4 }])); assert.ok(def, why); assert.equal(def.theme, w.id); assert.equal(def.chapters.length, 3); assert.equal(def.hills.length, 2); assert.equal(def.ramps.length, 1); assert.deepEqual(faults(new Track(def), { grade: 0.37 }), []);
+    const r = make(def, { cls: 1 }); run(r, () => r.karts.every((k) => k.done)); assert.ok(r.karts.every((k) => k.done), w.id); });
 });

@@ -149,12 +149,11 @@ js T.view.eye=null
 js T.view.eye=null;{const g=T.coursing("fITha9hTzj3BQqhUlWmFfnWTZqtbxV_abeWE5Z_btcO-rbKenJmDmGmaT6A1ryDGE90H9gHqF9orxTusPpM3eytjIEoYMRgdKAw9CVYKcBGJHKElui3TNetD_13_d_-O9g");let r;while(!(r=g.next()).done);T.quick("mine",{def:r.value.def,bot:1})};T.skip(6)
 run 0.1
 shot new1_drawn
-# round a loop, and the later pages of the book
-js T.view.eye=null;globalThis.into=(id,u)=>{T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(3);const r=T.G.race,k=r.karts.find(k=>k.human>=0);let n=0;while((k.form!=="loop"||k.lu<u)&&n++<9000&&r.state!=="over")T.skip(1/60);N.log("LOOP "+id+" "+k.form+" "+k.lu)}
-js into("yeti",26)
+# the hills where the loops were, and the later pages of the book
+js T.view.eye=null;T.quick("yeti",{bot:1,time:"day",sky:"clear"});T.skip(12)
 run 0.05
-shot new2_loop
-js into("circus",18)
+shot new2_hill
+js T.quick("circus",{bot:1,time:"day",sky:"clear"});T.skip(18)
 run 0.05
 shot new3_circus
 js T.quick("castle",{bot:1,order:[1,0,2]});T.skip(30)
@@ -166,7 +165,32 @@ shot new5_garden
 js T.quick("reef",{bot:1});T.skip(14)
 run 0.05
 shot new6_reef
-# banked walls, roads that change between laps, and a drawing with a loop on it in another world
+# the second half of the book
+js T.view.eye=null;T.quick("whale",{bot:1,order:[0,1,2]});T.skip(10)
+run 0.05
+shot page9_whale
+js T.view.eye=null;T.quick("bath",{bot:1,order:[0,1,2]});T.skip(11)
+run 0.05
+shot page10_bath
+js T.view.eye=null;T.quick("kite",{bot:1,order:[0,1,2]});T.skip(6)
+run 0.05
+shot page11_kite
+js T.view.eye=null;T.quick("bean",{bot:1,order:[0,1,2]});T.skip(12)
+run 0.05
+shot page12_bean
+js T.view.eye=null;T.quick("shadow",{bot:1,order:[0,1,2]});T.skip(9)
+run 0.05
+shot page13_shadow
+js T.view.eye=null;T.quick("party",{bot:1,order:[0,1,2]});T.skip(7)
+run 0.05
+shot page14_party
+js T.view.eye=null;T.quick("clock",{bot:1,order:[0,1,2]});T.skip(9)
+run 0.05
+shot page15_clock
+js T.view.eye=null;T.quick("treasure",{bot:1,order:[0,1,2]});T.skip(19)
+run 0.05
+shot page16_treasure
+# banked walls, roads that change between laps, and a drawing with hills on it in another world
 js T.view.eye=null;globalThis.warp=(s,l)=>{const r=T.G.race,K=r.track,k=r.karts[T.view.cams[0].id],S=K.wrap(s),p=K.point(S,l);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:30,air:false,path:K,ms:S,held:null,fall:0,drift:0,kx:0,kz:0,prog:S});k.loc.i=K.I(Math.round(S/K.ds));k.loc.s=S;k.loc.lat=l};globalThis.shift=(id,t)=>{T.view.eye=null;T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(5);const d=T.G.race.live.shift.list[0].d;d.t=0;warp(d.s0-46,0);T.skip(t);N.log("SHIFT "+id+" "+T.G.race.karts[T.view.cams[0].id].form)};globalThis.over=(id)=>{T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(5);const K=T.G.race.track,d=K.breaks[0];d.t=9;const p=K.point(d.s0-20,14),q=K.point((d.s0+d.s1)/2,0);T.view.eye=[p.x,p.y+13,p.z,q.x,q.y,q.z]}
 js T.quick("witch",{bot:1,time:"day",sky:"clear"});T.skip(5);{const b=T.G.race.track.bowls[0];warp(b.s0-2,7*b.side)};T.skip(1)
 run 0.05
@@ -180,7 +204,7 @@ shot shift3_ice
 js over("ember")
 run 0.05
 shot shift4_lava
-js T.view.eye=null;{const g=T.coursing(T.dress(T.doodle(119),3,[{kind:"loop",at:.3},{kind:"loop",at:.7},{kind:"ramp",at:.5}]));let r;while(!(r=g.next()).done);T.quick("mine",{def:r.value.def,bot:1})};T.skip(6)
+js T.view.eye=null;{const g=T.coursing(T.dress(T.doodle(119),3,[{kind:"hill",at:.3},{kind:"hill",at:.7},{kind:"ramp",at:.5}]));let r;while(!(r=g.next()).done);T.quick("mine",{def:r.value.def,bot:1})};T.skip(6)
 run 0.05
 shot shift5_drawn
 # the four test tracks, with four players on each, and a kart hit in the air

@@ -38,7 +38,8 @@ export function think(race, k, inp, dt, quiet = false) {
   if (T.form(R, rs) === 'plane') for (const r of T.rings) if (r.fly && r.path === R && T.here(r)) { const g = r.s - rs + look * 0.6; if (g > 0 && g < 60) { if ((k.id * 5 + Math.round(r.s)) % 3) lat = r.lat; break; } }
   let hi = R.HW(rs) - 1.6, lo = -hi; ai.wall = false; if (P === T && R === T && T.walls) { const q = T.bowl(s, 0, 26); if (q && !k.also && T.delta(s, q.s1) > 12 && (k.id * 3 + k.lap + Math.round(q.s0)) % 5 < 2) { ai.wall = true; lat = q.side * (T.LIM(rs) * 0.72 + 0.42 * look * look * Math.abs(T.sample(T.k, s + look * 0.5))); if (q.side > 0) hi = lat; else lo = lat; /* aim wide of it: the straight line to a place round a bend cuts the corner */ } } // some drivers like the wall
   inp.tight = false; if (R === T && T.breaks.length && race.live?.shift) { const w = race.live.shift.way(k, s, s + look, lat); if (w) { lat = w.lat; hi = T.LIM(rs) - 1.5; lo = -hi; inp.tight = !!w.tight; } } // keep to the part of the road that is still there
-  if (T.stunts && k.form === 'kart') { const w = T.stunts.way(race, k, s, look, lat, quiet); if (w !== null) { lat = w; if (quiet && k.assist === 'little') inp.tight = true; } }
+  if (T.stunts && (k.form === 'kart' || k.form === 'boat')) { const w = T.stunts.way(race, k, s, look, lat, quiet); if (w !== null) { lat = w; if (quiet && k.assist === 'little') inp.tight = true; } }
+  if (P.loft && R === T) lat = P.lands * hi; // straight off the end first, then find the middle
   lat = clamp(lat, lo, hi);
   const p = R.point(rs, lat, (k._p ??= {})), want = Math.atan2(p.x - k.x, p.z - k.z), err = -wrapAngle(want - k.a); // + = steer right
   inp.steer = clamp(err * 3.2, -1, 1); inp.gas = 1; inp.brake = 0; inp.driftP = false; inp.itemP = false; inp.back = false; inp.fwd = false; inp.g1P = inp.g2P = false;

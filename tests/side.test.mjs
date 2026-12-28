@@ -21,8 +21,8 @@ test('Little Driver gets round every one with no buttons at all', () => {
 test('the summit sprint is one run: it starts high, ends at the bottom and never comes round again', () => {
   const def = WILDSIDE.find((t) => t.sprint), r = new Race({ def, cls: CLASSES[1], seed: 2, entries: grid() }), y0 = r.karts[0].y; finish(r); const k = r.finishers[0]; assert.equal(def.id, 'yeti2'); assert.ok(y0 - k.y > 90, `dropped ${y0 - k.y}`); assert.ok(k.finish > 35 && k.finish < 90, `took ${k.finish}`);
 });
-test('karts are a fifth smaller, and the slingshot ball bounces instead of chasing', () => {
-  assert.equal(SIZE, 0.8); const seen = {}; for (const seed of [1, 2, 3, 4]) finish(new Race({ def: WILDSIDE[4], cls: CLASSES[1], seed, entries: grid() }), 420, (r) => { for (const e of r.events) seen[e.type] = (seen[e.type] ?? 0) + 1; }); assert.ok(seen.boing > 5, `only ${seen.boing} bounces`);
+test('karts are a good quarter smaller than they first were, and the slingshot ball bounces instead of chasing', () => {
+  assert.equal(SIZE, 0.72); const seen = {}; for (const seed of [1, 2, 3, 4]) finish(new Race({ def: WILDSIDE[4], cls: CLASSES[1], seed, entries: grid() }), 420, (r) => { for (const e of r.events) seen[e.type] = (seen[e.type] ?? 0) + 1; }); assert.ok(seen.boing > 5, `only ${seen.boing} bounces`);
 });
 test('swapping places with someone in mid-launch never spoils the race', () => {
   const def = WILDSIDE.find((t) => t.id === 'surf2'); let swaps = 0, mended = 0; for (const seed of [5, 6, 7]) { const r = finish(new Race({ def, cls: CLASSES[1], seed, entries: grid() }), 420, (q) => { for (const e of q.events) { if (e.type === 'swapped') swaps++; if (e.type === 'mend') mended++; } }); assert.equal(r.finishers.filter((k) => !k.est).length, 10); }

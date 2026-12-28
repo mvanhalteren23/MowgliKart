@@ -1,6 +1,6 @@
 // What the test tracks can do that the first courses cannot. A course asks for these by name in its own data, so any later course may use them too:
 //   widths   [[place, metres from the middle to the edge], ...]   the road breathes in and out
-//   lofts    roads up in the air that nobody drives onto: you are thrown up to them, and hop down again at the end. gaps = pieces that are missing
+//   lofts    roads up in the air that nobody drives onto: you are thrown up to them. At the end the road itself swings back beside the lap and slopes down to it (`down`: metres that takes, which side, how steep), and you drive off it. gaps = pieces that are missing
 //   hops     something that throws a kart from the road to a loft: a mushroom, a ramp, a geyser
 //   beats    things that come down or go off on a steady beat, with a warning every time: a stone foot, an icicle, a geyser
 //   rollers  boulders rolling along the road at a steady distance from each other. Close behind one is out of the wind
@@ -24,7 +24,7 @@ export function beatAt(o, time, out = {}) {
 export function leadAt(o, time, out = {}) { const u = (((time / o.period + o.phase) % 1) + 1) % 1; out.u = u; out.warn = u > 0.5 && u < 0.64 ? (u - 0.5) / 0.14 : 0; out.open = u < 0.64 ? 0 : u < 0.7 ? ease((u - 0.64) / 0.06) : u < 0.93 ? 1 : 1 - ease((u - 0.93) / 0.07); return out; }
 
 /** Where the train's own track runs, `u` metres along its roof road: beside it, then curving off to a tunnel at either end. D = how far the rails lie below the roof. */
-export function rail(T, b, u, D) { const o = u < 0 ? -u : u > b.length ? u - b.length : 0; if (!o) { const p = b.point(u, 0); return [p.x, p.y - D, p.z]; } const s = u < 0 ? b.from + u : b.to + o, side = Math.sign(b.offLat), p = T.point(T.wrap(s), side * (18.5 + 30 * (o / 70) ** 1.7)); return [p.x, T.sample(T.y, T.wrap(s)), p.z]; }
+export function rail(T, b, u, D) { const o = u < 0 ? -u : u > b.main ? u - b.main : 0; if (!o) { const p = b.point(u, 0); return [p.x, p.y - D, p.z]; } const s = u < 0 ? b.from + u : b.def.to * T.length + o, side = Math.sign(b.offLat), p = T.point(T.wrap(s), side * (18.5 + 30 * (o / 70) ** 1.7)); return [p.x, T.sample(T.y, T.wrap(s)), p.z]; }
 export class Stunts {
   constructor(T, def, m) {
     this.T = T; const at = (t) => t * T.length; T.stunts = this; this.lofts = [];
@@ -35,15 +35,22 @@ export class Stunts {
     this.levers = (def.levers ?? []).map((o, id) => ({ ...o, id, s: at(o.t), lat: o.lat * m, cool: 0, puts: (o.puts ?? []).map(([t, lat]) => ({ s: at(t), lat: lat * m })) }));
     this.ice = (def.ice ?? []).map((z) => ({ s0: at(z.a), s1: at(z.b), core: z.core ?? 0.6 })); this.spills = []; this.uid = 1;
     for (const o of [...this.hops, ...this.beats, ...this.levers, ...this.levers.flatMap((l) => l.puts)]) { const p = T.point(o.s, o.lat); o.x = p.x; o.y = p.y; o.z = p.z; o.a = p.a; }
-    T.busy = [...this.hops.map((o) => [o.s - 26, o.s + 8]), ...this.beats.map((o) => [o.s - o.r - 6, o.s + o.r + 6]), ...this.levers.flatMap((l) => [l, ...l.puts]).map((o) => [o.s - 6, o.s + 6]), ...this.rollers.map((o) => [o.s0 - 10, o.s1 + 10]), ...this.ice.map((z) => [z.s0, z.s1]), ...this.lofts.map((b) => [b.to - 12, b.to + 26])].map(([s0, s1]) => ({ s0, s1 })); // so that nothing else is put on top of all this
+    T.busy = [...this.hops.map((o) => [o.s - 26, o.s + 8]), ...this.beats.map((o) => [o.s - o.r - 6, o.s + o.r + 6]), ...this.levers.flatMap((l) => [l, ...l.puts]).map((o) => [o.s - 6, o.s + 6]), ...this.rollers.map((o) => [o.s0 - 10, o.s1 + 10]), ...this.ice.map((z) => [z.s0, z.s1]), ...this.lofts.map((b) => [b.to - 14, b.to + 30])].map(([s0, s1]) => ({ s0, s1 })); // so that nothing else is put on top of all this
     for (const b of T.branches) { b.gate = !!b.def.gate; b.shut = b.gate; b.left = 0; b.leads = (b.def.leads ?? []).map((l) => ({ ...l, s0: l.a * b.length, s1: l.b * b.length, phase: l.phase ?? 0 })); b.leap = b.def.leap ? { s0: b.def.leap.a * b.length, s1: b.def.leap.b * b.length, need: b.def.leap.need } : null; }
   }
   /** A road that touches no other. It still has a place on the lap for every metre, so ranks and laps add up. */
   loft(d, m) {
-    const T = this.T, b = new Path(d.points.map((p) => [p[0] * m, p[1], p[2]]), false, d.hw, d.verge ?? 1.2), id = T.branches.length; Object.assign(b, { id, def: d, kind: 'loft', loft: true, rough: false, belt: d.belt ?? 0, z0: 0, z1: b.n - 1, side: 0, sideOut: 0, zones: [], mi: new Int32Array(b.n).fill(-1) });
-    b.from = d.from * T.length; b.to = d.to * T.length; b.span = T.delta(b.from, b.to); b.saves = b.span - b.length; b.map = b.F(); for (let i = 0; i < b.n; i++) b.map[i] = (i / (b.n - 1)) * b.span;
-    const u = (t) => t * b.length; b.gaps = (d.gaps ?? []).map(([a, c]) => ({ s0: u(a), s1: u(c) })); b.offLat = (d.offLat ?? 0) * m; for (const p of d.pads ?? []) T.pads.push({ path: b, s: u(p.t), lat: p.lat * m }); for (const t of d.boxes ?? []) T.rows.push(T.row(b, u(t), 2)); for (const c of d.coins ?? []) for (let i = 0; i < c.n; i++) T.coins.push({ path: b, s: u(c.t) + i * 3.4, lat: c.lat * m, off: 0 });
+    const T = this.T, way = this.wayDown(d, m), b = new Path(way.points, false, d.hw, d.verge ?? 1.2), id = T.branches.length; Object.assign(b, { id, def: d, kind: 'loft', loft: true, rough: false, belt: d.belt ?? 0, z0: 0, z1: b.n - 1, side: 0, sideOut: 0, zones: [], mi: new Int32Array(b.n).fill(-1) });
+    b.from = d.from * T.length; b.to = way.to; b.main = way.main; b.lands = way.side; b.span = T.delta(b.from, b.to); b.saves = b.span - b.length; b.map = b.F(); for (let i = 0; i < b.n; i++) b.map[i] = (i / (b.n - 1)) * b.span;
+    const u = (t) => t * b.main; b.gaps = (d.gaps ?? []).map(([a, c]) => ({ s0: u(a), s1: u(c) })); b.offLat = (d.offLat ?? 0) * m; for (const p of d.pads ?? []) T.pads.push({ path: b, s: u(p.t), lat: p.lat * m }); for (const t of d.boxes ?? []) T.rows.push(T.row(b, u(t), 2)); for (const c of d.coins ?? []) for (let i = 0; i < c.n; i++) T.coins.push({ path: b, s: u(c.t) + i * 3.4, lat: c.lat * m, off: 0 });
     b.up = new Uint8Array(b.n).fill(1); b.anyUp = true; T.branches.push(b); return b;
+  }
+  /** The rest of a road in the air: from its last point it eases over to the edge of the lap and runs down until it hangs a metre and a half above the verge, already heading in towards the road. */
+  wayDown(d, m) {
+    const T = this.T, pts = d.points.map((p) => [p[0] * m, p[1], p[2]]), n = pts.length, e = pts[n - 1], q = pts[n - 2], L = T.locate(e[0], e[1], T.nearest(e[0], e[1], ...(d.near ? [Math.floor(d.near[0] * T.n), Math.floor(d.near[1] * T.n)] : []))[0], {}), o = d.down ?? {}, s0 = L.s, l0 = L.lat, h0 = e[2] - T.height(s0, clamp(l0, -T.LIM(s0), T.LIM(s0))), g0 = (e[2] - q[2]) / Math.hypot(e[0] - q[0], e[1] - q[1]);
+    const side = (o.side ?? Math.sign(Math.abs(l0) > 2 ? l0 * m : 1)) * m, lip = o.lip ?? 1.5, D = o.len ?? Math.max(46, (h0 - lip) / (o.steep ?? 0.13), Math.sqrt(Math.abs(Math.abs(l0) - T.limit) * 5.8 * 46)), N = Math.max(5, Math.round(D / 7)), sm = (u) => u * u * u * (u * (u * 6 - 15) + 10);
+    for (let i = 1; i <= N; i++) { const u = i / N, s = s0 + D * u, edge = side * (T.LIM(T.wrap(s)) - (o.in ?? 1.6)), w = Math.max(0, (D * (u - 1) + 24) / 24) ** 2 * 2.2, lat = l0 + (edge - l0) * sm(Math.min(1, u * 1.12)) - side * w, p = T.point(T.wrap(s), clamp(lat, -T.LIM(T.wrap(s)) * 3, T.LIM(T.wrap(s)) * 3)), y = T.height(T.wrap(s), clamp(lat, -T.LIM(T.wrap(s)), T.LIM(T.wrap(s)))), a = Math.min(1, u * 1.04), f = a * a * (3 - 2 * a), h = h0 + (lip - h0) * (0.35 * f + 0.65 * a) + g0 * D * u * (1 - u) ** 3; pts.push([p.x, p.z, y + h]); }
+    const main = new Path(pts.slice(0, n), false, d.hw, 1).length; return { points: pts, to: s0 + D, main, side };
   }
   /** Bare ice under the wheels: 0 = snow or ordinary road, 1 = glassy. */
   icy(k) { if (!this.ice.length || k.path !== this.T) return 0; for (const z of this.ice) if (k.loc.s > z.s0 && k.loc.s < z.s1) return clamp((z.core * this.T.HW(k.loc.s) - Math.abs(k.loc.lat)) / 0.8, 0, 1); return 0; }
@@ -84,7 +91,7 @@ export class Stunts {
     for (const l of this.levers) if (l.cool <= 0 && Math.abs(T.delta(l.s, s)) < 1.7 && Math.abs(lat - l.lat) < 1.9 && up < 2 && !k.done) this.pull(race, k, l);
     for (const q of this.spills) if (q.t > 0.25 && !(k === q.by && q.t < 3) && Math.abs(T.delta(q.s, s)) < 2 && Math.abs(lat - q.lat) < q.r && up < 1.9 && k.v > 4) { q.gone = true; race.emit('smash', k, { kind: q.kind === 'log' ? 'crate' : 'pot', x: q.x, y: q.y, z: q.z }); if (k.assist === 'little') k.v *= 0.75; else race.hit(k, q.by === k ? null : q.by, q.kind, q); }
   }
-  up(race, k, b, dur, h, at = 0) { const v = race.cls.speed; race.fling(k, { path: b, s: 3 + at * b.length, lat: 0 }, dur ?? 1.3, h ?? 6); k.v = Math.max(k.v, v * 0.85); }
+  up(race, k, b, dur, h, at = 0) { const v = race.cls.speed; race.fling(k, { path: b, s: 3 + at * b.main, lat: 0 }, dur ?? 1.3, h ?? 6); k.v = Math.max(k.v, v * 0.85); }
   pull(race, k, l) {
     const T = this.T; l.cool = l.cool0 ?? 7; race.emit('lever', k, { id: l.act, x: l.x, y: l.y, z: l.z, l });
     if (l.act === 'bridge') { const b = T.branches.find((q) => q.gate); if (b) { b.shut = false; b.left = l.time ?? 7; race.emit('gate', k, { b, open: true }); k.ai.take = k.human < 0 || k.assist === 'little' ? b : k.ai.take; } return; }
@@ -92,10 +99,15 @@ export class Stunts {
   }
   /** Up on a loft: over the edge or off the end means a hop down to the road below, never a stop. */
   aloft(race, k, b) {
-    if (k.arc) return; const T = this.T, s = k.loc.s, lat = k.loc.lat, down = (ahead) => { const m = T.wrap(T.lapS(b, clamp(s, 0, b.length)) + ahead), w = T.HW(m) - 2; race.fling(k, { path: T, s: m, lat: clamp(b.offLat || lat, -w, w) }, b.def.fall ?? 0.9, 1.5); };
-    for (const g of b.gaps) if (s > g.s0 && s < g.s1) { const d = g.s1 - s; if (k.v > race.cls.speed * 0.62) { race.emit('jump', k); race.fling(k, { path: b, s: g.s1 + 2.5, lat: clamp(lat, 1 - b.hw, b.hw - 1) }, d / Math.max(k.v, 12), 1.2 + d * 0.13); } else down(16); return; }
-    if (s > b.length - 2.2) { const m = T.wrap(b.to), w = T.HW(m) - 2; race.fling(k, { path: T, s: m, lat: clamp(b.offLat, -w, w) }, b.def.end ?? 1, b.def.endH ?? 2.5); return; }
-    if (b.def.edge === 'open' && Math.abs(lat) > b.hw + 0.5 && !(k.assist === 'little')) down(k.v * 0.7);
+    if (k.arc) return; const s = k.loc.s, lat = k.loc.lat;
+    for (const g of b.gaps) if (s > g.s0 && s < g.s1) { const d = g.s1 - s; if (k.v > race.cls.speed * 0.62) { race.emit('jump', k); race.fling(k, { path: b, s: g.s1 + 2.5, lat: clamp(lat, 1 - b.hw, b.hw - 1) }, d / Math.max(k.v, 12), 1.2 + d * 0.13); } else this.over(race, k, b); return; }
+    if (s > b.length - 0.9) return race.leave(k, true);
+    if (b.def.edge === 'open' && s < b.main && Math.abs(lat) > b.hw + 0.5 && !(k.assist === 'little')) this.over(race, k, b);
+  }
+  /** Over the side: a long drop carries on forwards and lands wherever that is on the road below. */
+  over(race, k, b) {
+    const T = this.T, m = T.wrap(T.lapS(b, clamp(k.loc.s, 0, b.length))), g = race.grav, L = T.locate(k.x, k.z, T.I(Math.round(m / T.ds)), {}); if (Math.abs(L.lat) < T.LIM(L.s) - 1) return race.leave(k);
+    const w = T.HW(m) - 1.5, y = k.y - T.height(L.s, clamp(L.lat, -w, w)), d = clamp((2 + Math.sqrt(4 + 2 * g * Math.max(0.5, y))) / g, 0.4, 1.4); race.emit('down', k, { end: false }); race.fling(k, { path: T, s: T.wrap(L.s + Math.max(k.v, 9) * d), lat: clamp(L.lat, -w, w) }, d, (g * d * d) / 8);
   }
 
   /** What a computer driver, or the helping hand of an assisted one, should do about all this: a place across the road to aim for, or null. */

@@ -1,7 +1,7 @@
 // Shows the road changing between laps (rules: src/sim/shift.js): a bridge of slabs that shakes, cracks and drops away piece by piece, and water that rises over the road until everybody floats.
 import * as THREE from 'three';
 import { Sheet, KIND } from './rooms.js';
-import { beam } from './loops.js';
+import { beam } from './dressing.js';
 import { FALL } from '../../src/sim/shift.js';
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (t) => { t = cl(t); return t * t * (3 - 2 * t); }, ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), lin = (c) => { const q = new THREE.Color(c); return [q.r, q.g, q.b]; };
 /** Slabs two colours and finish, their sides, cracks, posts and rails, what lies far below (colour, and glow or water), dust. */

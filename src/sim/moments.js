@@ -18,15 +18,15 @@ export const MOMENTS = {
   sketch: { name: 'The giant pencil!', line: 'It is drawing you boosters', warn: 2.2, pads: 7 },
 };
 /** The later pages of the picture book borrow from the first ones: a whale where there is water to swim in, otherwise the pencil that draws boosters. */
-const AS = { castle: 'harbour', reef: 'harbour', dino: 'sketch', rocket: 'sketch', circus: 'sketch', snowy: 'sketch', garden: 'sketch' };
+const AS = { castle: 'harbour', reef: 'harbour', dino: 'sketch', rocket: 'sketch', circus: 'sketch', snowy: 'sketch', garden: 'sketch', whale: 'sketch', bath: 'harbour', kite: 'sketch', bean: 'sketch', shadow: 'sketch', party: 'sketch', clock: 'sketch', treasure: 'harbour' };
 /** A calm, fairly straight stretch of the lap with room before and after it. */
 export function stage(T, def, rnd = Math.random) {
   const len = (def.ramp?.[0] ?? 0) + (def.after?.len ?? 0) + (def.pads ? def.pads * 10 : 0), out = [];
-  if (def.water) { const z = T.zones.find((q) => q.form === 'boat'); return z ? (z.s0 + z.s1) / 2 : null; }
-  for (const strict of [2, 1, 0]) {
-    for (let s = T.length * 0.22; s < T.length * 0.93 - len; s += 6) {
-      let bad = 0, ok = true; for (let u = def.pads ? -12 : -34; u <= len + (def.pads ? 0 : 26) && ok; u += 6) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.taken(s + u, 6) || T.wl[i]) ok = false; bad += Math.abs(T.k[i]); if (u >= -12 && u <= len && Math.abs(T.k[i]) > (def.pads ? 0.05 : strict ? 0.016 : 0.03)) ok = false; }
-      if (!ok) continue; const clear = (l, a, b) => l.every((o) => { const d = T.delta(s, o.s0 ?? o.s); return d < -a || d > len + b; }); if (!clear(T.ramps, 40, 34) || !clear(T.jets, 16, 24) || !clear(T.trains, 24, 24) || !clear(T.doors, 20, 20) || !clear(T.goo, 24, 24)) continue;
+  if (def.water) { const l = T.zones.filter((q) => q.form === 'boat' && T.height(q.s0 + 20, 0) < 1), end = T.length * (T.def.sprint ?? 1), mid = (q) => (q.s0 + q.s1) / 2, z = (T.def.sprint && l.find((q) => mid(q) > end * 0.36 && mid(q) < end * 0.66)) || l[0]; return z ? mid(z) : null; /* on a journey, somewhere in the stormy part */ }
+  for (const strict of [2, 1, 0, -1]) { const m = strict < 0 ? 0.5 : 1; /* a crowded course: closer to what is there already, but never on top of it */
+    const end = T.length * (T.def.sprint ?? 1); for (let s = end * 0.22; s < end * 0.93 - len; s += 6) {
+      let bad = 0, ok = true; for (let u = def.pads ? -12 : -34 * m; u <= len + (def.pads ? 0 : 26 * m) && ok; u += 6) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.taken(s + u, 6) || T.wl[i]) ok = false; bad += Math.abs(T.k[i]); if (u >= -12 && u <= len && Math.abs(T.k[i]) > (def.pads ? 0.05 : strict ? 0.016 : 0.03)) ok = false; }
+      if (!ok) continue; const clear = (l, a, b) => l.every((o) => { const d = T.delta(s, o.s0 ?? o.s); return d < -a * m || d > len + b * m; }); if (!clear(T.ramps, 40, 34) || !clear(T.jets, 16, 24) || !clear(T.trains, 24, 24) || !clear(T.doors, 20, 20) || !clear(T.goo, 24, 24)) continue;
       if (strict && !clear(T.hazards, 14, 26)) continue; if (strict > 1 && (!clear(T.rows.filter((r) => r.path === T), 5, 6) || !clear(T.pads.filter((p) => p.path === T), 8, 12))) continue; out.push([bad, s]);
     }
     if (out.length) break;

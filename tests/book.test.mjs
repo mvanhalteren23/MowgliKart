@@ -1,9 +1,9 @@
 // The rules that are new in version 3: chapters, roads that open and close, boats and planes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAGES, CUPS } from '../src/sim/pages.js';
+import { PAGES, CUPS, ONEWAY } from '../src/sim/pages.js';
 import { Track } from '../src/sim/track.js';
-import { faults } from '../src/sim/sketch.js';
+import { wrong } from '../native/tools/pages.mjs';
 import { Race, blank, STEP } from '../src/sim/race.js';
 import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js';
 const grid = (n, f = () => ({})) => Array.from({ length: n }, (_, i) => ({ kart: KARTS[i % 10], driver: DRIVERS[i], human: -1, ...f(i) }));
@@ -12,13 +12,13 @@ const set = (r, k, P, s, lat = 0, v = 28) => { const p = P.point(s, lat); Object
 const solo = (def = PAGES[0], over = {}, opt = {}) => { const r = new Race({ def, cls: CLASSES[1], entries: grid(1, () => ({ human: 0, ...over })), mode: 'trial', ...opt }); r.clock = -0.01; r.step([blank()]); r.events.length = 0; return r; };
 
 for (const def of PAGES) for (const mirror of [false, true]) test(`${def.id}${mirror ? ' mirrored' : ''}: the page is drivable, and side roads join it smoothly`, () => {
-  const T = new Track(def, mirror); assert.deepEqual(faults(T), []); assert.equal(def.chapters.length, 3); assert.equal(def.laps, 3);
-  for (const b of T.branches) { let k = 0, g = 0; for (let i = 0; i < b.n; i++) { k = Math.max(k, Math.abs(b.k[i])); if (i) g = Math.max(g, Math.abs(b.y[i] - b.y[i - 1]) / b.ds); } assert.ok(1 / k > b.limit + 1.5 && g < 0.46, `${b.def.id} r ${(1 / k).toFixed(0)} g ${g.toFixed(2)}`); for (const s of [1, b.length - 1]) { const p = b.point(s, 0), l = T.locate(p.x, p.z, T.nearest(p.x, p.z)[0], {}); assert.ok(Math.abs(p.y - T.height(l.s, l.lat)) < 0.2 && Math.abs(l.lat) < T.hw, `${b.def.id} joins ${p.y.toFixed(1)} / ${T.height(l.s, l.lat).toFixed(1)} at ${l.lat.toFixed(1)}`); } for (const z of b.zones) assert.ok(z.s0 > b.z0 * b.ds + 8 && z.s1 < b.z1 * b.ds - 4, 'folds only where the side road stands alone'); }
-  for (const P of [T, ...T.branches]) for (const z of P.zones) if (z.form === 'boat') for (let s = z.s0 + 6; s < z.s1 - 6; s += 4) assert.ok(Math.abs(P.height(s, 0)) < 0.7, `water is level at ${s.toFixed(0)}: ${P.height(s, 0).toFixed(2)}`);
+  const T = new Track(def, mirror); assert.deepEqual(wrong(T), []); assert.equal(def.chapters.length, 3); assert.equal(def.laps, def.sprint ? 1 : 3); /* a journey is driven once */
+  for (const b of T.branches) { if (b.loft) continue; /* you are thrown up onto those */ let k = 0, g = 0; for (let i = 0; i < b.n; i++) { k = Math.max(k, Math.abs(b.k[i])); if (i) g = Math.max(g, Math.abs(b.y[i] - b.y[i - 1]) / b.ds); } assert.ok(1 / k > b.limit + 1.5 && g < 0.46, `${b.def.id} r ${(1 / k).toFixed(0)} g ${g.toFixed(2)}`); for (const s of [1, b.length - 1]) { const p = b.point(s, 0), l = T.locate(p.x, p.z, T.nearest(p.x, p.z)[0], {}); assert.ok(Math.abs(p.y - T.height(l.s, l.lat)) < 0.2 && Math.abs(l.lat) < T.hw, `${b.def.id} joins ${p.y.toFixed(1)} / ${T.height(l.s, l.lat).toFixed(1)} at ${l.lat.toFixed(1)}`); } for (const z of b.zones) assert.ok(z.s0 > b.z0 * b.ds + 8 && z.s1 < b.z1 * b.ds - 4, 'folds only where the side road stands alone'); }
+  for (const P of [T, ...T.branches]) for (const z of P.zones) if (z.form === 'boat') { const river = P.height(z.s0 + 6, 0) > 3; for (let s = z.s0 + 6; s < z.s1 - 6; s += 4) if (river) assert.ok(P.height(s + 4, 0) < P.height(s, 0) + 0.05 && P.height(s, 0) - P.height(s + 4, 0) < 1, `a river runs downhill at ${s.toFixed(0)}`); else assert.ok(Math.abs(P.height(s, 0)) < 0.7, `water is level at ${s.toFixed(0)}: ${P.height(s, 0).toFixed(2)}`); }
 });
 
 for (const def of PAGES) for (const cls of CLASSES) for (const mirror of [false, true]) test(`${def.id} ${cls.id}${mirror ? ' mirrored' : ''}: ten rivals finish three chapters`, () => {
-  const seen = {}, routes = {}; const r = run(new Race({ def, cls, mirror, entries: grid(10), seed: 5 }), (e) => { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'chapter') routes['c' + e.page] = e.chapter; }); assert.equal(r.finishers.filter((k) => !k.est).length, 10); assert.equal(seen.chapter, 2); assert.deepEqual(routes, { c1: 1, c2: 2 }); const z = def.folds.length, lp = def.loops?.length ?? 0; assert.ok((seen.fold ?? 0) >= z * 48 && (seen.loop ?? 0) >= lp * 55 && seen.mini > 40, JSON.stringify(seen)); if (def.hoops.length) assert.ok(seen.ring > 40, `hoops ${seen.ring}`); assert.ok((seen.wall ?? 0) < 32, `walls ${seen.wall}`);
+  const seen = {}, routes = {}; const r = run(new Race({ def, cls, mirror, entries: grid(10), seed: 5 }), (e) => { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'chapter') routes['c' + e.page] = e.chapter; }); assert.equal(r.finishers.filter((k) => !k.est).length, 10); assert.equal(seen.chapter, 2); assert.deepEqual(routes, { c1: 1, c2: 2 }); const z = def.folds.filter((f) => f.form !== 'none').length; assert.ok((seen.fold ?? 0) >= z * 16 * def.laps &&  seen.mini > (def.sprint ? 14 : 40), JSON.stringify(seen)); if (def.hoops.length) assert.ok(seen.ring > (def.sprint ? 14 : 40), `hoops ${seen.ring}`); assert.ok((seen.wall ?? 0) < 32, `walls ${seen.wall}`);
   const t = r.finishers.map((k) => k.finish); console.log(`   ${def.id}/${cls.id} ${r.track.length.toFixed(0)} m x ${r.laps}, first ${t[0].toFixed(0)} s, last ${t[9].toFixed(0)} s, folds ${seen.fold}, hoops ${seen.ring}`);
 });
 
@@ -55,6 +55,11 @@ test('cups only use pages and chapters that exist', () => { for (const c of CUPS
 test('Helper goes by itself in the book too: boats, planes and all', () => { for (const def of PAGES) for (const mash of [false, true]) { const r = new Race({ def, cls: CLASSES[0], entries: grid(4, (i) => (i === 3 ? { human: 0, assist: 'smart' } : {})), seed: 3 }), me = r.karts[3]; run(r, () => {}, (q) => { const b = blank(); if (mash) { b.steer = Math.sin(q.time * 1.3) > 0 ? 1 : -1; b.brake = 1; } return [b]; }); assert.ok(me.done && !me.est, `${def.id} mash=${mash} got to ${(me.prog / r.track.length).toFixed(2)}`); } });
 
 test('the seven later pages are all different, and each twists and climbs more than any of the ten first courses', async () => {
-  const { TRACKS } = await import('../src/sim/tracks.js'), { lively } = await import('../native/tools/pages.mjs'), plain = TRACKS.map((t) => lively(new Track({ ...t, hills: [], loops: [], wide: [] }))), turns = Math.max(...plain.map((v) => v.turns)), climb = Math.max(...plain.map((v) => v.climb)), more = PAGES.slice(1); assert.equal(more.length, 7); assert.equal(new Set(more.map((p) => p.theme)).size, 7); assert.equal(new Set(more.flatMap((p) => p.chapters.map((c) => c.name))).size, 21);
+  const { TRACKS } = await import('../src/sim/tracks.js'), { lively } = await import('../native/tools/pages.mjs'), plain = TRACKS.map((t) => lively(new Track({ ...t, hills: [], wide: [] }))), turns = Math.max(...plain.map((v) => v.turns)), climb = Math.max(...plain.map((v) => v.climb)), more = PAGES.slice(1, 8); assert.equal(more.length, 7); assert.equal(new Set(more.map((p) => p.theme)).size, 7); assert.equal(new Set(more.flatMap((p) => p.chapters.map((c) => c.name))).size, 21);
   for (const p of more) { const v = lively(new Track(p)); assert.ok(v.turns > turns, `${p.id} turns ${v.turns.toFixed(2)} against ${turns.toFixed(2)}`); assert.ok(v.climb > climb, `${p.id} climbs ${v.climb.toFixed(0)} against ${climb.toFixed(0)}`); }
 });
+test('the second half of the book: eight more pages, no two alike, some of them journeys from one place to another', () => {
+  const more = PAGES.slice(8); assert.equal(more.length, 8); assert.equal(new Set(PAGES.map((p) => p.theme)).size, 16); assert.equal(new Set(PAGES.flatMap((p) => p.chapters.map((c) => c.name))).size, 48); assert.equal(more.filter((p) => p.sprint).length, 4); assert.deepEqual([...ONEWAY].sort(), more.map((p) => p.id).sort());
+  for (const p of more) { const T = new Track(p); assert.ok(p.folds.length + (T.stunts?.beats.length ?? 0) + (T.stunts?.hops.length ?? 0) >= 4, `${p.id} has something of its own`); if (p.sprint) assert.ok(T.length * p.sprint > 2000, p.id); }
+});
+test('the water and the air last long enough to get used to', () => { for (const def of PAGES) { const T = new Track(def); for (const z of T.zones) if (z.form === 'boat' || z.form === 'plane') assert.ok(z.s1 - z.s0 > 125, `${def.id} ${z.form} ${(z.s1 - z.s0).toFixed(0)} m`); } });

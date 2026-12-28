@@ -8,9 +8,10 @@ export const WEATHER = {
   snow: { name: 'Snow', note: 'It settles as you race' }, fog: { name: 'Fog', note: 'Follow the lights' }, power: { name: 'Power cuts', note: 'Lights out, and the conveyor stops' },
   change: { name: 'Changing', note: 'It starts one way and ends another' }, ash: { name: 'Ash fall', note: 'The volcano is smoking' }, dust: { name: 'Dust storm', note: 'Strong wind, and hard to see' },
 };
+const BOOKLAND = ['castle', 'dino', 'rocket', 'circus', 'reef', 'snowy', 'garden', 'whale', 'bath', 'kite', 'bean', 'shadow', 'party', 'clock', 'treasure'];
 export const SKY = { snow: ['change', 'clear', 'snow', 'storm', 'fog'], beach: ['change', 'clear', 'rain', 'storm', 'fog'], jungle: ['change', 'clear', 'rain', 'storm', 'fog'], night: ['change', 'clear', 'rain', 'storm', 'fog'], robot: ['change', 'clear', 'power'],
   lava: ['change', 'clear', 'ash', 'fog'], candy: ['change', 'clear', 'snow', 'rain', 'storm'], moon: ['clear'], witch: ['change', 'clear', 'fog', 'rain', 'storm'], canyon: ['change', 'clear', 'dust', 'rain', 'storm'], harbour: ['clear'], sketch: ['clear'] };
-for (const id of ['castle', 'dino', 'rocket', 'circus', 'reef', 'snowy', 'garden']) SKY[id] = ['clear']; // the picture book tells its own weather
+for (const id of BOOKLAND) SKY[id] = ['clear']; // the picture book tells its own weather
 /** How the weather can turn during one race: three parts, the second from about a quarter of the way, the third from about two thirds. */
 export const PLANS = {
   snow: [['clear', 'snow', 'storm'], ['snow', 'clear', 'snow'], ['fog', 'snow', 'clear']], beach: [['clear', 'rain', 'clear'], ['clear', 'storm', 'clear'], ['rain', 'clear', 'rain']], jungle: [['clear', 'rain', 'storm'], ['fog', 'rain', 'clear'], ['rain', 'clear', 'storm']], night: [['clear', 'rain', 'clear'], ['fog', 'clear', 'storm'], ['clear', 'storm', 'rain']],
@@ -35,7 +36,7 @@ export const LAND = {
 /** Some places have only one hour: the Moon has no weather or dusk, and the wood is always at midnight. */
 const FIXED = { moon: 11, witch: 22.5 };
 /** mass decides how much a hit slows you; danger = it knocks you over when it is moving. */
-for (const id of ['castle', 'dino', 'rocket', 'circus', 'reef', 'snowy', 'garden']) LAND[id] = LAND.harbour;
+for (const id of BOOKLAND) LAND[id] = LAND.harbour;
 export const THING = { carton: { m: 6, box: 1 }, wad: { m: 1.5 }, cup: { m: 1.5 }, crate: { m: 16, box: 1 }, drum: { m: 24 }, tnt: { m: 14, bang: 1 }, cone: { m: 2 }, tyre: { m: 9 }, snow1: { m: 14 }, snow2: { m: 9 }, snow3: { m: 5 }, ball: { m: 2 }, pot: { m: 8, box: 1 }, melon: { m: 4 }, blockA: { m: 7 }, blockM: { m: 7 }, blockK: { m: 7 }, lantern: { m: 2 }, pin: { m: 3 }, fence: { m: 30 }, log: { m: 180, danger: 1 }, snowball: { m: 400, danger: 1, r: 1.45 }, rock: { m: 500, danger: 1, r: 1.35 }, barrel: { m: 120, danger: 1, r: 1.2 }, marble: { m: 200, danger: 1, r: 1.1 }, beachball: { m: 14, r: 1.6, shove: 1 } };
 
 /** Stretches of the lap where the barrier can come down: open, fairly level land with no other road close by. */

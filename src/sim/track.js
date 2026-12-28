@@ -84,8 +84,6 @@ export class Path {
   nearest(x, z, from = 0, to = this.n) { let b = 0, d = Infinity; for (let i = from; i < to; i++) { const j = this.I(i), q = (this.x[j] - x) ** 2 + (this.z[j] - z) ** 2; if (q < d) { d = q; b = j; } } return [b, Math.sqrt(d)]; }
 }
 
-/** A loop-the-loop: how far before it karts are taken in hand, how far after it they are let go, and how much of the lap the circle itself counts for. */
-export const LOOPED = { into: 27, out: 12, wide: 3 };
 /** Metres along the road that each kind swings out while it turns round. */
 const LOOP = { rover: 4, cart: 3.6, tug: 4.5, crate: 1.2, boulder: 2.6, drum: 2, gear: 1.9, spring: 2, ghost: 3.4 }, P0 = {}, P1 = {}, P2 = {};
 /**
@@ -119,7 +117,7 @@ export class Track extends Path {
     for (const o of this.rings) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y + o.up; o.a = p.a; }
     for (const o of [...this.boxes, ...this.coins, ...this.pads]) { const p = o.path.point(o.s, o.lat); o.x = p.x; o.z = p.z; o.y = p.y; }
   }
-  /** Big hills, wide stretches and loop-the-loops: all changes to the lap itself, made before any side road is joined on. */
+  /** Big hills and wide stretches: changes to the lap itself, made before any side road is joined on. */
   shape(def) {
     const L = this.length, bell = (d, w) => (Math.abs(d) >= w ? 0 : 0.5 + 0.5 * Math.cos((d / w) * Math.PI));
     for (const h of def.hills ?? []) for (let i = 0; i < this.n; i++) this.y[i] += h.h * bell(this.delta(h.t * L, i * this.ds), h.len / 2);
@@ -128,21 +126,13 @@ export class Track extends Path {
       this.broad = true; const l = def.widths, n = l.length; for (let i = 0; i < this.n; i++) { const t = (i * this.ds) / L; let a = l[n - 1], b = l[0], q = 1, u = 0; for (let j = 0; j < n; j++) if (l[j][0] <= t && (j === n - 1 || l[j + 1][0] > t)) { a = l[j]; b = l[(j + 1) % n]; break; } q = (b[0] - a[0] + 1) % 1 || 1; u = ((t - a[0] + 1) % 1) / q; this.wd[i] = Math.max(0, lerp(a[1], b[1], smoother(u)) - this.hw); this.line[i] *= 1 + this.wd[i] / this.hw; }
     }
     this.bowls = (def.bowls ?? []).map(([a, b, h = WALL.high]) => { const s0 = a * L, s1 = b * L; let c = 0; for (let s = s0; s < s1; s += 4) c += this.sample(this.k, s); const side = -Math.sign(c); this.walls = true; for (let i = 0; i < this.n; i++) { const s = i * this.ds, d = Math.min(s - s0, s1 - s) + 9; if (d > 0) this.wl[i] = side * h * smoother(d / 26); } return { s0, s1, side, h }; });
-    this.loops = (def.loops ?? []).map((q) => ({ s: q.t * L, r: q.r ?? 10, w: 4.6 * (q.side ?? 1) * this.flip, half: 3.9, form: 'loop' })).map((q) => ({ ...q, s0: q.s - LOOPED.into, s1: q.s + LOOPED.wide + LOOPED.out, round: 2 * Math.PI * q.r }));
-    for (const q of this.loops) { const y = this.sample(this.y, q.s), b = this.y.slice(); for (let i = 0; i < this.n; i++) { const d = Math.abs(this.delta(q.s, i * this.ds)); if (d < 52) this.y[i] = lerp(y, b[i], smoother((d - 16) / 36)); if (d < 40) this.bank[i] *= smoother((d - 22) / 18); } } // level ground to stand on
-  }
-  /** Going round a loop: `u` metres along its own road (0 = the bottom, where it starts to climb), `off` metres right of its middle, `up` metres off its surface. Gives a place, the way forward and the way up. */
-  ride(q, u, off = 0, up = 0, o = {}) {
-    const C = q.round, on = u > 0 && u < C, th = on ? u / q.r : 0, s = u <= 0 ? q.s + u : on ? q.s : q.s + (u - C) * (1 + LOOPED.wide / LOOPED.out), lat = u <= 0 ? -q.w : on ? q.w * (2 * smoother(u / C) - 1) : q.w, p = this.point(s, on ? 0 : lat + off, o), fx = Math.sin(p.a), fz = Math.cos(p.a), c = Math.cos(th), n = Math.sin(th);
-    if (on) { const l = lat + off, R = q.r - up; o.x += fx * R * n - Math.cos(p.a) * l; o.z += fz * R * n + Math.sin(p.a) * l; o.y += q.r - R * c; } else o.y += up;
-    o.th = u >= C ? 2 * Math.PI : th; o.fx = fx * c; o.fy = n; o.fz = fz * c; o.ux = -fx * n; o.uy = c; o.uz = -fz * n; o.s = u <= 0 ? s : on ? q.s + (u / C) * LOOPED.wide : q.s + LOOPED.wide + u - C; return o;
   }
   /** Extra height along the lap, given as [place, metres] stops with smooth slopes between them: how a road on a flat plan climbs into the sky. */
   raise(l) { const L = this.length, at = (t) => { for (let i = 0; i < l.length - 1; i++) if (t >= l[i][0] && t <= l[i + 1][0]) return lerp(l[i][1], l[i + 1][1], smoother((t - l[i][0]) / (l[i + 1][0] - l[i][0]))); return 0; }; this.flat = this.y.slice(); for (let i = 0; i < this.n; i++) this.y[i] += at((i * this.ds) / L); }
   /** Broken road, or road about to be: slabs from barrier to barrier. */
   deck(s) { for (const d of this.breaks) if (s > d.s0 && s < d.s1) return d; return null; }
   /** Not an ordinary bit of road: indoors, in the sky or in the air (with `m` metres to spare). */
-  odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies, this.loops, this.breaks, this.floods]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
+  odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies, this.breaks, this.floods]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
   /** Spoken for: `odd`, or one of the course's own stunts stands here. */
   taken(s, m = 0) { s = this.wrap(s); const z = this.odd(s, m); if (z) return z; for (const q of this.busy) { const a = this.delta(q.s0, s), n = q.s1 - q.s0; if (a > -m && a < n + m) return q; } return null; }
   /** The banked wall beside this spot, with `m` metres to spare; side 0 = either side. */
@@ -170,7 +160,7 @@ export class Track extends Path {
   /** Is this in the chapter being raced now? Works for side roads, hazards, hoops, anything with an `in` list. */
   here(o, c = this.chapter) { return !o.in || o.in.includes(c); }
   /** What a kart is on this bit of road: 'kart', 'boat' or 'plane'. */
-  form(P, s) { if (P === this) for (const q of this.loops) if (s >= q.s0 && s < q.s1) return 'loop'; for (const z of P.zones) if (s >= z.s0 && s <= z.s1) return z.form; return 'kart'; }
+  form(P, s) { for (const z of P.zones) if (s >= z.s0 && s <= z.s1) return z.form; return 'kart'; }
   /** How far into a water stretch this is, 0 at its banks: waves fade in from there. */
   wet(P, s) { for (const z of P.zones) if (z.form === 'boat' && s >= z.s0 && s <= z.s1) return Math.min(1, Math.min(s - z.s0, z.s1 - s) / 14); return 0; }
   /** Height of the waves here and now. The picture uses the same sum, so boats sit on the waves you see. */

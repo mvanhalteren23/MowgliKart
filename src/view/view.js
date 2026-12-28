@@ -9,7 +9,7 @@ import { Post } from './post.js';
 import { MODEL, GHOST, loadStanding } from './models3d.js';
 import { standing } from './moves.js';
 import { kartModel, hen, snowball, banana, stone, missile } from './models.js';
-import { SIZE } from '../sim/race.js';
+import { SIZE, FOLD } from '../sim/race.js';
 const SHOT = { hen, snow: snowball, stone, missile };
 import { pose } from './characters.js';
 import { KARTS, DRIVERS } from '../sim/roster.js';
@@ -66,14 +66,14 @@ export class View {
     this.lamps = this.karts.map((k) => { const b = new THREE.Mesh(g, m); k.root.add(b); return b; });
   }
   unload() { if (!this.scene) return; this.lamps = null; this.world.dispose(); this.scene.traverse((o) => { if (o.geometry && !this.keep?.has(o.geometry)) o.geometry.dispose(); }); this.scene = null; this.race = null; }
-  pose(k) { return { x: k.x, y: k.y, z: k.z, a: k.a, lean: k.lean, th: k.form === 'loop' ? k.th : 0 }; }
+  pose(k) { return { x: k.x, y: k.y, z: k.z, a: k.a, lean: k.lean }; }
   /** Tilt to open ground, tumble with the crash, or swing in a giant's grip. */
   wildPose(k, m, g, a, lean, dt) {
     if (k.tilt && k.out && !k.air) { const [x, y, z] = k.tilt, s = Math.sin(a), c = Math.cos(a), p = Math.atan2(-(x * s + z * c), y) * -1, r = Math.atan2(-(x * c - z * s), y); m.pitch += (p - m.pitch) * Math.min(1, 9 * dt); m.roll += (r - m.roll) * Math.min(1, 9 * dt); g.rotation.set(m.pitch, a - lean, m.roll); }
     if (k.held) { g.rotation.set((k.roll3 ?? 0) * (k.held.t > 0.95 ? 0.5 : 1), a, k.roll3 ?? 0); return; }
     if (k.q) { const Q = (this._q ??= new THREE.Quaternion()); Q.set(...k.q); m.qt ??= new THREE.Quaternion(); if (k.fall > 0) { m.qt.slerp(Q, m.right ? Math.min(1, 30 * dt) : 1); m.right = 1; } else { this._u ??= new THREE.Quaternion(); this._u.setFromEuler(g.rotation); m.right = Math.max(0, m.right - dt * 3.2); const u = 1 - m.right; m.qt.slerp(this._u, u * u); if (m.right <= 0) { k.q = null; return; } } g.quaternion.copy(m.qt); }
   }
-  snapshot() { this.race.karts.forEach((k, i) => { const p = this.karts[i].prev; p.x = k.x; p.y = k.y; p.z = k.z; p.a = k.a; p.lean = k.lean; p.th = k.form === 'loop' ? k.th : 0; }); }
+  snapshot() { this.race.karts.forEach((k, i) => { const p = this.karts[i].prev; p.x = k.x; p.y = k.y; p.z = k.z; p.a = k.a; p.lean = k.lean; }); }
 
   onEvent(e) {
     const f = this.fx, k = e.k, m = k && this.karts[k.id], c = this.cams.filter((q) => q.id === k?.id), shake = (s) => c.forEach((q) => (q.shake = Math.max(q.shake, s)));
@@ -108,14 +108,13 @@ export class View {
     const p = m.prev, x = lerp(p.x, k.x, al), y = lerp(p.y, k.y, al), z = lerp(p.z, k.z, al), a = p.a + wrapAngle(k.a - p.a) * al, lean = lerp(p.lean, k.lean, al), T = k.path, g = m.root; m.pos = m.pos ?? new V(); m.pos.set(x, y, z); m.a = a; if (m.skip) { m.hop = m.flip = 0; return; } // nobody can see this one
     const TT = this.race.track, tm = this.race.time, da = a - k.loc.a, up = (TT.surface(T, k.loc.s + 1.6, k.loc.lat, tm) - TT.surface(T, k.loc.s - 1.6, k.loc.lat, tm)) / 3.2, fly = k.form === 'plane', wet = k.form === 'boat', bank = T.walls ? T.tilt(k.loc.s, k.loc.lat) : T.sample(T.bank, k.loc.s); let tp, tr; if (fly) { tp = clamp(-k.valt * 0.06, -0.4, 0.4) - Math.atan(up) * 0.5; tr = k.st * 0.5; } else if (k.air) { tp = clamp(-k.vy * 0.035, -0.35, 0.35); tr = 0; } else { tp = -Math.atan(up * Math.cos(da) - bank * -Math.sin(da)); tr = Math.atan(bank * Math.cos(da)); }
     m.pitch += (tp - m.pitch) * Math.min(1, 14 * dt); m.roll += (tr - m.roll) * Math.min(1, 14 * dt); g.rotation.order = 'YXZ'; g.position.copy(m.pos); g.rotation.set(m.pitch, a - lean, m.roll);
-    if (k.form === 'loop') { const th = lerp(p.th, k.th, al); m.pitch = -th; m.roll = 0; g.rotation.set(-th, a - lean, 0); } else if (m.pitch < -3.2) m.pitch += Math.PI * 2;
     if (m.hop > 0) { m.hop -= dt; g.position.y += Math.sin(clamp(1 - m.hop / 0.24, 0, 1) * Math.PI) * 0.55; }
     if (k.spin > 0 && !k.q && !k.held) { m.spinA = (m.spinA ?? 0) + dt * 11; g.rotation.y += m.spinA; } else m.spinA = 0;
     m.body.rotation.set(0, 0, 0); if (m.flip > 0) { m.flip -= dt; const u = 1 - clamp(m.flip / 0.55, 0, 1), an = u * Math.PI * 2; if (m.flipKind) m.body.rotation.y = an; else m.body.rotation.x = -an; }
     m.squash = Math.max(0, m.squash - dt * 1.4); const s = m.squash * Math.cos(m.squash * 30), bob = Math.sin(this.time * 38 + k.id) * 0.012; m.body.scale.set(1 + s * 0.5, 1 - s + bob, 1 + s * 0.5); m.body.rotation.z += k.in.steer * 0.05 * (k.drift ? 0.4 : 1); if (k.wob > 0) { const w = Math.min(1, k.wob * 2.2); m.body.rotation.z += Math.sin(k.wob * 15) * 0.55 * w; m.body.rotation.x += Math.cos(k.wob * 11) * 0.22 * w; m.body.rotation.y += Math.sin(k.wob * 9) * 0.3 * w * k.wobD; } /* knocked about in mid-air */
     const sm = k.comet > 0 ? 1.25 : k.slow > 0 && this.race.time > 2 ? 0.72 : 1; g.scale.setScalar(lerp(g.scale.x, sm * SIZE, Math.min(1, 10 * dt)));
     m.wr = (m.wr ?? 0) + (k.v * dt) / (m.r * SIZE); const st = -k.in.steer * 0.42 + lean * 0.8; for (const w of m.front) w.rotation.set(m.wr, st, 0); m.rear.rotation.x = m.wr;
-    if (m.fold) { const form = k.form === 'loop' ? 'kart' : k.form, u = 1 - k.foldT / 0.45, lo = form === 'kart' ? m.sit : form === 'boat' ? 0.5 : 0.52; m.fold.pose(form, u, this.time, clamp(k.v / 30, 0, 1)); for (const q of m.kartOnly) q.visible = form === 'kart'; m.seat = (m.seat ?? m.sit) + (lo - (m.seat ?? m.sit)) * Math.min(1, 12 * dt); m.driver.position.y = m.seat; if (k.foldT > 0) { m.body.rotation.y += form === 'plane' ? 0 : (1 - u) ** 2 * 6.283; g.position.y += Math.sin(u * Math.PI) * 0.5; } if (wet) { m.body.rotation.x += Math.sin(this.time * 3.1 + k.id) * 0.05; m.fold.root.rotation.copy(m.body.rotation); } else m.fold.root.rotation.set(0, 0, 0); }
+    if (m.fold) { const form = k.form === 'shot' || k.form === 'none' ? 'kart' : k.form, u = 1 - k.foldT / FOLD, lo = form === 'kart' ? m.sit : form === 'boat' ? 0.5 : 0.52; m.fold.pose(form, u, this.time, clamp(k.v / 30, 0, 1)); for (const q of m.kartOnly) q.visible = form === 'kart'; m.seat = (m.seat ?? m.sit) + (lo - (m.seat ?? m.sit)) * Math.min(1, 12 * dt); m.driver.position.y = m.seat; if (k.foldT > 0) { m.body.rotation.y += form === 'plane' ? 0 : (1 - u) ** 2 * 6.283; g.position.y += Math.sin(u * Math.PI) * 0.5; } if (wet) { m.body.rotation.x += Math.sin(this.time * 3.1 + k.id) * 0.05; m.fold.root.rotation.copy(m.body.rotation); } else m.fold.root.rotation.set(0, 0, 0); }
     if (m.wing) { const on = fly || (k.form === 'shot' && T.delta(k.loc.s, T.shots[0]?.s1 ?? 0) < 14); m.wk = clamp((m.wk ?? 0) + (on ? dt * 3.2 : -dt * 4), 0, 1); m.wing.visible = m.wk > 0.02; const w = m.wk * m.wk * (3 - 2 * m.wk) * (1 + 0.25 * Math.sin(m.wk * Math.PI)); m.wing.position.set(0, m.sit + 2.35, -0.25); m.wing.scale.setScalar(Math.max(0.02, w)); m.wing.rotation.set(-0.06 + Math.sin(this.time * 2.2 + k.id) * 0.03, 0, Math.sin(this.time * 1.7 + k.id) * 0.05 - k.st * 0.14); }
     if (m.act) { m.actT += dt / (m.act === 'throw' ? 0.38 : 1.1); if (m.actT >= 1) m.act = null; }
     let look = 0; if (!k.drift && k.v > 8) for (const o of this.race.karts) { const g = o.prog - k.prog, l = o.loc.lat - k.loc.lat; if (o !== k && o.path === k.path && Math.abs(g) < 2.6 && Math.abs(l) < 4.5) look = l > 0 ? -1.1 : 1.1; } // glance at whoever is alongside
@@ -159,8 +158,7 @@ export class View {
       pos = new V(m.pos.x - Math.sin(aa) * dd, c.y + hh, m.pos.z - Math.cos(aa) * dd); const T = k.path, gh = T.height(k.loc.s - dd * (back ? -1 : 1), clamp(k.loc.lat, -T.limit, T.limit)); pos.y = Math.max(pos.y, (k.out || (k.held && !k.held.hole) ? race.live.floor(k, pos.x, pos.z) : gh) + 1.4); look = new V(m.pos.x + Math.sin(an) * 5, c.y + 1.2, m.pos.z + Math.cos(an) * 5); if (k.held?.hole) look.set(lerp(look.x, m.pos.x, 0.8), lerp(look.y, m.pos.y + 1, 0.8), lerp(look.z, m.pos.z, 0.8)); /* watch them go */ if (race.state === 'count') { const u = clamp((-race.clock - 0.7) / 2.9, 0, 1); look.lerp(m.pos.clone().add(new V(0, 1, 0)), u); }
     }
     c.up = lerp(c.up ?? 0, k.form === 'shot' && !k.done && !this.attract && !k.lookBack ? 1 : 0, 1 - Math.exp(-5 * dt)); if (c.up > 0.01) { const T = k.path, s = k.loc.s, g = (T.height(s + 2, 0) - T.height(s - 2, 0)) / 4, q = Math.hypot(1, g), b = T.point(s - 7.5 / q, k.loc.lat * 0.8), f = T.point(s + 12 / q, k.loc.lat * 0.6); pos.lerp(new V(b.x - (Math.sin(b.a) * 2.6 * g) / q, b.y + 2.6 / q + 0.8, b.z - (Math.cos(b.a) * 2.6 * g) / q), c.up); look.lerp(new V(f.x, f.y + 1, f.z), c.up); fov = lerp(fov, 78, c.up); } /* fired: right behind, looking along the barrel */
-    // round a loop: the camera rides the same circle just behind, upside down with everybody else
-    { const on = k.form === 'loop' && !k.done && !this.attract; cam.up.set(0, 1, 0); if (on) c.lr = k; c.lk = clamp((c.lk ?? 0) + (on ? dt * 5 : -dt * 5), 0, 1); if (on && c.lk > 0) { const T = k.path, q = k.ring8, u = k.lu + ((this.al ?? 1) - 1) * k.loopV / 60, e = k.lookBack ? -1 : 1, w = 1 - Math.min(1, Math.abs(k.lu - q.round / 2) / (q.round / 2 + 6)), b = T.ride(q, u - 7 * e, k.loff * 0.6, 3.1 - 0.4 * w, (c.r1 ??= {})), f = T.ride(q, u + (2.4 + 3.6 * (1 - w)) * e, k.loff * 0.6, 1, (c.r2 ??= {})), m2 = T.ride(q, u - 1.5 * e, 0, 0, (c.r3 ??= {})), v = c.lk; pos.lerp(new V(b.x, b.y, b.z), v); look.lerp(new V(f.x, f.y, f.z), v); cam.up.set(m2.ux, m2.uy, m2.uz); fov = lerp(fov, 76, v); c.a = m.a; c.y = m.pos.y; } }
+    cam.up.set(0, 1, 0);
     c.shake = Math.max(0, c.shake - dt * 1.4); const s = c.shake * c.shake * 1.6; pos.x += (Math.random() - 0.5) * s; pos.y += (Math.random() - 0.5) * s; c.fov += (fov - c.fov) * Math.min(1, 6 * dt);
     cam.position.copy(pos); cam.lookAt(look); c.bank = lerp(c.bank ?? 0, !this.attract && k.form === 'plane' && !k.done ? -k.st * 0.13 : !this.attract && !k.done && k.path.walls && !k.air ? Math.sign(k.path.sample(k.path.wl, k.loc.s)) * Math.min(0.3, k.path.steep(k.loc.s, k.loc.lat) * 0.42) : 0, Math.min(1, 5 * dt)); if (Math.abs(c.bank) > 1e-3) cam.rotateZ(c.bank); const hf = Math.tan((c.fov * Math.PI) / 360) * (asp >= 1.5 ? 1 : asp >= 1 ? 1.06 : 1.28); cam.fov = (Math.atan(hf) * 360) / Math.PI; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
