@@ -201,3 +201,20 @@ js T.skip(4);N.log("AIR down "+!T.G.race.karts[T.view.cams[0].id].air)
 js T.quick("yeti3",{players:4,sky:"clear"});T.skip(30)
 run 0.1
 shot test5_four
+# the four reworked courses, both ways round, one player and four
+js T.view.eye=null;for(const id of ["surf","dragon","ember","witch"]){T.quick(id,{players:4,sky:"clear"});T.skip(30);T.quick(id,{bot:1,mirror:1});T.skip(30)}
+js {const at=(id,t)=>{T.quick(id,{bot:1,time:id==="surf"?"day":"any",sky:"clear"});T.skip(4.2);const r=T.G.race,k=r.karts[T.view.cams[0].id],K=r.track,s=K.length*t,p=K.point(s,0);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:14,air:false,arc:null,path:K,ms:s,held:null,drift:0,kx:0,kz:0});k.loc.i=K.I(Math.round(s/K.ds));k.loc.s=s;k.loc.lat=0;T.skip(.4)};globalThis.at=at;at("surf",.74)}
+run 0.05
+shot new1_ferris
+js at("dragon",.28)
+run 0.05
+shot new2_pagoda
+js at("ember",.18)
+run 0.05
+shot new3_bones
+js at("witch",.24)
+run 0.05
+shot new4_clock
+js T.home()
+run 0.4
+shot new5_home

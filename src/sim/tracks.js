@@ -3,6 +3,7 @@
 // branches = side roads that leave and rejoin the lap: 'short' cuts a corner on rough ground, 'split' is a full second route. Add a course by adding an entry here.
 import { WILD } from './tracks-wild.js';
 import { remix, banked } from './remix.js';
+import { rework } from './rework.js';
 export const TRACKS = [
   {
     id: 'yeti', name: 'Yeti Peak', place: 'Whistler', blurb: 'Climb the switchbacks, then hang on for the drop.', theme: 'snow', music: 0,
@@ -84,7 +85,7 @@ export const TRACKS = [
     branches: [{"kind":"short","hw":4.5,"belt":0.27,"points":[[146.4,-142.7,11.2],[139.1,-154.9,11],[137.1,-174.5,10.6],[138.3,-199.2,10.1],[140.9,-226.3,9.6],[143,-253.4,9.1],[142.6,-278,8.6],[137.9,-297.7,8],[127,-309.8,7.6],[108,-311.9,7.2],[78.9,-301.5,6.9]],"coins":[{"t":0.456,"lat":0,"n":5}]}],
   },
   ...WILD,
-].map(remix).map(banked);
+].map(remix).map(banked).map(rework);
 /** Grand Prix cups: which courses, in what order. The first keeps its old trophy names in saved games. */
 export const CUPS = [
   { id: 'family', name: 'Family Cup', note: 'The five classic courses', tracks: ['yeti', 'surf', 'jungle', 'dragon', 'robot'] },

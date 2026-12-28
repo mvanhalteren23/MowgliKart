@@ -12,7 +12,7 @@ export const SIZE = 0.8; // karts against the size they were modelled at
 const GRAV = 28, R = 1.25 * SIZE; // kart radius for bumps
 export const TIERS = [{ t: 0.6, boost: 0.75 }, { t: 1.5, boost: 1.3 }, { t: 2.6, boost: 2.1 }];
 /** Drift turning: `hold` with the stick centred, plus or minus `play`. Close it right up or run wide with the stick. */
-export const SLIDE = { hold: 0.94, play: 0.97 };
+export const SLIDE = { hold: 0.94, play: 0.97, ease: 0.64 }; // how hard a slide turns by itself, what leaning into it adds, and what leaning away takes off: never enough to turn it round
 export const blank = () => ({ steer: 0, gas: 0, brake: 0, drift: false, driftP: false, item: false, itemP: false, back: false, fwd: false, g1P: false, g2P: false, one: false, soft: false });
 
 const b_mouth = (P) => P.z0 * 0.8;
@@ -35,7 +35,7 @@ export class Race {
         x: p.x, y: p.y, z: p.z, a: p.a, v: 0, vy: 0, kx: 0, kz: 0, loc: { i: this.track.I(Math.round(s / this.track.ds)), s: this.track.wrap(s), lat, a: p.a }, path: this.track, form: 'kart', foldT: 0, alt: 0, valt: 0, ms: this.track.wrap(s), prog: s, st: 0,
         air: false, airT: 0, trick: 0, hop: 0, drift: 0, driftT: 0, tier: 0, lean: 0,
         boost: 0, boostMul: 1, trail: false, help: 1, spin: 0, safe: 0, crest: 0, bubble: 0, slow: 0, comet: 0, draft: 0, pad: 0,
-        sure: 0, arc: null, iced: 0, tow: 0, wob: 0, wobD: 1, hangT: 0, puffs: 0, slideT: 9, deep: 1, lid: 0, bees: 0, beeT: 0, beeC: 0, mud: 0, slick: 0, tug: 0, vacT: 0, ga: p.a, gear: (e.gear ?? []).map((g) => ({ id: g.id, lv: g.lv, c: START })),
+        sure: 0, lock: 0, held0: 0, arc: null, iced: 0, tow: 0, wob: 0, wobD: 1, hangT: 0, puffs: 0, slideT: 9, deep: 1, lid: 0, bees: 0, beeT: 0, beeC: 0, mud: 0, slick: 0, tug: 0, vacT: 0, ga: p.a, gear: (e.gear ?? []).map((g) => ({ id: g.id, lv: g.lv, c: START })),
         coins: 0, item: null, uses: 0, roll: 0, rank: i + 1, lap: 0, lapStart: 0, lapTimes: [], done: false, finish: 0, revT: 0, wrong: 0, off: false, wall: 0, stuck: 0,
         ai: { off: (this.rnd() - 0.5) * 5, wob: this.rnd() * 9, skill: cls.ai * (1.012 - 0.0065 * this.rnd() * i), use: 0, take: null, ask: {}, ...{ per: e.driver.ai ?? {} } },
       };
@@ -164,11 +164,15 @@ export class Race {
       if (k.air) { if (!k.trick && k.airT > 0.02) { k.trick = 1; this.emit('trick', k); } }
       else if (!k.drift && k.hop <= 0) { k.hop = 0.24; this.emit('hop', k); }
     }
-    // A slide waits until the steering has clearly settled on a side, then builds up over half a second from ordinary steering into the full drift,
-    // and early on it can still be steered out of. Phones and tilting (`soft`) take a little longer over it: a thumb wanders.
-    if (!inp.drift || k.drift) k.sure = 0; else k.sure = k.sure * st < 0 ? 0 : k.sure + st * dt;
-    if (k.drift && k.slideT < (inp.soft ? 0.6 : 0.4) && st * k.drift < (inp.soft ? -0.35 : -0.5)) { k.drift = 0; k.driftT = 0; k.tier = 0; k.sure = 0; }
-    if (inp.drift && !k.drift && !k.air && !fly && !k.slick && k.hop <= 0.06 && Math.abs(st) > 0.35 && Math.abs(k.sure) > (inp.soft ? 0.11 : 0.045) && k.v > this.cls.speed * 0.42 && !k.spin && !k.off) { k.drift = Math.sign(st); k.driftT = 0; k.slideT = 0; k.slide = inp.soft ? 0.5 : 0.95; k.tier = 0; k.flow = 0; this.emit('drift', k); }
+    // Phones and tilting (`soft`): a thumb wanders, so the slide waits until the steering has settled on a side, and early on it can still be steered out of.
+    // On a controller the side is settled the moment the button goes down, from where the stick is, and holds until the button is let go: leaning the other way
+    // opens the line up but never turns the slide round. A light touch the wrong way in front of a clear bend counts as meaning the bend.
+    if (!inp.drift) { k.lock = 0; k.held0 = 0; k.sure = 0; } else { k.held0 += dt; if (k.drift) k.sure = 0; else k.sure = k.sure * st < 0 ? 0 : k.sure + st * dt; }
+    if (inp.soft) {
+      if (k.drift && k.slideT < 0.6 && st * k.drift < -0.35) { k.drift = 0; k.driftT = 0; k.tier = 0; k.sure = 0; }
+      k.lock = k.drift || (Math.abs(st) > 0.35 && Math.abs(k.sure) > 0.11 && k.hop <= 0.06 ? Math.sign(st) : 0);
+    } else if (inp.drift && !k.lock && !k.air && !fly && !k.spin && Math.abs(want) > (k.held0 < 0.02 ? 0.15 : 0.3)) { const b = k.path.sample(k.path.k, k.path.wrap ? k.path.wrap(k.loc.s + 12) : k.loc.s + 12); k.lock = Math.abs(want) < 0.5 && Math.abs(b) > 0.01 && b * want < 0 ? Math.sign(b) : Math.sign(want); }
+    if (k.lock && !k.drift && !k.air && !fly && !k.slick && k.held0 > 0.1 && k.slideT > 0.3 && st * k.lock > (k.held0 < 0.25 ? -2 : -0.35) && k.v > this.cls.speed * 0.42 && !k.spin && !k.off) { k.drift = k.lock; k.driftT = 0; k.slideT = 0; k.slide = inp.soft ? 0.5 : 0.95; k.tier = 0; k.flow = 0; this.emit('drift', k); }
     if (k.drift) {
       { // a good line: sliding the way the road goes, pointing along it, on the inside half. The better it is held, the faster the boost builds
         const P = k.path, bend = P.sample(P.k, k.loc.s + 6) * k.drift, on = clamp((bend - 0.002) / 0.008, 0, 1), along = clamp(1.5 - Math.abs(wrapAngle(k.a - k.loc.a)) / 0.3, 0, 1), inside = clamp(0.55 + (k.loc.lat * k.drift) / P.HW(k.loc.s), 0, 1); k.flow = (k.flow ?? 0) + (on * along * (0.35 + 0.65 * inside) - (k.flow ?? 0)) * Math.min(1, 5 * dt); }
@@ -179,9 +183,9 @@ export class Race {
         k.drift = 0; k.tier = 0; k.driftT = 0;
       }
     }
-    let turn = 0; k.slideT += dt; const ease = clamp(k.slideT / (inp.soft ? 0.55 : 0.34), 0, 1), deep = !k.drift ? 1 : inp.soft ? clamp(0.15 + ease, 0, 1) : 0.22 + 0.78 * ease * ease * (3 - 2 * ease); /* the back end snaps out at once, the line follows a third of a second later */ k.deep = deep;
-    if (k.drift) turn = inp.soft ? k.drift * 0.86 + st * 0.94 : k.drift * SLIDE.hold + st * SLIDE.play;
-    if (!k.drift) { turn = st * lerp(2.3, 1.3, clamp(sp, 0, 1)) * clamp(sp * 5, 0, 1); if (!k.air && !boosting && sp > 0.8 && Math.abs(st) > 0.75) k.v -= 2.4 * dt; } else if (deep < 1) turn = lerp(st * lerp(2.3, 1.3, clamp(sp, 0, 1)), turn, deep); // full lock scrubs a little speed: long bends are for drifting
+    let turn = 0; k.slideT += dt; const ease = clamp(k.slideT / (inp.soft ? 0.55 : 0.26), 0, 1), deep = !k.drift ? 1 : inp.soft ? clamp(0.15 + ease, 0, 1) : 0.35 + 0.65 * ease * ease * (3 - 2 * ease); /* the back end snaps out at once, the line follows a quarter of a second later */ k.deep = deep;
+    if (k.drift) turn = inp.soft ? k.drift * 0.86 + st * 0.94 : k.drift * SLIDE.hold + st * (st * k.drift < 0 ? SLIDE.ease : SLIDE.play);
+    if (!k.drift) { turn = st * lerp(2.3, 1.3, clamp(sp, 0, 1)) * clamp(sp * 5, 0, 1); if (!k.air && !boosting && sp > 0.8 && Math.abs(st) > 0.75) k.v -= 2.4 * dt; } else if (deep < 1) turn = lerp((st * k.drift < 0 && !inp.soft ? 0 : st) * lerp(2.3, 1.3, clamp(sp, 0, 1)), turn, deep); // full lock scrubs a little speed: long bends are for drifting
     if (fly) turn = st * 1.75; else if (boat && !k.drift) turn *= 1.12;
     turn *= k.stat.turn * Math.sqrt(this.cls.speed / 30) * (k.air ? (this.grav < 20 ? 0.8 : 0.5) : 1) * (0.35 + 0.65 * gr);
     if (k.slick > 0) turn = turn * 0.55 + k.swing * Math.sin((k.slick + 0.4) * 5.2) * 0.9; // on oil the wheel does little and the back end swings about
@@ -438,9 +442,9 @@ export class Race {
         if (d < 2.4 && t.lid > 0 && !(t.safe > 0)) { reflect(this, q, t); continue; }
         if (d < 2.4) { this.hit(t, q.by, 'hen'); for (const o of this.karts) if (o !== t && o !== q.by && Math.hypot(o.x - t.x, o.z - t.z) < 7) this.hit(o, q.by, 'hen'); q.life = 0; this.emit('burst', t, { kind: 'hen' }); } continue;
       }
-      const lazy = this.domes.length && slowed(this, q, q.by) ? 0.35 : 1; if (q.wx !== undefined) { if (!this.ricochet(q, dt * lazy)) continue; } else this.roll(q, q.v * dt * lazy); const P = q.path;
+      const lazy = this.domes.length && slowed(this, q, q.by) ? 0.35 : 1; if (q.wx !== undefined) { if (!this.ricochet(q, dt * lazy)) continue; } else { const o = q.kind === 'missile' ? q.tgt : null, g = o ? o.prog - q.prog : 99; /* it waits under somebody who is in the air instead of shooting past */ this.roll(q, (o && !o.done && g > -4 && g < 5 && o.y - q.y > 1.6 ? Math.min(q.v, Math.max(8, o.v + g)) : q.v) * dt * lazy); } const P = q.path;
       if (q.wx !== undefined) { /* already moved */ } else if (!q.tgt && q.kind !== 'missile') { q.lat += q.vl * dt; if (q.lane !== undefined) q.lat = clamp(q.lane + Math.sin(q.age * 2.6 + q.id * 1.7) * 0.8, 1 - P.hw, P.hw - 1); const L = P.limit - 1; if (Math.abs(q.lat) > L) { q.lat = clamp(q.lat, -L, L); q.vl *= -0.8; q.bounce = (q.bounce ?? 0) + 1; if (q.bounce > 4) q.life = 0; } }
-      else if (q.tgt && !q.tgt.done) { const g = q.tgt.prog - q.prog; q.lat += clamp((g < 30 && q.tgt.path === P ? q.tgt.loc.lat : P.sample(P.line, q.s)) - q.lat, -12 * dt, 12 * dt); if (g * Math.sign(q.v) < -8) q.life = 0; }
+      else if (q.tgt && !q.tgt.done) { const g = q.tgt.prog - q.prog; q.lat += clamp((g < 30 && q.tgt.path === P ? q.tgt.loc.lat : P.sample(P.line, q.s)) - q.lat, -(g < 14 ? 24 : 12) * dt, (g < 14 ? 24 : 12) * dt); if (g * Math.sign(q.v) < -8) q.life = 0; }
       else { q.lat += clamp(P.sample(P.line, q.s) - q.lat, -8 * dt, 8 * dt); q.life = Math.min(q.life, 3); }
       const p = P.point(q.s, q.lat); if (q.wx === undefined) { q.x = p.x; q.z = p.z; q.a = p.a; } q.y = p.y;
       const high = q.kind === 'hen' && (!q.tgt || q.tgt.prog - q.prog > 26); q.up = (q.up ?? 0) + ((high ? 4.5 : 0) - (q.up ?? 0)) * Math.min(1, 5 * dt); // the hen flies over everyone until she reaches the leader

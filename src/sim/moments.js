@@ -25,7 +25,7 @@ export function stage(T, def, rnd = Math.random) {
   if (def.water) { const z = T.zones.find((q) => q.form === 'boat'); return z ? (z.s0 + z.s1) / 2 : null; }
   for (const strict of [2, 1, 0]) {
     for (let s = T.length * 0.22; s < T.length * 0.93 - len; s += 6) {
-      let bad = 0, ok = true; for (let u = def.pads ? -12 : -34; u <= len + (def.pads ? 0 : 26) && ok; u += 6) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.odd(s + u, 6) || T.wl[i]) ok = false; bad += Math.abs(T.k[i]); if (u >= -12 && u <= len && Math.abs(T.k[i]) > (def.pads ? 0.05 : strict ? 0.016 : 0.03)) ok = false; }
+      let bad = 0, ok = true; for (let u = def.pads ? -12 : -34; u <= len + (def.pads ? 0 : 26) && ok; u += 6) { const i = T.I(Math.round((s + u) / T.ds)); if (T.near[i].length || T.taken(s + u, 6) || T.wl[i]) ok = false; bad += Math.abs(T.k[i]); if (u >= -12 && u <= len && Math.abs(T.k[i]) > (def.pads ? 0.05 : strict ? 0.016 : 0.03)) ok = false; }
       if (!ok) continue; const clear = (l, a, b) => l.every((o) => { const d = T.delta(s, o.s0 ?? o.s); return d < -a || d > len + b; }); if (!clear(T.ramps, 40, 34) || !clear(T.jets, 16, 24) || !clear(T.trains, 24, 24) || !clear(T.doors, 20, 20) || !clear(T.goo, 24, 24)) continue;
       if (strict && !clear(T.hazards, 14, 26)) continue; if (strict > 1 && (!clear(T.rows.filter((r) => r.path === T), 5, 6) || !clear(T.pads.filter((p) => p.path === T), 8, 12))) continue; out.push([bad, s]);
     }
@@ -36,7 +36,7 @@ export function stage(T, def, rnd = Math.random) {
 export class Moment {
   constructor(live, theme) {
     theme = AS[theme] ?? theme; const T = (this.T = live.T), d = (this.def = MOMENTS[theme]); this.live = live; this.race = live.race; this.id = theme; this.t = -1; this.bombs = []; this.pads = []; this.s = d ? stage(T, d, live.rnd) : null; if (this.s === null) return;
-    this.side = live.rnd() < 0.5 ? -1 : 1; this.len = d.ramp?.[0] ?? 0; this.end = this.len + (d.after?.len ?? 0); if (d.ramp) this.bump = { s: T.wrap(this.s), len: d.ramp[0], h: d.ramp[1], lat: this.side * T.hw * 0.52, w: T.hw * 0.5 + 1, k: 0 }; this.gap = -this.side * T.hw * 0.55;
+    this.side = live.rnd() < 0.5 ? -1 : 1; this.len = d.ramp?.[0] ?? 0; this.end = this.len + (d.after?.len ?? 0); if (d.ramp) this.bump = { s: T.wrap(this.s), len: d.ramp[0], h: d.ramp[1], lat: this.side * T.HW(this.s) * 0.52, w: T.HW(this.s) * 0.5 + 1, k: 0 }; this.gap = -this.side * T.HW(this.s) * 0.55;
     const p = T.point(this.s, this.bump?.lat ?? 0); this.x = p.x; this.y = p.y; this.z = p.z; this.a = p.a;
   }
   /** The lap on which it happens: the last one, or in the book the page it belongs to. */
@@ -46,14 +46,14 @@ export class Moment {
     if (this.t < 0) { const far = 30 + race.cls.speed * d.warn, near = far * 0.55; for (const k of [race.order?.find((q) => !q.done), ...race.karts.filter((q) => q.human >= 0)]) if (k && !k.done && this.due(k)) { const g = T.delta(k.ms, this.s); if (g > near && g < far) { this.t = 0; race.emit('moment', null, { id: this.id, name: d.name, line: d.line, s: this.s, x: this.x, y: this.y, z: this.z }); break; } } if (this.t < 0) return; }
     const was = this.t; this.t += dt; const u = this.t - d.warn;
     if (was < d.warn && u >= 0) this.blow(); if (u < 0) return; if (this.bump) this.bump.k = clamp(u / 0.45, 0, 1);
-    if (d.pads) for (let i = this.pads.length; i < d.pads && u > i * 0.24; i++) { const s = T.wrap(this.s + i * 10), lat = Math.sin(i * 1.15) * T.hw * 0.5, p = T.point(s, lat), q = { path: T, s, lat, x: p.x, y: p.y, z: p.z, a: p.a, new: this.t }; this.pads.push(q); T.pads.push(q); race.emit('newpad', null, { x: p.x, y: p.y, z: p.z }); }
+    if (d.pads) for (let i = this.pads.length; i < d.pads && u > i * 0.24; i++) { const s = T.wrap(this.s + i * 10), lat = Math.sin(i * 1.15) * T.HW(this.s) * 0.5, p = T.point(s, lat), q = { path: T, s, lat, x: p.x, y: p.y, z: p.z, a: p.a, new: this.t }; this.pads.push(q); T.pads.push(q); race.emit('newpad', null, { x: p.x, y: p.y, z: p.z }); }
     if (d.bombs && u < d.bombs[0]) { this.next = (this.next ?? 0.4) - dt; if (this.next < 0) { this.next = d.bombs[1] * (0.7 + 0.6 * this.live.rnd()); this.aim(); } }
     for (const b of this.bombs) { b.t -= dt; if (b.t > 0) continue; b.gone = true; race.emit('drop', null, { x: b.x, y: b.y, z: b.z, id: this.id }); for (const k of race.karts) if (Math.hypot(k.x - b.x, k.z - b.z) < 2.5 && Math.abs(k.y - b.y) < 2.5) k.assist === 'little' ? (k.v *= 0.7) : race.hit(k, null, 'stone', b); } this.bombs = this.bombs.filter((b) => !b.gone);
     const a = d.after; if (a) for (const k of race.karts) { if (k.path !== T || k.air || k.held || k.fall > 0 || k.done) continue; const g = T.delta(this.s, k.loc.s); if (g < this.len || g > this.end || Math.abs(k.loc.lat - this.bump.lat) > this.bump.w) continue;
       if (a.hot && k.assist !== 'little') { race.hit(k, null, 'jet'); continue; } const lim = race.cls.speed * (k.assist === 'little' ? 0.8 : a.slow ?? 0.6) * (k.boost > 0 || k.comet > 0 ? 1.7 : 1); if (k.v > lim) k.v -= (k.v - lim) * 4 * dt; const c = Math.cos(k.loc.a), n = Math.sin(k.loc.a), q = -this.side * (a.push ?? 2) * 6 * dt; k.kx -= c * q; k.kz += n * q; } // everything behind the ramp nudges you back to the open side
   }
   /** A marked spot on the road a little way in front of somebody, a second and a half before something lands on it. */
-  aim() { const T = this.T, r = this.live.rnd, l = this.race.karts.filter((k) => !k.done && k.path === T && k.form === 'kart'); if (!l.length) return; const k = l[Math.floor(r() * l.length)], s = T.wrap(k.loc.s + Math.max(8, k.v) * 1.5 + r() * 22), lat = (r() - 0.5) * 1.7 * T.hw; if (T.form(T, s) !== 'kart') return; const p = T.point(s, lat); this.bombs.push({ s, lat, x: p.x, y: p.y, z: p.z, t: 1.6, r: 2.5, n: (this.n = (this.n ?? 0) + 1) }); }
+  aim() { const T = this.T, r = this.live.rnd, l = this.race.karts.filter((k) => !k.done && k.path === T && k.form === 'kart'); if (!l.length) return; const k = l[Math.floor(r() * l.length)], s = T.wrap(k.loc.s + Math.max(8, k.v) * 1.5 + r() * 22), lat = (r() - 0.5) * 1.7 * T.HW(this.s); if (T.form(T, s) !== 'kart') return; const p = T.point(s, lat); this.bombs.push({ s, lat, x: p.x, y: p.y, z: p.z, t: 1.6, r: 2.5, n: (this.n = (this.n ?? 0) + 1) }); }
   blow() {
     const { T, race, def: d } = this; race.emit('moment2', null, { id: this.id, x: this.x, y: this.y, z: this.z, s: this.s });
     for (const k of race.karts) { if (k.path !== T || k.done || k.held || k.fall > 0) continue; const g = T.delta(this.s, k.loc.s);

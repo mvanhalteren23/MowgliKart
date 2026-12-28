@@ -112,7 +112,7 @@ export class Track extends Path {
     this.chapters = def.chapters ?? [{}]; this.chapter = 0; this.swellAmp = this.chapters[0].swell ?? 0; const zones = (P, l) => (P.zones = (l ?? []).map((f) => ({ s0: f.a * P.length, s1: f.b * P.length, form: f.form }))); zones(this, def.folds);
     this.near = Array.from({ length: this.n }, () => []);
     this.branches = (def.branches ?? []).map((d, id) => this.join(d, id, flip(d.points), m)); for (const b of this.branches) { zones(b, b.def.folds); b.in = b.def.in; }
-    for (const [i, h] of (def.hazards ?? []).entries()) this.hazards[i].amp = h.amp * m; if (def.test) new Stunts(this, def, m);
+    for (const [i, h] of (def.hazards ?? []).entries()) this.hazards[i].amp = h.amp * m; this.busy = []; if (def.test || def.stunts) new Stunts(this, def, m);
     this.boxes = this.rows.flatMap((r) => r.boxes);
     this.rings = [...[this, ...this.branches].filter((P) => !P.loft).flatMap((P) => P.ramps.map((r) => ({ path: P, s: r.s + r.len + 9, lat: 0, up: 3.9 }))), ...(def.jelly ?? []).map((j) => ({ path: this, s: at(j.t) + 11, lat: j.lats[Math.floor(j.lats.length / 2)] * m, up: 2.9 }))].map((r) => ({ ...r, off: 0 })); // gold rings hang over every jump
     for (const [P, l] of [[this, def.hoops], ...this.branches.map((b) => [b, b.def.hoops])]) for (const h of l ?? []) this.rings.push({ path: P, s: h.t * P.length, lat: h.lat * m, up: h.up, off: 0, fly: true, in: h.in }); // hoops to steer a paper plane through
@@ -143,6 +143,8 @@ export class Track extends Path {
   deck(s) { for (const d of this.breaks) if (s > d.s0 && s < d.s1) return d; return null; }
   /** Not an ordinary bit of road: indoors, in the sky or in the air (with `m` metres to spare). */
   odd(s, m = 0) { s = this.wrap(s); for (const l of [this.zones, this.rooms, this.skies, this.loops, this.breaks, this.floods]) for (const z of l) if (s > z.s0 - m && s < z.s1 + m) return z; return null; }
+  /** Spoken for: `odd`, or one of the course's own stunts stands here. */
+  taken(s, m = 0) { s = this.wrap(s); const z = this.odd(s, m); if (z) return z; for (const q of this.busy) { const a = this.delta(q.s0, s), n = q.s1 - q.s0; if (a > -m && a < n + m) return q; } return null; }
   /** The banked wall beside this spot, with `m` metres to spare; side 0 = either side. */
   bowl(s, side = 0, m = 0) { s = this.wrap(s); for (const q of this.bowls) if (s > q.s0 - m && s < q.s1 + m && (!side || q.side === side)) return q; return null; }
   row(path, s, n) { const w = this.def.widths ? path.HW(s) : path.hw; if (this.def.widths && path === this) n = clamp(Math.round(w / 1.9), 3, 6); return { path, s, boxes: Array.from({ length: n }, (_, i) => ({ path, s, lat: ((i + 0.5) / n - 0.5) * 1.76 * w, off: 0 })) }; }

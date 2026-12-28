@@ -51,7 +51,7 @@ export function think(race, k, inp, dt, quiet = false) {
 
   const bend = (d) => { const [Q, q] = race.ahead(k, d); return Q.sample(Q.k, q); }, c = bend(14), c2 = bend(34), eager = per.drift ?? 1;
   if (k.form === 'plane') { /* no drifting up here */ } else if (k.drift) {
-    inp.steer = clamp((err * 3.4 * 1.32 - k.drift * SLIDE.hold) / SLIDE.play, -1, 1);
+    { const w = err * 3.4 * 1.32 - k.drift * SLIDE.hold; inp.steer = clamp(w / (w * k.drift < 0 ? SLIDE.ease : SLIDE.play), -1, 1); }
     inp.drift = !(err * k.drift < -0.13 || (Math.abs(c) < 0.006 && Math.abs(bend(5)) < 0.009));
   } else {
     const dir = Math.sign(c), go = Math.abs(c) > 0.0125 / eager && c * c2 > 0 && Math.abs(c2) > 0.008 / eager && k.v > race.cls.speed * 0.6 && !k.air && Math.sign(err) === dir && Math.abs(k.loc.lat) < P.HW(s) - 1.5 && !k.also && !P.loft && !P.def?.ledge && !k.done && !ai.wall;
