@@ -1,8 +1,8 @@
 // A kart that is hit in the air must rock about, keep its speed, be able to drive on, and always come down. On every course there is, whatever hits it.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Race, blank, HANG } from '../src/sim/race.js'; import { TRACKS } from '../src/sim/tracks.js'; import { WILDSIDE } from '../src/sim/tracks2.js'; import { TESTS } from '../src/sim/tracks-test.js'; import { PAGES } from '../src/sim/pages.js'; import { ARENAS, Battle, brawl, flyShots } from '../src/sim/modes.js';
+import { Race, blank, HANG } from '../src/sim/race.js'; import { TRACKS } from '../src/sim/tracks.js'; import { WILDSIDE } from '../src/sim/tracks2.js'; import { TESTS } from '../src/sim/tracks-test.js'; import { HOME } from '../src/sim/tracks-home.js'; import { PAGES } from '../src/sim/pages.js'; import { ARENAS, Battle, brawl, flyShots } from '../src/sim/modes.js';
 import { Live } from '../src/sim/live.js'; import { KARTS, DRIVERS, CLASSES, ITEMS } from '../src/sim/roster.js'; import { drawn } from './drawn.mjs';
-const ALL = [...TRACKS, ...WILDSIDE, ...TESTS, ...PAGES, ...drawn()], HELP = ['off', 'smart', 'little'], W = ['light', 'medium', 'heavy'].map((w) => DRIVERS.find((d) => d.w === w));
+const ALL = [...TRACKS, ...WILDSIDE, ...TESTS, ...HOME, ...PAGES, ...drawn()], HELP = ['off', 'smart', 'little'], W = ['light', 'medium', 'heavy'].map((w) => DRIVERS.find((d) => d.w === w));
 /** Every reason the rules ever give for a hit: items, gadgets, hazards of every course, bosses, explosions. */
 const WHY = ['missile', 'stone', 'snow', 'hen', 'sheep', 'boom', 'bang', 'potato', 'bee', 'comet', 'jet', 'train', 'log', 'pot', 'foot', 'icicle', 'geyser', 'yeti', 'crab', 'hit'];
 const make = (def, assist, driver = DRIVERS[0], n = 1, extra, moments = false) => { const r = new Race({ def, cls: CLASSES[1], seed: 5, entries: Array.from({ length: n }, (_, i) => ({ kart: KARTS[0], driver, human: i ? -1 : 0, assist: i ? 'off' : assist })) }); if (extra) { r.extra = extra(r); r.mind = brawl; r.fly = flyShots; } r.live = new Live(r, { sky: 'clear', moments }); while (r.state !== 'race') r.step([blank()]); return r; };

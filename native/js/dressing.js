@@ -4,6 +4,7 @@ const sin = Math.sin, cos = Math.cos;
 /** Road two colours, kerb, two colours of frame, two colours of lights, road finish, frame finish. */
 export const DRESS = {
   snow: { road: ['#c4e8fa', '#9fd2f0'], kerb: '#ffffff', beam: ['#e8432e', '#ffffff'], bulb: ['#7fe3ff', '#ffffff'], f: 'ice', bf: 'metal' },
+  coast: { road: ['#5a6478', '#6b768a'], kerb: '#ffffff', beam: ['#2f7d5a', '#f0f2f0'], bulb: ['#ffd24a', '#ffffff'], f: 'block', bf: 'wood' },
   beach: { road: ['#2f9fd6', '#46bfe6'], kerb: '#ffffff', beam: ['#ffc23a', '#ff8a3a'], bulb: ['#ff7ab8', '#ffe45c'], f: 'smooth', bf: 'wood' },
   robot: { road: ['#5b6675', '#6d7a8b'], kerb: '#f5b81f', beam: ['#e8432e', '#c9321f'], bulb: ['#4cc9ff', '#ff5c5c'], f: 'metal', bf: 'metal' },
   candy: { road: ['#3d2230', '#54303f'], kerb: '#ff6fb1', beam: ['#ffffff', '#ff4f74'], bulb: ['#ffe45c', '#7dffb0'], f: 'smooth', bf: 'smooth' },

@@ -1,5 +1,6 @@
 // The Wild Side courses: everything enormous you drive through. Tunnels, halls and roads in the sky are swept along the road itself, so they fit any bend;
 // doors, creatures and furniture come from Blender (art/side.py) and are set along them.
+import { HOMEROOM, HOMEHULL, HOMEIN } from './home.js';
 import * as THREE from 'three';
 import { has, part } from './models3d.js';
 import { model } from './scenery.js';
@@ -35,15 +36,17 @@ const ROOM = {
   brain: { W: 4.5, H: 15, sh: 0.95, round: 0, floor: ['#5b6675', '#526070', 'metal', '#3f4c60', '#394558', 'metal', '#ffe27a'], wall: [[0, '#3b4658', 'metal'], [1.6, '#e8432e', 'metal'], [2.2, '#6d7c90', 'metal'], [10, '#56657a', 'metal'], [13, '#465366', 'metal']], hull: 'head', ribs: [12, '#8d9bae', 0.5] },
   leg: { W: 1.6, H: 10, sh: 0.9, floor: ['#5b6675', '#526070', 'metal', '#3f4c60', '#394558', 'metal', '#ffe27a'], wall: [[0, '#d23a28', 'metal'], [4, '#f0f2f5', 'metal'], [6, '#d23a28', 'metal'], [8.6, '#b83020', 'metal']], hull: 'leg', ribs: [8, '#f5b81f', 0.4] },
   factory: { W: 4.6, H: 13, sh: 0.62, floor: ['#fff0dc', '#ffd9e6', 'tile', '#8a4a2c', '#7e4126', 'smooth', '#ffffff'], wall: [[0, '#ff8fbe', 'tile'], [2.4, '#fff3e2', 'tile'], [3, '#ffd3e6', 'plaster'], [10, '#fff3e2', 'smooth'], [10.8, '#c98a5a', 'smooth']], hull: 'factory', ribs: [14, '#ffffff', 0.35] },
+  ...HOMEROOM,
   mine: { W: 1.6, H: 9, sh: 0.8, round: 1, floor: ['#8a5a36', '#7d5030', 'soil', '#6d4a30', '#634228', 'soil', '#d9a441'], wall: [[0, '#8f5a34', 'rock'], [3, '#a8683a', 'rock'], [6.5, '#7a4c2c', 'rock']], hull: 'canyon', rails: true },
 };
 const SKY = {
   star: { floor: null }, dragon: { floor: ['#d8922c', '#c67f22', 'tile', '#1a7f68', '#1f927a', 'tile', '#ffe08a'] }, rope: { floor: ['#6d4a2c', '#5f3f25', 'wood', '#9a6d40', '#8a5f36', 'wood', null] }, slide: { floor: ['#ffd23a', '#ffc21a', 'smooth', '#2f9be8', '#2388d6', 'smooth', '#ffffff'] },
   wafer: { floor: ['#e8b878', '#d9a560', 'smooth', '#f0c98c', '#dcae6c', 'smooth', '#ff6fb1'] }, trestle: { floor: ['#6d4a2c', '#5f3f25', 'wood', '#8f6238', '#7d5430', 'wood', null], rails: true },
 };
-const HULL = { house: ['#4b4468', 'wood', '#2c2346', 'tile'], snow: ['#e8f3fc', 'snow', '#ffffff', 'snow'], sand: ['#c9a878', 'rock', '#e2c898', 'sand'], temple: ['#767d6b', 'block', '#8f957f', 'block'], head: ['#b9c4d0', 'metal', '#d5dde6', 'metal'], leg: ['#c9321f', 'metal', '#e8503a', 'metal'], factory: ['#e8649c', 'block', '#fff3e2', 'smooth'], canyon: ['#b4562c', 'rock', '#d67f46', 'rock'], snake: ['#b98a4c', 'tile', '#e8c484', 'tile'], palace: ['#5fb0ea', 'ice', '#7a4fd0', 'ice'] };
+const HULL = { ...HOMEHULL, house: ['#4b4468', 'wood', '#2c2346', 'tile'], snow: ['#e8f3fc', 'snow', '#ffffff', 'snow'], sand: ['#c9a878', 'rock', '#e2c898', 'sand'], temple: ['#767d6b', 'block', '#8f957f', 'block'], head: ['#b9c4d0', 'metal', '#d5dde6', 'metal'], leg: ['#c9321f', 'metal', '#e8503a', 'metal'], factory: ['#e8649c', 'block', '#fff3e2', 'smooth'], canyon: ['#b4562c', 'rock', '#d67f46', 'rock'], snake: ['#b98a4c', 'tile', '#e8c484', 'tile'], palace: ['#5fb0ea', 'ice', '#7a4fd0', 'ice'] };
 
 export class Rooms {
+  Sheet = Sheet; HR = ROOM.ferry;
   constructor(T, theme, def, plot, life) {
     Object.assign(this, { T, theme, def, plot, life }); this.L = T.limit; this.lamps = []; this.go = []; this.r = rng(def.id.length * 31 + 5); this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
     for (const z of T.rooms) this.room(z); for (const z of T.skies) this.sky(z); if (T.stunts) { this.raw = true; /* from here on places are real metres */ stuntArt(this); } else this[theme]?.(); if (def.sprint) this.finish();
@@ -226,7 +229,8 @@ export class Rooms {
   /** The end of a sprint: an arch, a painted line and a crowd's worth of paper. */
   finish() { const T = this.T, s = this.def.sprint * T.length, p = T.point(s, 0), w = this.L + 0.8, S = new Sheet(); for (const e of [-1, 1]) this.plot.one('tower.0', p.x - cos(p.a) * w * e, p.y, p.z + sin(p.a) * w * e, p.a); this.plot.one('beam.0', p.x, p.y, p.z, p.a, 1, 1, K.scene, w * 2); for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { const q = T.point(s + j * 1.05, -T.hw + ((i + 0.5) * T.hw) / 8); S.box(q.x, q.y + 0.045, q.z, q.a, T.hw / 16, 0.02, 0.52, { c: (i + j) % 2 ? '#1d1f26' : '#ffffff' }); } S.send(K.scene, 0); for (const d of [-34, -20, -6, 12, 26]) for (const e of [-1, 1]) { const q = this.at(s + d, e * (this.L + 3)); this.plot.one('seats.0', q.x, q.y - 0.02, q.z, q.a + (e > 0 ? PI : 0)); } this.go.push((t, dt, fx, near) => { if (dt && near(p.x, p.z) < 70 && Math.random() < 0.7) fx.puff(p.x + (Math.random() - 0.5) * 26, p.y + 9 + Math.random() * 4, p.z + (Math.random() - 0.5) * 26, { color: ['#ffd21f', '#e8432e', '#3fd0ff', '#59b33c', '#ff6fb1'][Math.floor(Math.random() * 5)], size: 0.26, life: 2.6, spread: 2, g: 2.4, drag: 1 }); }); }
 
-  draw(t, dt, fx, d, eyes, karts) { this.d = d; this.eyes = eyes; const near = (x, z) => { let m = 1e9; for (const k of karts) m = Math.min(m, Math.hypot(k.x - x, k.z - z)); return m; }; for (const f of this.go) f(t, dt, fx, near, d.light); }
+  draw(t, dt, fx, d, eyes, karts) { this.karts = karts; this.d = d; this.eyes = eyes; const near = (x, z) => { let m = 1e9; for (const k of karts) m = Math.min(m, Math.hypot(k.x - x, k.z - z)); return m; }; for (const f of this.go) f(t, dt, fx, near, d.light); }
 }
+Object.assign(Rooms.prototype, HOMEIN);
 const L0 = (r) => r.T.limit, T0 = (r, s) => r.T.wrap(s);
 void model;

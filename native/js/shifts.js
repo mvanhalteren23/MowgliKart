@@ -14,7 +14,7 @@ const DECK = {
   witch: { top: ['#6f5a78', '#5f4c68'], f: 'wood', side: '#3b2d44', crack: '#1f1626', rail: ['#5e4a66', '#ff9d2e'], under: '#3f9a2a', glow: 0.8, dust: ['#9dff5a', '#6d5a82'] },
   canyon: { top: ['#b67c45', '#a56c3a'], f: 'wood', side: '#6d4526', crack: '#3a2414', rail: ['#8a5a34', '#6f4526'], under: '#4a9ab0', dust: ['#e0b078', '#a8743f'] },
 };
-const FLOOD = { beach: '#3fd0d8', jungle: '#3fae8a', night: '#3f86c8', robot: '#38e0f0', candy: '#ff7ab8', witch: '#7fd84a', snow: '#7fd0f0' };
+const FLOOD = { beach: '#3fd0d8', coast: '#2f8fb0', jungle: '#3fae8a', night: '#3f86c8', robot: '#38e0f0', candy: '#ff7ab8', witch: '#7fd84a', snow: '#7fd0f0' };
 const RING = { a: 0, b: 0 }, HP = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), W = [1, 1, 1];
 /** A swimming ring in two halves, so that one half can take the colour of the kart. Sent once. */
 export function shiftShapes() { for (const [k, o] of [['a', 0], ['b', 1]]) { const S = new Sheet(), n = 48, m = 12, pt = (i, j) => { const u = (i / n) * 6.2832, v = (j / m) * 6.2832, r = 0.42 * Math.cos(v), y = 0.4 * Math.sin(v); return [[Math.cos(u) * (1.42 + r), y + 0.42, Math.sin(u) * (2.0 + r)], [Math.cos(u) * Math.cos(v), Math.sin(v), Math.sin(u) * Math.cos(v)]]; }; for (let i = 0; i < n; i++) { if (Math.floor(i / 6) % 2 !== o) continue; for (let j = 0; j < m; j++) { const id = []; for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) { const [p, q] = pt(a, b); id.push(S.v(...p, q, { c: '#ffffff', r: 0.28 })); } S.I.push(id[0], id[2], id[1], id[0], id[3], id[2]); } } RING[k] = shape(S); } }

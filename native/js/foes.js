@@ -2,6 +2,7 @@
 // wheels and swings the legs, h.turn and h.push lean the body, and h.near / h.look make it notice you.
 import * as THREE from 'three';
 import { mesh } from './models3d.js';
+import { HOMEFOES } from './home.js';
 const H = Math.PI / 2, G = (...m) => { const g = new THREE.Group(); if (m.length) g.add(...m); return g; }, P = (n) => mesh('fo.' + n), cl = (v, a, b) => Math.max(a, Math.min(b, v)), sin = Math.sin, abs = Math.abs, sm = (t) => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
 const hang = (g, m, x, y, z, s = 1) => { m.position.set(x, y, z); m.scale.multiplyScalar(s); g.add(m); return m; };
 /** Two eyes that turn to whoever is coming, and blink now and then. */
@@ -33,6 +34,7 @@ function stomper(n, o) {
   }; return root;
 }
 export const FOES = {
+  ...HOMEFOES, // who walks about in Whistler and on the Sound
   pend: () => { const o = G(); o.userData.pose = () => {}; return o; }, // the pendulum of the clock tower, drawn with the tower (stunts.js)
   yeti: () => stomper('yeti', { head: [0, 2.95, 0.1], jaw: [0, 0.18, 0.5], arm: [1.05, 2.65, 0], leg: [0.5, 1.05, 0], eyes: [0.19, 0.25, 0.64, 0.78, 0, 1], pace: 1.25, hop: 0.26, rage: 8, dust: '#ffffff', grit: { size: 0.9, vy: 2.6 }, breath: { color: '#eaf6ff', size: 0.6, life: 0.8, vy: 0.5, spread: 1.2, grow: 1.6, a: 0.5 } }),
   golem: () => stomper('golem', { head: [0, 2.55, 0.25], jaw: [0, 0.1, 0.3], arm: [1.35, 2.1, 0.05], leg: [0.62, 0.85, 0], eyes: [0.15, 0.27, 0.52, 0.64, 1, 2], pace: 1.05, hop: 0.2, rage: 5, slam: 1, light: [2.2, 11, [6.5, 1.9, 0.3]], dust: '#ff7a2a', grit: { glow: 3, size: 0.25, vy: 5, g: 11, a: 1 }, breath: { color: '#ffb04a', glow: 5, size: 0.4, life: 0.5, vy: 1.4, spread: 2 } }),

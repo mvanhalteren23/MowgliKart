@@ -15,6 +15,7 @@ export const MOMENTS = {
   witch: { name: 'The old oak walks!', line: 'Over his roots, or round his toes', warn: 2.8, ramp: [11, 2.4], after: { len: 10, slow: 0.5 } },
   canyon: { name: 'Flash flood!', line: 'The log jam is a ramp', warn: 2.8, ramp: [10, 2.4], after: { len: 16, slow: 0.7, push: 5 } },
   harbour: { name: 'The paper whale!', line: 'Ride her wave', warn: 2.6, surf: 60, water: true },
+  coast: { name: 'The whale pod!', line: 'Ride their wave', warn: 2.8, surf: 60, water: true },
   grumble: { name: 'The Big One!', line: 'Follow the glowing rings', warn: 2.4, pads: 7 },
   sketch: { name: 'The giant pencil!', line: 'It is drawing you boosters', warn: 2.2, pads: 7 },
 };

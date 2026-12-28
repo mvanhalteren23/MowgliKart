@@ -236,7 +236,7 @@ export class Race {
 
     /* things on the road */
     if (!k.air && !fly) for (const p of T.pads) if (k.pad <= 0 && p.path === k.path && Math.abs(R2.delta(p.s, k.loc.s)) < 3.2 && Math.abs(k.loc.lat - p.lat) < 2.6) { k.pad = 0.8; this.boost(k, 1.0, 1.38); this.emit('pad', k); }
-    for (const z of T.hazards) if (k.path === T && !wild && T.here(z) && Math.abs(T.delta(z.s, k.loc.s)) < z.r + 0.7 && Math.abs(k.loc.lat - z.lat) < z.r + 0.75 && k.y - h < (z.up ?? 0) + 2.5) this.hit(k, null, z.kind);
+    for (const z of T.hazards) if (k.path === T && !wild && T.here(z) && Math.abs(T.delta(z.s, k.loc.s)) < z.r + 0.7 && Math.abs(k.loc.lat - z.lat) < z.r + 0.75 && k.y - h < (z.up ?? 0) + 2.5) { if (z.kind === 'shopper') { if (!(k.shop > this.time) && !(k.safe > 0)) { k.shop = this.time + 2; z.spill = this.time; k.v *= k.assist === 'little' ? 0.85 : 0.62; k.coins = Math.min(10, k.coins + 3); this.emit('spill', k, { x: k.x, y: k.y, z: k.z }); } } else this.hit(k, null, z.kind); }
 
     this.features(k, h); if (T.stunts && !k.done) { T.stunts.kart(this, k, h, dt); if (k.held || k.arc) return; } if (k.gear.length) gear(this, k, inp, dt);
 

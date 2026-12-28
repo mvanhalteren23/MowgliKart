@@ -214,7 +214,7 @@ js T.view.eye=null;{const g=T.coursing(T.dress(T.doodle(119),3,[{kind:"hill",at:
 run 0.05
 shot shift5_drawn
 # the four test tracks, with four players on each, and a kart hit in the air
-js T.view.eye=null;for(const id of ["canyon3","jungle3","yeti3","moon3"]){T.quick(id,{players:4,sky:"clear"});T.skip(25);T.quick(id,{bot:1,mirror:1});T.skip(20)}
+js T.view.eye=null;for(const id of ["canyon3","jungle3","yeti3","moon3","whistler","seasky"]){T.quick(id,{players:4,sky:"clear"});T.skip(25);T.quick(id,{bot:1,mirror:1});T.skip(20)}
 js T.quick("canyon3",{bot:1,time:"day",sky:"clear"});T.skip(14)
 run 0.05
 shot test1_canyon
@@ -245,6 +245,21 @@ shot new3_bones
 js at("witch",.24)
 run 0.05
 shot new4_clock
+js at("whistler",0.19)
+run 0.05
+shot home1_park
+js at("whistler",0.47)
+run 0.05
+shot home2_village
+js at("seasky",0.32)
+run 0.05
+shot home3_chief
+js at("seasky",0.62)
+run 0.05
+shot home4_boats
+js at("seasky",0.875)
+run 0.05
+shot home5_bay
 js T.home()
 run 0.4
 shot new5_home

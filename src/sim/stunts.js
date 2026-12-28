@@ -11,7 +11,9 @@
 import { Path, clamp, lerp, wrapAngle } from './track.js';
 
 /** The beat of each kind, as shares of its period: when the warning starts, when it lets go, when it has landed, when it is over. */
-export const BEAT = { foot: [0.4, 0.58, 0.64, 0.92], icicle: [0.48, 0.68, 0.74, 0.9], geyser: [0.42, 0.6, 0.62, 0.86], wave: [0.3, 0.52, 0.7, 0.84], breath: [0.36, 0.58, 0.62, 0.86] };
+export const BEAT = { foot: [0.4, 0.58, 0.64, 0.92], icicle: [0.48, 0.68, 0.74, 0.9], geyser: [0.42, 0.6, 0.62, 0.86], wave: [0.3, 0.52, 0.7, 0.84], breath: [0.36, 0.58, 0.62, 0.86], splat: [0.36, 0.62, 0.7, 0.84], orca: [0.28, 0.4, 0.62, 0.74], tail: [0.34, 0.56, 0.6, 0.74] };
+/** Animals in the sea never hurt anybody. An orca that lands beside you leaves a wave to ride; a humpback's tail under your boat throws it up. */
+const KIND = { orca: 1, tail: 1 };
 /** These come in from one side (`side` 1 = right) and cover a stretch of road `len` metres long, `reach` of its width: a wave carries karts across, fire is best left alone. */
 const SIDEWAYS = { wave: 1, breath: 1 };
 const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
@@ -60,14 +62,20 @@ export class Stunts {
   step(race, dt) {
     const T = this.T, t = race.time; for (const l of this.levers) l.cool = Math.max(0, l.cool - dt);
     for (const b of T.branches) if (b.gate && !b.shut) { b.left -= dt; if (b.left <= 0 && race.karts.every((k) => k.path !== b || k.loc.i >= b.z1)) { b.shut = true; race.emit('gate', null, { b, open: false }); } }
-    for (const o of this.beats) { const q = beatAt(o, t, (o.q ??= {})); if (q.live && !o.was) { race.emit('beat', null, { id: o.kind, look: o.look, x: o.x, y: o.y, z: o.z, s: o.s }); if (o.kind !== 'geyser' && !o.zone) for (const k of race.karts) this.land(race, k, o); } else if (q.warn > 0 && !o.warned) race.emit('creak', null, { id: o.kind, x: o.x, y: o.y, z: o.z }); o.was = q.live; o.warned = q.warn > 0; }
+    for (const o of this.beats) { const q = beatAt(o, t, (o.q ??= {})); if (q.live && !o.was) { race.emit('beat', null, { id: o.kind, look: o.look, x: o.x, y: o.y, z: o.z, s: o.s }); if (KIND[o.kind]) for (const k of race.karts) this.play(race, k, o); else if (o.kind !== 'geyser' && !o.zone) for (const k of race.karts) this.land(race, k, o); } else if (q.warn > 0 && !o.warned) race.emit('creak', null, { id: o.kind, x: o.x, y: o.y, z: o.z }); o.was = q.live; o.warned = q.warn > 0; }
     for (const o of this.rollers) { o.on ??= []; this.boulders(o, t, o.on); }
     for (const q of this.spills) q.t += dt; if (this.spills.length) this.spills = this.spills.filter((q) => q.t < 6.5 && !q.gone);
+  }
+  /** An animal has just splashed down (or up) near this boat. */
+  play(race, k, o) {
+    if (k.path !== this.T || k.held || k.done || k.form !== 'boat' || k.air) return; const g = this.T.delta(o.s, k.loc.s);
+    if (o.kind === 'orca') { if (Math.abs(g) > 24) return; race.boost(k, 1.1, 1.32); k.air = true; k.airT = 0; k.trick = 0; k.vy = 5; k.y += 0.05; race.emit('surf', k); return; }
+    if (Math.hypot(k.x - o.x, k.z - o.z) > o.r + 1) return; race.boost(k, 1.5, 1.38); k.air = true; k.airT = 0; k.trick = 0; k.vy = 12.5; k.y += 0.05; k.drift = 0; race.emit('hop', k, { id: 'tail', x: o.x, y: o.y, z: o.z });
   }
   /** Something heavy has just come down here. */
   land(race, k, o) {
     if (k.path !== this.T || k.held || k.fall > 0 || k.done || k.arc) return; const d = Math.hypot(k.x - o.x, k.z - o.z), up = k.y - o.y; if (up > 6) return;
-    if (d < o.r + 0.5) { if (k.assist === 'little') this.toss(race, k, 6); else race.hit(k, null, o.kind, o); } else if (o.kind === 'foot' && d < o.r + 6 && !k.air && k.form === 'kart') this.toss(race, k, 3.4); // the ground jumps
+    if (o.kind === 'splat') { if (d > o.r + 0.4 || up > 2.4) return; race.emit('splat', k, { x: o.x, y: o.y, z: o.z }); if (k.assist === 'little') k.v *= 0.75; else race.hit(k, null, 'snow', o); return; } if (d < o.r + 0.5) { if (k.assist === 'little') this.toss(race, k, 6); else race.hit(k, null, o.kind, o); } else if (o.kind === 'foot' && d < o.r + 6 && !k.air && k.form === 'kart') this.toss(race, k, 3.4); // the ground jumps
   }
   toss(race, k, vy) { if (k.air || k.form !== 'kart' || k.held || k.arc) return; k.air = true; k.airT = 0; k.trick = 0; k.vy = vy * Math.sqrt(race.grav / 28); k.y += 0.05; k.drift = 0; k.driftT = 0; k.tier = 0; }
 
@@ -80,7 +88,7 @@ export class Stunts {
       if (b.leap && s > b.leap.s0 && s < b.leap.s1 && !k.arc) { const ok = k.v >= b.leap.need * sp, d = b.leap.s1 - b.leap.s0, v = Math.max(k.v, sp * 0.7); race.emit(ok ? 'leap' : 'short', k); race.fling(k, { path: b, s: ok ? b.leap.s1 + 4 : lerp(b.leap.s0, b.leap.s1, 0.62), lat: clamp(lat, 1.5 - b.hw, b.hw - 1.5) }, (ok ? d : d * 0.62) / (v * 0.94) * (ok ? b.def.leap.float ?? 1 : 1), ok ? 7 + 6 * ((b.def.leap.float ?? 1) - 1) : 3, ok ? null : () => race.plunge(k, b, Math.min(b.length - 1, b.leap.s1 + 6), 0, false, true)); }
       return; }
     if (up < 1.5) for (const o of this.hops) if (!k.arc && Math.abs(T.delta(o.s, s)) < 1.9 && Math.abs(lat - o.lat) < o.w && !(o.cool > race.time - 0.05 && o.last === k)) { race.emit('hop', k, { id: o.kind, x: o.x, y: o.y, z: o.z }); this.up(race, k, o.to, o.dur, o.h, o.at); return; }
-    for (const o of this.beats) { const g = Math.abs(T.delta(o.s, s)); if (g > o.r + 3 || up > 3.4) continue;
+    for (const o of this.beats) { const g = Math.abs(T.delta(o.s, s)); if (KIND[o.kind] || o.kind === 'splat' || g > o.r + 3 || up > 3.4) continue;
       if (o.zone) { const q = o.q ?? beatAt(o, race.time, (o.q = {})), W = T.LIM(s); if (q.down <= 0.05 || g > o.len / 2 || lat * o.side < W - 2 * W * o.reach * q.down || (o.kind === 'breath' && !q.live) || k.air || k.hop > 0) continue;
         if (o.kind === 'wave') { const p = (k.assist === 'little' ? 14 : 30) * dt; k.kx += Math.cos(k.loc.a) * o.side * p; k.kz -= Math.sin(k.loc.a) * o.side * p; k.v -= Math.max(0, k.v - sp * 0.72) * 2.2 * dt; if (!(k.splashT > race.time)) { k.splashT = race.time + 1.2; race.emit('soak', k); } }
         else if (k.assist === 'little') k.v = Math.min(k.v, Math.max(sp * 0.6, k.v - 14 * dt)); else race.hit(k, null, 'jet', { x: o.x, z: o.z }); continue; } const d = Math.hypot(k.x - o.x, k.z - o.z), q = o.q ?? beatAt(o, race.time, (o.q = {}));
@@ -117,7 +125,7 @@ export class Stunts {
     if (k.path !== T) { const b = k.path; if (b.leap && s < b.leap.s0) for (const p of T.pads) if (p.path === b && p.s > s + 1 && p.s < b.leap.s0) return p.lat; for (const l of b.leads) { const g = l.s0 - s; if (g > 1 && g < 26 && [0, 0.2, 0.45, (l.s1 - l.s0) / v].some((e) => leadAt(l, race.time + g / v + e, (this._l ??= {})).open > 0.05)) ai.hold = true; } return b.def.ledge ? clamp(lat, -b.hw * 0.25, b.hw * 0.25) : null; }
     const put = (g, l) => { if (g < near) { near = g; best = clamp(l, -w, w); } };
     for (const o of this.hops) { const g = here(o); if (g > 1 && g < 48 && ask('h' + o.s, () => race.rnd() < (quiet ? (k.assist === 'little' ? 0.8 : 0) : 0.3 + 0.5 * (ai.per.split ?? 0.4)))) put(g, o.lat); else if (g > 1 && g < 30 && Math.abs(lat - o.lat) < o.w + 1) put(g, o.lat + (o.lat > 0 ? -1 : 1) * (o.w + 1.6)); }
-    for (const o of this.beats) { const g = here(o); if (g < 1 || g > 44) continue; const t = race.time + (g - o.r) / v, bad = [0, 0.18, (2 * o.r) / v + 0.15].some((e) => { const q = beatAt(o, t + e, (this._b ??= {})); return o.kind === 'geyser' || o.kind === 'breath' ? q.live : q.down > 0.2; }); if (o.zone) { if (bad) put(g, -o.side * (T.LIM(o.s) * (2 * o.reach - 1) + 2.6)); continue; }
+    for (const o of this.beats) { const g = here(o); if (g < 1 || g > 44 || o.kind === 'orca') continue; if (o.kind === 'tail') { if (ask('w' + o.s, () => race.rnd() < 0.5)) put(g, o.lat); continue; } const t = race.time + (g - o.r) / v, bad = [0, 0.18, (2 * o.r) / v + 0.15].some((e) => { const q = beatAt(o, t + e, (this._b ??= {})); return o.kind === 'geyser' || o.kind === 'breath' ? q.live : q.down > 0.2; }); if (o.zone) { if (bad) put(g, -o.side * (T.LIM(o.s) * (2 * o.reach - 1) + 2.6)); continue; }
       if (o.hop) { if (bad && ask('g' + o.s, () => race.rnd() < (quiet ? 0.5 : 0.45))) put(g, o.lat); continue; } if (bad && Math.abs(lat - o.lat) < o.r + 1.9) put(g, o.lat + (o.lat > 0.5 ? -1 : o.lat < -0.5 ? 1 : k.loc.lat >= o.lat ? 1 : -1) * (o.r + 2.1)); }
     for (const o of this.rollers) for (const q of o.on ?? []) { const g = T.delta(s, q.s); if (g < 0.5 || g > 34) continue; const to = Math.min(3, g / Math.max(3, k.v - o.speed)), n = this.boulders(o, race.time + to, (this._r ??= [])).find((e) => e.j === q.j) ?? q, e = k.loc.lat >= n.lat ? 1 : -1, side = n.lat + e * (o.r + 2) > w ? -1 : n.lat + e * (o.r + 2) < -w ? 1 : e; if (Math.abs(lat - n.lat) < o.r + 2.2) put(g, g > 15 && ask('r' + o.s0 + q.j, () => race.rnd() < 0.4) ? n.lat : n.lat + side * (o.r + 2.1)); }
     for (const l of this.levers) { const g = here(l); if (quiet || l.cool > 0 || g < 1 || g > 40) continue; if (ask('l' + l.id, () => race.rnd() < (l.act === 'bridge' ? 0.55 : race.karts.some((o) => k.prog - o.prog > 3 && k.prog - o.prog < 45) ? 0.65 : 0.15))) put(g, l.lat); }

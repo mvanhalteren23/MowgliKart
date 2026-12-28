@@ -1,4 +1,5 @@
 // Shows the big moments: src/sim/moments.js says where, when and what it does; here it comes crashing down, and here the ramp it leaves is drawn.
+import { pod } from './home.js';
 import * as THREE from 'three';
 import { part, has } from './models3d.js';
 import { model } from './scenery.js';
@@ -78,6 +79,7 @@ export class Show {
   }
   /** Fireworks over the course while he passes. */
   fires(t) { if (!this.on || t > 16) return; const k = Math.floor(t * 1.7); if (k === this.fk) return; this.fk = k; const p = this.T.point(this.m.s + 30 + rnd() * 60, (rnd() - 0.5) * 80), y = p.y + 24 + rnd() * 14, c = [['#ff4f7f', '#ffd0e0'], ['#ffd24a', '#fff3c4'], ['#5fe0a0', '#d8ffe8'], ['#6aa8ff', '#e0ecff']][k % 4]; for (let i = 0; i < 80; i++) { const a = rnd() * 6.283, b = Math.acos(1 - 2 * rnd()), s = 13 + rnd() * 2; this.fx.puff(p.x, y, p.z, { color: c[i % 5 ? 0 : 1], glow: 5, size: 0.55, life: 1.7, vx: Math.sin(a) * Math.sin(b) * s, vy: Math.cos(b) * s, vz: Math.cos(a) * Math.sin(b) * s, g: 5, drag: 0.9 }); } this.boomLight = [p.x, y, p.z, this.time]; }
+  coast(t, u, m) { pod(this, t, u, m); }
   harbour(t, u, m) {
     const T = this.T, leap = (v, lat0, lat1, s, k) => { if (v < 0 || v > 1) return; const l = lerp(lat0, lat1, v), p = T.point(s, l), q = T.point(s, l + Math.sign(lat1 - lat0)), ry = Math.atan2(q.x - p.x, q.z - p.z), y = -5 + 14 * k * Math.sin(v * Math.PI), rx = (v - 0.5) * 2.1, f = Math.sin(this.time * 5) * 0.35, S0 = 1.5 * k; this.put1('mo.whale.0', p.x, y, p.z, ry, S0, rx, Math.sin(v * 3) * 0.2, ONE, K.model); const B = new THREE.Matrix4().compose(V.set(p.x, y, p.z), Q.setFromEuler(E.set(rx, ry, Math.sin(v * 3) * 0.2, 'YXZ')), S.setScalar(S0)), L = new THREE.Matrix4().compose(V.set(0, 0.3, -4.2), Q.setFromEuler(E.set(f, 0, 0)), S.setScalar(1)); M.multiplyMatrices(B, L); this.put(part('mo.whale.1').gid, this.all + 1, M.elements, ONE, 1, K.model); for (const [at, e] of [[0.13, lat0], [0.87, lat1]]) { const w = Math.abs(v - at) / 0.13; if (w < 1) { const c = T.point(s, lerp(lat0, lat1, at)); this.put1('mo.whale.2', c.x, -0.4, c.z, at * 9, [1.3 * k, 1.5 * k * (1 - w * w), 1.3 * k], 0, 0, ONE, K.model); if (this.on) this.smoke(3, c.x, 1, c.z, 6, { color: '#ffffff', size: 0.8, vy: 9, g: 12, life: 1.1 }); } void e; } };
     const w = m.def.warn; if (t >= 0 && u < 2.2) leap((t - w + 1.2) / 2.6, -m.side * 34, m.side * 34, m.s, 1.25); else if (this.night !== 1) { const c = (this.time + 4) % 13; if (c < 2.8) leap(c / 2.8, 42 * m.side, 70 * m.side, m.s - 40 + Math.floor(this.time / 13) % 3 * 40, 0.85); } // she stays about for the rest of the race
