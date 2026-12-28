@@ -42,10 +42,10 @@ const race = (id, o = {}) => ({ page: PAGES.findIndex((t) => t.id === id), name:
 export const CUPS = [
   { id: 'harbour', name: 'Harbour Cup', note: 'Three races, three ways to tell the story', races: [race('harbour', { name: 'As Written' }), race('harbour', { name: 'Mirror Image', mirror: true }), race('harbour', { name: 'Pages Shuffled', order: [2, 1, 0] })] },
   { id: 'story', name: 'Story Cup', note: 'Four new pages: petals, dips, water and a castle', races: [race('garden'), race('dino'), race('reef'), race('castle')] },
-  { id: 'twist', name: 'Twister Cup', note: 'The four wildest pages of all', races: [race('snowy'), race('circus'), race('rocket'), race('castle', { name: 'Castle in the Mirror', mirror: true })] },
+  { id: 'twist', name: 'Twister Cup', note: 'The five wildest pages of all', races: [race('snowy'), race('circus'), race('rocket'), race('castle', { name: 'Castle in the Mirror', mirror: true }), race('volcano')] },
   { id: 'wet', name: 'Splash Cup', note: 'Four soggy pages: a whale, a bath, a clock and a cannon', races: [race('whale'), race('bath'), race('clock'), race('treasure')] },
   { id: 'tale', name: 'Tall Tales Cup', note: 'Up a beanstalk, through the shadows and home for cake', races: [race('kite'), race('shadow'), race('bean'), race('party')] },
 ];
 /** The second half of the book reads one way round only. */
-export const ONEWAY = new Set(['whale', 'bath', 'kite', 'bean', 'shadow', 'party', 'clock', 'treasure']);
+export const ONEWAY = new Set(['whale', 'bath', 'kite', 'bean', 'shadow', 'party', 'clock', 'treasure', 'volcano']);
 export const pageById = (id) => PAGES.find((t) => t.id === id) ?? PAGES[0];

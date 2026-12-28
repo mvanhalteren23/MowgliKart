@@ -83,6 +83,10 @@ export class Show {
     const w = m.def.warn; if (t >= 0 && u < 2.2) leap((t - w + 1.2) / 2.6, -m.side * 34, m.side * 34, m.s, 1.25); else if (this.night !== 1) { const c = (this.time + 4) % 13; if (c < 2.8) leap(c / 2.8, 42 * m.side, 70 * m.side, m.s - 40 + Math.floor(this.time / 13) % 3 * 40, 0.85); } // she stays about for the rest of the race
     if (this.first) for (let i = -4; i <= 4; i++) for (const e of [-1, 1]) { const p = T.point(m.s + i * 7, e * 7); this.smoke(5, p.x, 0.6, p.z, 5, { color: rnd() < 0.5 ? '#ffffff' : '#8fd6f2', size: 1, vy: 10, g: 13, life: 1.2 }); }
   }
+  /** Mount Grumble blows smoke rings of fire down the road, and a booster lies where each one lands. */
+  grumble(t, u, m) {
+    if (t < 0) return; for (const q of m.pads) { const e = t - q.new; if (e > 2.2) continue; const k = cl(e / 0.5, 0, 1), a = 1 - cl((e - 1.4) / 0.8, 0, 1); if (a > 0.02) this.put1('pp.hoop.0', q.x, q.y + 3.2 + 9 * (1 - k) ** 2, q.z, q.a, a * (0.7 + 0.5 * k), 0, this.time * 2, [1, 0.55, 0.2], K.model); if (this.on && Math.random() < 0.5 * a) this.fx.puff(q.x + (rnd() - 0.5) * 6, q.y + 1 + rnd() * 4, q.z, { color: rnd() < 0.5 ? '#ffd84a' : '#ff7a2a', glow: 2, size: 0.5, life: 0.8, vy: 3, spread: 2, a: 1 }); this.light(q.x, q.y + 3, q.z, 14, 7 * a, 3 * a, 0.7 * a); }
+  }
   sketch(t, u, m) {
     if (t < 0 || u > 5) return; const T = this.T, k = cl(u / 0.24, -1, m.def.pads - 0.2), s = T.wrap(m.s + k * 10), lat = Math.sin(k * 1.15) * T.hw * 0.5 + Math.sin(this.time * 30) * 0.8, p = T.point(s, lat), up = 22 * (1 - sm((t - 0.2) / 1.6)) + 24 * sm((u - 1.9) / 1.6); this.put1('pp.pencil.0', p.x, p.y + up, p.z, p.a, 3.2, -0.45, 0.35 + Math.sin(this.time * 30) * 0.05, [0.9, 0.33, 0.05], K.model); if (this.on && up < 2) this.fx.burst(3, p.x, p.y + 0.3, p.z, { color: ['#ffd24a', '#f2553c', '#2f8fd0'], size: 0.4, life: 0.7, spread: 4, vy: 3, g: 6 });
   }

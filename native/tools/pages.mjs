@@ -1,4 +1,5 @@
 // Works out the picture book's courses from short descriptions and writes src/sim/pages-more.js. Run: node native/tools/pages.mjs [--draw out.json]
+//   ['S', metres, height, 1]  the same, but climbing evenly instead of easing in and out (for a launch)
 //   ['S', metres, height]  straight     ['R' | 'L', degrees, radius, height]  bend     ['@', name]  remember this place     height = where the road ends up by then
 // The last stretch back to the start is found by itself (`close`: the radius of its two bends, and which ways they may turn).
 import { writeFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ const TAU = Math.PI * 2, rad = (d) => (d * Math.PI) / 180, mod = (a) => { const 
 /** One smooth line: a list of [x, z, metres so far], with marks and heights along it. */
 function walk(steps, h0) {
   const w = { x: 0, z: 0, a: 0, s: 0, line: [[0, 0]], at: {}, H: [[0, h0]] }, { at, H } = w, go = (w.go = (d, k) => { const n = Math.max(1, Math.ceil(d / 1)); for (let i = 0; i < n; i++) { const e = d / n; w.a -= (k * e) / 2; w.x += Math.sin(w.a) * e; w.z += Math.cos(w.a) * e; w.a -= (k * e) / 2; w.line.push([w.x, w.z]); } w.s += d; });
-  for (const [c, p, q, y] of steps) { if (c === '@') { at[p] = w.s; continue; } if (c === 'S') { go(p, 0); if (q !== undefined) H.push([w.s, q]); } else { go(rad(p) * q, (c === 'R' ? 1 : -1) / q); if (y !== undefined) H.push([w.s, y]); } }
+  for (const [c, p, q, y] of steps) { if (c === '@') { at[p] = w.s; continue; } if (c === 'S') { go(p, 0); if (q !== undefined) H.push([w.s, q, y]); } else { go(rad(p) * q, (c === 'R' ? 1 : -1) / q); if (y !== undefined) H.push([w.s, y]); } }
   return w;
 }
 /** Shortest bend-straight-bend way home, arriving at (0, -40) facing forward. */
@@ -25,7 +26,7 @@ function slalom(w, D, { deg = 48, bend = 22, up = 0, lead = 14, first = 1 }) {
 }
 export function build(sp) {
   const w = walk(sp.steps, sp.h0 ?? 4), r = sp.close?.r ?? 24, h = home(w, r, sp.close?.ways ?? ['RR', 'LL', 'RL', 'LR']); if (!h) throw Error(sp.id + ': cannot get home'); const stop = w.s; w.go(h.t1 * r, h.e1 / r); sp.sprint ? w.go(h.L, 0) : slalom(w, h.L, sp.close ?? {}); w.go(h.t2 * r, h.e2 / r); if (Math.hypot(w.x, w.z + 46) > 0.6) throw Error(`${sp.id}: missed home by ${Math.hypot(w.x, w.z + 46).toFixed(1)} ${h.way}`); w.H.push([w.s - 6, sp.h0 ?? 4]); w.go(46, 0); w.H.push([w.s, sp.h0 ?? 4]);
-  const L = w.s, H = w.H, y = (s) => { let i = 0; while (i < H.length - 2 && s > H[i + 1][0]) i++; const [a, p] = H[i], [b, q] = H[i + 1], u = Math.min(1, Math.max(0, (s - a) / (b - a || 1))); let v = lerp(p, q, u * u * (3 - 2 * u)); for (const [m, len, up] of [...(sp.humps ?? []), ...(w.up ? w.peaks.map((q) => [q, Math.min(110, w.unit), w.up]) : [])]) { const c = typeof m === 'string' ? w.at[m] : m, d = Math.abs(s - c); if (d < len / 2) v += up * (0.5 + 0.5 * Math.cos((d / len) * TAU)); } return v; };
+  const L = w.s, H = w.H, y = (s) => { let i = 0; while (i < H.length - 2 && s > H[i + 1][0]) i++; const [a, p] = H[i], [b, q] = H[i + 1], u = Math.min(1, Math.max(0, (s - a) / (b - a || 1))); let v = lerp(p, q, H[i + 1][2] ? u : u * u * (3 - 2 * u)); for (const [m, len, up] of [...(sp.humps ?? []), ...(w.up ? w.peaks.map((q) => [q, Math.min(110, w.unit), w.up]) : [])]) { const c = typeof m === 'string' ? w.at[m] : m, d = Math.abs(s - c); if (d < len / 2) v += up * (0.5 + 0.5 * Math.cos((d / len) * TAU)); } return v; };
   const line = w.line.map(([x, z], i) => [x, z, y((i / (w.line.length - 1)) * L)]), points = resample(line, 8).slice(0, -1).map((p) => p.map(r1)), t = (m, o = 0) => { const s = typeof m === 'string' ? w.at[m] : m; if (s === undefined) throw Error(`${sp.id}: no place called ${m}`); return r4((((s + o) / L) % 1 + 1) % 1); };
   // a journey from one place to another: the way home is there for the sums, but it has no road on it
   if (sp.sprint) { w.at.stop = stop; w.at.back = L - 52; }

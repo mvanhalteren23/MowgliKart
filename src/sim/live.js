@@ -3,12 +3,13 @@
 import { clamp, lerp, wrapAngle } from './track.js';
 import { Moment } from './moments.js';
 import { Shift } from './shift.js';
+import { Volcano } from './volcano.js';
 export const WEATHER = {
   clear: { name: 'Clear', note: 'Dry road, full grip' }, rain: { name: 'Rain', note: 'Puddles slide. Dodge the shiny patches' }, storm: { name: 'Storm', note: 'Wind, lightning and blocked roads' },
   snow: { name: 'Snow', note: 'It settles as you race' }, fog: { name: 'Fog', note: 'Follow the lights' }, power: { name: 'Power cuts', note: 'Lights out, and the conveyor stops' },
   change: { name: 'Changing', note: 'It starts one way and ends another' }, ash: { name: 'Ash fall', note: 'The volcano is smoking' }, dust: { name: 'Dust storm', note: 'Strong wind, and hard to see' },
 };
-const BOOKLAND = ['castle', 'dino', 'rocket', 'circus', 'reef', 'snowy', 'garden', 'whale', 'bath', 'kite', 'bean', 'shadow', 'party', 'clock', 'treasure'];
+const BOOKLAND = ['castle', 'dino', 'rocket', 'circus', 'reef', 'snowy', 'garden', 'whale', 'bath', 'kite', 'bean', 'shadow', 'party', 'clock', 'treasure', 'volcano'];
 export const SKY = { snow: ['change', 'clear', 'snow', 'storm', 'fog'], beach: ['change', 'clear', 'rain', 'storm', 'fog'], jungle: ['change', 'clear', 'rain', 'storm', 'fog'], night: ['change', 'clear', 'rain', 'storm', 'fog'], robot: ['change', 'clear', 'power'],
   lava: ['change', 'clear', 'ash', 'fog'], candy: ['change', 'clear', 'snow', 'rain', 'storm'], moon: ['clear'], witch: ['change', 'clear', 'fog', 'rain', 'storm'], canyon: ['change', 'clear', 'dust', 'rain', 'storm'], harbour: ['clear'], sketch: ['clear'] };
 for (const id of BOOKLAND) SKY[id] = ['clear']; // the picture book tells its own weather
@@ -62,7 +63,7 @@ export class Live {
     T.land = this.zones = wild && px ? openLand(T) : []; for (const b of T.branches) b.shut = !!b.gate;
     if (px) { this.IN = new Float32Array(16 * 8); this.OUT = new Float32Array(16 * 8); this.EV = new Float32Array(48 * 8); this.Q = new Float32Array(8); this.N3 = new Float32Array(3); }
     this.slides = slides && px ? [0.36, 0.72].map((t, i) => ({ s: this.calm(t * T.length), lap: 0, tree: this.land.tree && i === 1 })) : [];
-    this.routes = slides ? this.plan() : []; this.want = stars; this.moment = moments ? new Moment(this, this.theme) : null; if (this.moment?.s === null) this.moment = null; this.shift = moments && !this.book && (T.breaks.length || T.floods.length) ? new Shift(this) : null; const mo = this.moment; if (mo?.bump) { T.bumps.push(mo.bump); this.slides = this.slides.filter((q) => Math.abs(T.delta(q.s, mo.s)) > 70); }
+    this.routes = slides ? this.plan() : []; this.want = stars; this.moment = moments ? new Moment(this, this.theme) : null; if (this.moment?.s === null) this.moment = null; this.volcano = T.def.volcano ? new Volcano(this, T.def.volcano) : null; this.shift = moments && !this.book && (T.breaks.length || T.floods.length) ? new Shift(this) : null; const mo = this.moment; if (mo?.bump) { T.bumps.push(mo.bump); this.slides = this.slides.filter((q) => Math.abs(T.delta(q.s, mo.s)) > 70); }
   }
   pool(path, s) { const lat = (this.rnd() - 0.5) * path.hw * 1.2, p = path.point(s, lat); return { path, s, lat, r: 2 + this.rnd() * 1.5, x: p.x, y: p.y, z: p.z }; }
   calm(s) { const T = this.T; for (let q = 0; q < T.length; q += 8) { const u = T.wrap(s + q), i = T.I(Math.round(u / T.ds)); if (!T.near[i].length && !T.near[T.I(i + 8)].length && u > 80 && !T.taken(u, 40) && !T.bowl(u, 0, 24)) return u; } return s; }
@@ -117,8 +118,8 @@ export class Live {
   /** In the pop-up book the chapter decides the weather, and it moves on inside the chapter too: clouds gather over the sunny morning, the storm blows itself out, and snow falls on the lanterns. */
   page(dt) {
     { const T = this.T, w = this.w, id = T.chapters[T.chapter].id, r = this.race, lead = r.order?.find((k) => !k.done), u = lead && lead.prog > 0 ? (lead.prog / T.length) % 1 : 0, go = (n, v, q) => (w[n] += clamp(v - w[n], -q * dt, q * dt)), sm = (a, b) => clamp((u - a) / (b - a), 0, 1); if (!id) { w.dim = 0; } else {
-      const storm = id === 'storm' ? 0.35 + 0.65 * sm(0.05, 0.3) - 0.8 * sm(0.72, 0.95) : id === 'sun' ? 0.22 * sm(0.72, 0.9) : 0; go('dim', id === 'sun' ? 0.55 * sm(0.55, 0.9) : 0, 0.12); go('rain', storm, 0.3); go('wet', id === 'storm' ? 0.25 + 0.4 * sm(0.05, 0.5) : 0, id === 'storm' ? 0.12 : 0.03); go('snow', id === 'night' ? 0.75 * sm(0.3, 0.45) : 0, 0.15); go('white', id === 'night' ? 0.8 * sm(0.32, 0.95) : 0, id === 'night' ? 0.05 : 0.3); go('bow', id === 'storm' ? sm(0.78, 0.92) : 0, 0.3);
-      if (id === 'night' && w.snow > 0.05 && !this.told) { this.told = true; r.emit('sky', null, { sky: 'snow', was: 'clear' }); } if (id !== 'night') this.told = false; w.gust = id === 'storm' ? Math.sin(this.t * 0.37) * Math.sin(this.t * 0.83) : 0; w.wind = id === 'storm' ? (3 + w.gust * 4) * (0.3 + 0.7 * storm) : 0; w.flash = Math.max(0, w.flash - dt * 1.6); if (storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + this.rnd() * 7; w.flash = 1; r.emit('thunder'); } return; } }
+      const storm = id === 'storm' ? 0.35 + 0.65 * sm(0.05, 0.3) - 0.8 * sm(0.72, 0.95) : id === 'sun' ? 0.22 * sm(0.72, 0.9) : 0; go('dim', id === 'sun' ? 0.55 * sm(0.55, 0.9) : 0, 0.12); go('rain', storm, 0.3); go('wet', id === 'storm' ? 0.25 + 0.4 * sm(0.05, 0.5) : 0, id === 'storm' ? 0.12 : 0.03); go('snow', this.volcano ? 0.25 + 0.05 * this.volcano.level : id === 'night' ? 0.75 * sm(0.3, 0.45) : 0, 0.15); /* ash, round a volcano */ go('white', id === 'night' && !this.volcano ? 0.8 * sm(0.32, 0.95) : 0, id === 'night' ? 0.05 : 0.3); go('bow', id === 'storm' ? sm(0.78, 0.92) : 0, 0.3);
+      if (id === 'night' && !this.volcano && w.snow > 0.05 && !this.told) { this.told = true; r.emit('sky', null, { sky: 'snow', was: 'clear' }); } if (id !== 'night') this.told = false; w.gust = id === 'storm' ? Math.sin(this.t * 0.37) * Math.sin(this.t * 0.83) : 0; w.wind = id === 'storm' ? (3 + w.gust * 4) * (0.3 + 0.7 * storm) : 0; w.flash = Math.max(0, w.flash - dt * 1.6); if (storm > 0.5 && (this.bolt -= dt) < 0) { this.bolt = 6 + this.rnd() * 7; w.flash = 1; r.emit('thunder'); } return; } }
     const w = this.w, T = this.T, st = T.chapters[T.chapter].id === 'storm', go = (n, v, r) => (w[n] += clamp(v - w[n], -r * dt, r * dt)); go('rain', st ? 1 : 0, 0.5); go('wet', st ? 0.5 : 0, 0.12); w.gust = st ? Math.sin(this.t * 0.37) * Math.sin(this.t * 0.83) : 0; w.wind = st ? 3 + w.gust * 4 : 0; w.flash = Math.max(0, w.flash - dt * 1.6); if (st && (this.bolt -= dt) < 0) { this.bolt = 6 + this.rnd() * 7; w.flash = 1; this.race.emit('thunder'); }
   }
   /** 1 = dry. Little drivers never notice the weather. */
@@ -176,7 +177,7 @@ export class Live {
   explode(x, y, z, by) { const race = this.race; this.boom(x, y, z, 10, 17); race.emit('bang', null, { x, y, z }); for (const k of race.karts) if (Math.hypot(k.x - x, k.z - z) < 5.2 && Math.abs(k.y - y) < 4) race.hit(k, by, 'bang', { x, z }); }
 
   step(dt) {
-    this.t += dt; this.weather(dt); const { race, px } = this; if (race.state === 'race') this.moment?.step(dt); if (race.state === 'race') this.shift?.step(dt); for (const k of race.karts) this.soak(k, dt); if (!px) return; if (race.state === 'race') this.run(dt);
+    this.t += dt; this.weather(dt); const { race, px } = this; if (race.state === 'race') { this.moment?.step(dt); this.volcano?.step(dt); } if (race.state === 'race') this.shift?.step(dt); for (const k of race.karts) this.soak(k, dt); if (!px) return; if (race.state === 'race') this.run(dt);
     const I = this.IN, n = race.karts.length; race.karts.forEach((k, i) => { const o = i * 8; I[o] = k.x; I[o + 1] = k.y; I[o + 2] = k.z; I[o + 3] = k.a; I[o + 4] = 0; I[o + 5] = 0; I[o + 6] = k.fall > 0 ? 2 : k.held || k.air && k.y > 60 ? 0 : 1; });
     for (const q of race.shots) if (((this.n ?? 0) + q.id) % 4 === 0) px.blast(q.x, q.y + 0.4, q.z, 2.1, q.kind === 'stone' ? 9 : 13);
     const c = px.step(dt, I, n, this.OUT, this.EV); for (let i = 0; i < c; i++) this.judge(i * 8);

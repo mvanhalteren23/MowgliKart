@@ -15,10 +15,11 @@ export const MOMENTS = {
   witch: { name: 'The old oak walks!', line: 'Over his roots, or round his toes', warn: 2.8, ramp: [11, 2.4], after: { len: 10, slow: 0.5 } },
   canyon: { name: 'Flash flood!', line: 'The log jam is a ramp', warn: 2.8, ramp: [10, 2.4], after: { len: 16, slow: 0.7, push: 5 } },
   harbour: { name: 'The paper whale!', line: 'Ride her wave', warn: 2.6, surf: 60, water: true },
+  grumble: { name: 'The Big One!', line: 'Follow the glowing rings', warn: 2.4, pads: 7 },
   sketch: { name: 'The giant pencil!', line: 'It is drawing you boosters', warn: 2.2, pads: 7 },
 };
 /** The later pages of the picture book borrow from the first ones: a whale where there is water to swim in, otherwise the pencil that draws boosters. */
-const AS = { castle: 'harbour', reef: 'harbour', dino: 'sketch', rocket: 'sketch', circus: 'sketch', snowy: 'sketch', garden: 'sketch', whale: 'sketch', bath: 'harbour', kite: 'sketch', bean: 'sketch', shadow: 'sketch', party: 'sketch', clock: 'sketch', treasure: 'harbour' };
+const AS = { castle: 'harbour', reef: 'harbour', dino: 'sketch', rocket: 'sketch', circus: 'sketch', snowy: 'sketch', garden: 'sketch', whale: 'sketch', bath: 'harbour', kite: 'sketch', bean: 'sketch', shadow: 'sketch', party: 'sketch', clock: 'sketch', treasure: 'harbour', volcano: 'grumble' };
 /** A calm, fairly straight stretch of the lap with room before and after it. */
 export function stage(T, def, rnd = Math.random) {
   const len = (def.ramp?.[0] ?? 0) + (def.after?.len ?? 0) + (def.pads ? def.pads * 10 : 0), out = [];
@@ -43,7 +44,7 @@ export class Moment {
   due(k) { const T = this.T, r = this.race; if (this.def.water) return T.chapters[T.chapter].id === 'storm' || (k.lap >= r.laps && !T.chapters.some((c) => c.id === 'storm')); return r.laps > 1 ? k.lap >= r.laps : r.time > 9; }
   step(dt) {
     if (this.s === null) return; const { T, race, def: d } = this;
-    if (this.t < 0) { const far = 30 + race.cls.speed * d.warn, near = far * 0.55; for (const k of [race.order?.find((q) => !q.done), ...race.karts.filter((q) => q.human >= 0)]) if (k && !k.done && this.due(k)) { const g = T.delta(k.ms, this.s); if (g > near && g < far) { this.t = 0; race.emit('moment', null, { id: this.id, name: d.name, line: d.line, s: this.s, x: this.x, y: this.y, z: this.z }); break; } } if (this.t < 0) return; }
+    if (this.t < 0) { const far = 30 + race.cls.speed * d.warn, near = far * 0.55; for (const k of [race.order?.find((q) => !q.done), ...race.karts.filter((q) => q.human >= 0)]) if (k && !k.done && this.due(k)) { const g = T.delta(k.ms, this.s); if (g > near && g < far) { this.t = 0; race.emit('moment', null, { id: this.id, name: d.name, line: d.line, s: this.s, x: this.x, y: this.y, z: this.z }); this.live.volcano?.roar(); break; } } if (this.t < 0) return; }
     const was = this.t; this.t += dt; const u = this.t - d.warn;
     if (was < d.warn && u >= 0) this.blow(); if (u < 0) return; if (this.bump) this.bump.k = clamp(u / 0.45, 0, 1);
     if (d.pads) for (let i = this.pads.length; i < d.pads && u > i * 0.24; i++) { const s = T.wrap(this.s + i * 10), lat = Math.sin(i * 1.15) * T.HW(this.s) * 0.5, p = T.point(s, lat), q = { path: T, s, lat, x: p.x, y: p.y, z: p.z, a: p.a, new: this.t }; this.pads.push(q); T.pads.push(q); race.emit('newpad', null, { x: p.x, y: p.y, z: p.z }); }

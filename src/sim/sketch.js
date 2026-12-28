@@ -13,8 +13,8 @@ export function resample(raw, step) {
 }
 /** What would make this road undrivable: bends tighter than the road is wide, cliffs, or two stretches running into each other. */
 export function faults(T, { grade = 0.38, room = 6, dead = () => false } = {}) {
-  const bad = []; let km = 0, ki = 0, gm = 0; for (let i = 0; i < T.n; i++) { if (dead(i) || dead(i + 1)) continue; const k = Math.abs(T.k[i]); if (k > km) { km = k; ki = i; } gm = Math.max(gm, Math.abs(T.y[T.I(i + 1)] - T.y[i]) / T.ds); }
+  const bad = [], shot = (i) => T.zones?.length > 0 && T.form(T, T.I(i) * T.ds) === 'shot'; let km = 0, ki = 0, gm = 0; for (let i = 0; i < T.n; i++) { if (dead(i) || dead(i + 1)) continue; const k = Math.abs(T.k[i]), up = Math.abs(T.y[T.I(i + 1)] - T.y[i]) / T.ds; if (shot(i) || shot(i + 1)) { if (up > 2.6) gm = up; continue; } /* a launch may be steep */ if (k > km) { km = k; ki = i; } gm = Math.max(gm, up); }
   if (1 / km < T.limit + 2) bad.push({ why: 'tight', i: ki, r: 1 / km }); if (gm > grade) bad.push({ why: 'steep', g: gm });
-  for (let i = 0; i < T.n; i += 3) for (let j = i + 35; j < T.n; j += 3) { if (dead(i) || dead(j)) continue; if (Math.min(j - i, T.n - j + i) * T.ds < 70) continue; const d = Math.hypot(T.x[i] - T.x[j], T.z[i] - T.z[j]); if (d < 2 * T.limit + room && Math.abs(T.y[i] - T.y[j]) < 8.5) { bad.push({ why: 'close', i, j, d }); i += 20; break; } } return bad;
+  for (let i = 0; i < T.n; i += 3) for (let j = i + 35; j < T.n; j += 3) { if (dead(i) || dead(j)) continue; if (Math.min(j - i, T.n - j + i) * T.ds < 70) continue; const d = Math.hypot(T.x[i] - T.x[j], T.z[i] - T.z[j]); if (d < (shot(i) || shot(j) ? T.limit + 10 : 2 * T.limit + room) && Math.abs(T.y[i] - T.y[j]) < 8.5) { bad.push({ why: 'close', i, j, d }); i += 20; break; } } return bad;
 }
 export { Path, clamp };

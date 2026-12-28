@@ -19,6 +19,7 @@ export class Cast {
   duck(h, p, y, i, t, dt, k, fx) { this.toy('pp.duck.0', h, p, y - 0.1, i, t, dt, k, { bob: 0.09, s: 1.05 }); if (dt && Math.random() < dt * 4 * h.v) fx.puff(p.x, y + 0.2, p.z, { color: '#ffffff', size: 0.5, life: 0.8, vy: 0.5, spread: 1.3, grow: 1.5, a: 0.6 }); }
   wolf(h, p, y, i, t, dt, k) { this.toy('pp.wolf.0', h, p, y, i, t, dt, k, { bob: 0.03 }); }
   mouse(h, p, y, i, t, dt, k) { this.toy('pp.mouse.0', h, p, y, i, t, dt, k, { bob: 0.05, s: 1.05 }); }
+  lizard(h, p, y, i, t, dt, k) { this.toy(`pp.liz.${i % 2}`, h, p, y, i, t, dt, k, { bob: 0.12, s: 0.95 }); }
   /** Hangs from a beam 14 metres over the road and swings across it. */
   pend(h, p, y) { const c = Math.asin(cl(h.lat / 12.2, -0.9, 0.9)), T = p.a; const x = p.x + Math.cos(T) * h.lat, z = p.z - sin(T) * h.lat; mat(this.B, x, y + 14.2, z, 0, T + Math.PI, c, 1); this.put(part('pp.pendu.0').gid, this.all + 1, this.B.elements, ONE, 1, 9); }
   jumbo(h, p, y, i, t, dt, k) {
