@@ -71,7 +71,7 @@ export class Race {
     for (const j of this.track.jets) for (const v of j.vents) { const on = this.track.jetOn(j, v, this.time); if (on && !v.was) this.emit('jet', null, { s: j.s, lat: v.lat }); v.was = on; }
     for (const q of this.track.trains) { const n = this.track.trainAt(q, this.time).nose, near = n > -52 && n < 0; if (near && !q.was) this.emit('train', null, { s: q.s }); q.was = near; }
     for (const k of this.karts) { this.drive(k, k.human >= 0 && !k.done ? inputs[k.human] ?? blank() : null, dt); if (!Number.isFinite(k.x + k.y + k.z + k.a + k.v + k.prog + k.kx + k.kz + k.ga + k.vy)) this.mend(k); else { k.okP = k.prog; k.okS = k.ms; } }
-    this.bump(); this.pickups(dt); this.stepShots(dt); if (this.hooks.length || this.slicks.length) stepGadgets(this, dt); stepTricks(this, dt); this.track.stunts?.step(this, dt); this.live?.step(dt); this.rankKarts(); this.extra?.step(dt, inputs);
+    this.bump(); this.pickups(dt); this.stepShots(dt); if (this.hooks.length || this.slicks.length) stepGadgets(this, dt); stepTricks(this, dt); this.track.stunts?.step(this, dt); this.live?.step(dt); this.rankKarts(); this.ko?.step(dt, inputs); this.extra?.step(dt, inputs);
     if (this.state === 'race' && this.isOver()) { this.state = 'over'; this.closeOut(); this.emit('over'); }
   }
   /** The page turns for everybody the moment the leader starts a new lap, or on a journey from one place to another, a third and two thirds of the way there. Anyone already on a road that closes may finish it. */
@@ -89,7 +89,7 @@ export class Race {
     this.emit('fold', k, { form, was });
   }
   isOver() {
-    if (this.extra) return false;
+    if (this.extra) return false; if (this.ko) return this.ko.over && this.time > this.finishers[0].finish + 1.6;
     const hum = this.karts.filter((k) => k.human >= 0), all = this.karts.every((k) => k.done);
     if (all) return true;
     if (hum.length && hum.every((k) => k.done)) return this.time > Math.max(...hum.map((k) => k.finish)) + 3;
@@ -97,6 +97,7 @@ export class Race {
   }
   /** Give everyone still driving a believable time in their current order. */
   closeOut() {
+    if (this.ko) return this.finishers.forEach((k, i) => (k.rank = i + 1));
     let t = this.time;
     for (const k of [...this.karts].filter((q) => !q.done).sort((a, b) => a.rank - b.rank)) {
       t = Math.max(t + 0.4, this.time + (this.goal - k.prog) / (this.cls.speed * 0.95)); k.done = true; k.finish = t; k.est = true; this.finishers.push(k);
@@ -122,6 +123,7 @@ export class Race {
   }
 
   drive(k, raw, dt) {
+    if (k.sky) return; // knocked out, and up in the air under three balloons: knockout.js moves it
     const T = this.track, inp = k.in, base = this.cls.speed * k.stat.speed;
     const mind = this.mind ?? think; if (raw) Object.assign(inp, raw); else mind(this, k, inp, dt);
     if (k.comet > 0) { mind(this, k, inp, dt); inp.gas = 1; }
@@ -311,7 +313,7 @@ export class Race {
     if (lap > k.lap && !k.done) {
       if (k.lap > 0) { k.lapTimes.push(this.time - k.lapStart); }
       k.lap = lap; k.lapStart = this.time;
-      if (lap > this.laps) { k.done = true; k.lap = this.laps; k.finish = this.time; k.item = null; this.finishers.push(k); this.emit('finish', k, { rank: this.finishers.length }); }
+      if (lap > this.laps && !this.ko) { k.done = true; k.lap = this.laps; k.finish = this.time; k.item = null; this.finishers.push(k); this.emit('finish', k, { rank: this.finishers.length }); }
       else if (lap > 1) this.emit('lap', k, { lap });
     }
   }
@@ -461,7 +463,7 @@ export class Race {
   }
   rankKarts() {
     if (this.extra && this.state === 'over') return;
-    const o = [...this.karts].sort((a, b) => (a.done && b.done ? a.finish - b.finish : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
+    const o = [...this.karts].sort((a, b) => a.ko || b.ko ? (a.ko || 0) - (b.ko || 0) : (a.done && b.done ? a.finish - b.finish : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
     o.forEach((k, i) => (k.rank = i + 1)); this.order = o;
     const hum = this.karts.filter((k) => k.human >= 0 && !k.done), ref = hum.length ? Math.max(...hum.map((k) => k.prog)) : null;
     for (const k of this.karts) k.ai.band = ref === null ? 1 : 1 + clamp((ref - k.prog) / this.cls.ease, -this.cls.band[0], this.cls.band[1]); // rivals ease off when far ahead, push when behind

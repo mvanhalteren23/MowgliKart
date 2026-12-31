@@ -275,3 +275,29 @@ shot new8_picker
 js T.quick("seasky",{film:1,time:"day",sky:"clear"});T.skip(5.5)
 run 0.1
 shot new9_flyover
+js T.G.players=[T.mk(0)];T.garage('single');T.G.players[0].driver=16;T.skip(1.2)
+run 0.1
+shot pal1_faces
+js for(const i of [1,2,3])T.key('ok',i);T.G.players.forEach((p,i)=>p.driver=[17,18,20,22][i]);T.skip(1)
+run 0.1
+shot pal2_four
+js T.quick("canyon3",{mode:"knock",sky:"clear",time:"day",bot:0,players:4});T.skip(30)
+run 0.1
+shot ko1_four
+js T.quick("whistler",{mode:"knock",sky:"clear",time:"day",bot:0});T.skip(18)
+run 0.1
+shot ko2_pies
+js T.quick("canyon3",{sky:"clear",time:"day",bot:0,show:1,players:4});T.skip(14);{const r=T.G.race;[[0,2],[1,0.3],[2,3.5],[3,-3]].forEach(([h,lat],i)=>{const k=r.karts.find(q=>q.human===h),s=r.goal-30-i*0.5,p=r.track.point(s,lat);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:26,ms:s,prog:s,spin:0,air:false});k.loc.i=r.track.I(Math.round(s/r.track.ds));k.loc.s=s;})};T.skip(2.5)
+run 0.1
+shot fin1_photo
+js for(let i=0;i<14&&T.G.screen!=="replay";i++){T.skip(1);T.S().draw()};for(let i=0;i<70;i++)T.S().draw()
+run 0.1
+shot fin2_replay
+js T.key("ok");T.skip(0.5);T.key("ok");T.view.pod&&(T.view.pod.time=3)
+run 0.1
+js T.key("x",0);T.key("ok",1);T.key("y",2);T.key("ok",3);for(let i=0;i<30;i++)T.S().draw()
+run 0.1
+shot fin3_podium
+js T.key("back");T.skip(0.6)
+run 0.1
+shot fin4_results

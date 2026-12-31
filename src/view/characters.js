@@ -3,7 +3,7 @@ import { Kit } from './kit.js';
 import { mesh, has } from './models3d.js';
 const H = Math.PI / 2, V = THREE.Vector3;
 /**
- * Sixteen drivers, each with their own outline and one moving signature (scarf, puffs, propeller, cape...).
+ * The drivers, each with their own outline and one moving signature (scarf, puffs, propeller, cape...).
  * Local space: +z forward, +x the driver's left. The head group pivots at the neck; `x` parts are animated in animate().
  */
 const GLASS = new THREE.MeshStandardMaterial({ color: '#bfefff', transparent: true, opacity: 0.26, roughness: 0.05, metalness: 0.2, depthWrite: false });
@@ -13,7 +13,8 @@ const C = { // proportions and which parts move; the shapes themselves come from
   trex: { w: 1.12, h: 1.08, eye: 0.3 }, chicken: { w: 1.12, h: 0.86, eye: 0.16, wing: true, tip: [0, 0.39, 0.02] }, nick: { w: 1.12, h: 1.1, eye: 0.045, prop: [0, 0.57, -0.03] }, patrick: { w: 1, h: 1.14, eye: 0.045, tip: [0.29, 0.33, 0.02], hairAt: [0, 0.08, -0.27] },
   adam: { w: 1.28, h: 1.06, eye: 0.045 }, bluejay: { w: 0.92, h: 0.94, eye: 0.13, wing: true, glass: 0.6, capeAt: [0, 0.32, -0.22] }, bear: { w: 1.12, h: 0.92, eye: 0.12, earAt: [0.25, 0.34, -0.02] },
   sarah: { sway: 0.28, w: 0.95, h: 1.02, eye: 0.045, hairAt: [0, 0.1, -0.27] }, naomi: { sway: 0.32, w: 0.94, h: 1, eye: 0.045, tip: [-0.015, 0.61, -0.075], hairAt: [0, 0.08, -0.27], capeAt: [0, 0.5, -0.2] },
-  horse: { sway: 0.5, w: 1.08, h: 1.02, eye: 0.17, earAt: [0.12, 0.37, -0.04], hairAt: [0, 0.1, -0.2] }, grandpa: { w: 1.06, h: 0.96, eye: 0.045, tip: [0.02, 0.405, -0.02] },
+  horse: { sway: 0.5, w: 1.08, h: 1.02, eye: 0.17, earAt: [0.12, 0.37, -0.04], hairAt: [0, 0.1, -0.2] }, grandpa: { w: 1.06, h: 0.96, eye: 0.045, tip: [0.02, 0.47, -0.07] },
+  iver: { w: 0.9, h: 0.95, eye: 0.045, tip: [0, 0.5, -0.15] }, elias: { w: 0.92, h: 0.88, eye: 0.045 }, olive: { w: 0.86, h: 0.87, eye: 0.045 }, emerson: { w: 1.04, h: 1.02, eye: 0.04 }, pearson: { w: 0.98, h: 1.08, eye: 0.045 }, tyler: { w: 1.06, h: 1.12, eye: 0.045 }, serge: { w: 1.16, h: 1.06, eye: 0.045 },
   matt: { w: 1, h: 1.09, eye: 0.045, tip: [0, 0.3, 0.3] },
 };
 function star(k, c, p, r, flat) { const g = new THREE.CylinderGeometry(1, 1, 1, 10).toNonIndexed(), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), l = Math.hypot(x, z); if (l < 0.1) continue; const n = Math.round((Math.atan2(x, z) / 6.283 + 1) * 10) % 2, q = n ? 0.46 : 1; a.setX(i, x * q); a.setZ(i, z * q); } g.computeVertexNormals(); g.deleteAttribute('uv'); k.add(g, c, p, flat ? [0, 0, 0] : [H, 0, 0], [r, 0.04, r]); }
