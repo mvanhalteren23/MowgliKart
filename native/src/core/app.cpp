@@ -20,6 +20,7 @@ extern "C" {
 #include "stb_truetype.h"
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #include "stb_image.h"
 using namespace Diligent;
 static Host H; static JSRuntime* R = nullptr; static JSContext* C = nullptr; static JSValue frameFn = JS_UNDEFINED; static bool dead = false; static double clockT = 0; static double msJS = 0, msGfx = 0, rawJS = 0, rawGfx = 0;
@@ -96,7 +97,7 @@ FN(jText) { // (text, x, y of the middle, size, font, colour, align 0 1 2, outli
 }
 FN(jTextW) { const char* s = JS_ToCString(C, a[0]); float w = s ? textW(s, int(A(2)) & 1, float(A(1))) : 0; JS_FreeCString(C, s); return JS_NewFloat64(C, w); }
 static float iconW = 2048, iconH = 2048;
-FN(jIcon) { float c[4]; rgba(JS_IsUndefined(argc > 8 ? a[8] : JS_UNDEFINED) ? double(0xffffffffu) : A(8), c); float pa[4] = {2, 0, 0, 0}, pb[4]{}; quad(float(A(4)), float(A(5)), float(A(6)), float(A(6)), float(A(0) / iconW), float(A(1) / iconH), float((A(0) + A(2)) / iconW), float((A(1) + A(3)) / iconH), c, pa, pb, float(A(7))); return JS_UNDEFINED; }
+FN(jIcon) { float c[4]; rgba(JS_IsUndefined(argc > 8 ? a[8] : JS_UNDEFINED) ? double(0xffffffffu) : A(8), c); float pa[4] = {2, 0, 0, 0}, pb[4]{}; quad(float(A(4)), float(A(5)), float(A(6)), float(argc > 9 ? A(9) : A(6)), float(A(0) / iconW), float(A(1) / iconH), float((A(0) + A(2)) / iconW), float((A(1) + A(3)) / iconH), c, pa, pb, float(A(7))); return JS_UNDEFINED; }
 FN(jLine) { // (points f32 x y, width, colour, closed)
     auto b = arr(a[0]); auto* p = reinterpret_cast<float*>(b.p); int n = int(b.n / 8); float w = float(A(1)) / 2, c[4]; rgba(A(2), c); bool cl = A(3) > 0; float pa[4] = {3, w * H.height / 1080.f, 0, 0}, pb[4]{}; auto& U = gfx::ui(); if (n < 2) return JS_UNDEFINED; std::vector<float> e(n * 4); for (int i = 0; i < n; i++) { int q = i ? i - 1 : cl ? n - 1 : 0, r = i < n - 1 ? i + 1 : cl ? 0 : n - 1; float dx = p[r * 2] - p[q * 2], dy = p[r * 2 + 1] - p[q * 2 + 1], l = std::hypot(dx, dy) + 1e-6f; dx /= l; dy /= l; float W = w + .7f; e[i * 4] = p[i * 2] - dy * W; e[i * 4 + 1] = p[i * 2 + 1] + dx * W; e[i * 4 + 2] = p[i * 2] + dy * W; e[i * 4 + 3] = p[i * 2 + 1] - dx * W; } for (int i = 0; i < (cl ? n : n - 1); i++) { int j = (i + 1) % n; float* q[4] = {&e[i * 4], &e[i * 4 + 2], &e[j * 4], &e[j * 4 + 2]}; for (int k : {0, 1, 2, 2, 1, 3}) { gfx::UiV v; v.p[0] = q[k][0] / 1920; v.p[1] = q[k][1] / 1080; v.p[2] = k & 1 ? 1.f : -1.f; v.p[3] = 0; memcpy(v.c, c, 16); memcpy(v.a, pa, 16); memcpy(v.b, pb, 16); U.push_back(v); } } return JS_UNDEFINED;
 }
@@ -136,7 +137,10 @@ static bool startScripts() {
 namespace app { void idle();
 bool init(Host h, IRenderDevice* d, IDeviceContext* c, IEngineFactory* f, TEXTURE_FORMAT o) { H = std::move(h); { auto say = H.log; H.log = [say](const char* s) { say(s); for (auto* w : {"SCRIPT", "missing", "failed", "refused", "error"}) if (strstr(s, w)) { note(s); break; } }; } if (!gfx::init(H, d, c, f, o)) { H.log("renderer failed"); return false; } audio::init(logc); phys::init(logc); return true; }
 bool load() {
-    static int at = 0; if (at == 0) { fonts(); auto b = slurp(H.assets + "icons.png"); int w, h2, n; if (auto* p = b.empty() ? nullptr : stbi_load_from_memory(b.data(), int(b.size()), &w, &h2, &n, 4)) { gfx::iconAtlas(p, w, h2); iconW = float(w); iconH = float(h2); stbi_image_free(p); } at = 1; return false; }
+    static int at = 0; if (at == 0) { fonts(); auto b = slurp(H.assets + "icons.png"); int w, h2, n; if (auto* p = b.empty() ? nullptr : stbi_load_from_memory(b.data(), int(b.size()), &w, &h2, &n, 4)) { // the pictures of the courses go under the icons, in the same texture
+            auto j = slurp(H.assets + "thumbs.jpg"); int w2 = 0, h3 = 0; auto* q = j.empty() ? nullptr : stbi_load_from_memory(j.data(), int(j.size()), &w2, &h3, &n, 4);
+            if (q && w2 == w) { std::vector<uint8_t> both(size_t(w) * (h2 + h3) * 4); memcpy(both.data(), p, size_t(w) * h2 * 4); memcpy(both.data() + size_t(w) * h2 * 4, q, size_t(w) * h3 * 4); gfx::iconAtlas(both.data(), w, h2 + h3); h2 += h3; } else gfx::iconAtlas(p, w, h2);
+            if (q) stbi_image_free(q); iconW = float(w); iconH = float(h2); stbi_image_free(p); } at = 1; return false; }
     if (at == 1) { if (gfx::step()) at = 2; else if (gfx::trouble()) { H.log((std::string("graphics failed: ") + gfx::trouble()).c_str()); dead = true; return true; } return false; }
     if (at == 2) { if (!startScripts()) dead = true; at = 3; } return true;
 }

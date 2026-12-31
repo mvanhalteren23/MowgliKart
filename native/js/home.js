@@ -59,7 +59,7 @@ export const HOMEBEAT = {
   },
   /** An orca goes clean over the boats, from one side to the other. Nobody gets hurt, and everyone near gets a wave to ride. */
   orca(R, o, { near, go }) {
-    const T = R.T, q = {}, w = T.LIM(o.s) + 7, A = R.at(o.s - 5, -w), B = R.at(o.s + 5, w), p = T.point(o.s, 0); let n = 0, was = 0;
+    const T = R.T, q = {}, w = Math.min(T.LIM(o.s) + 7, 18), A = R.at(o.s - 5, o.lat - w), B = R.at(o.s + 5, o.lat + w), p = T.point(o.s, o.lat); let n = 0, was = 0;
     go.push((t, dt, fx) => { if (!near(p.x, p.z, 260)) return; R.time = t; beatAt(o, t, q); const u = q.u, v = (u - 0.3) / 0.32; if (u < was) n++; was = u; const f = n % 2, a = f ? B : A, b = f ? A : B; if (u < 0.3 && dt) { const g = u / 0.3; for (let i = 0; i < 2; i++) fx.puff(a.x + (rnd() - 0.5) * 5, 0.7, a.z + (rnd() - 0.5) * 5, { color: '#ffffff', size: 0.4 + g * 0.6, life: 0.7, vy: 2 + 4 * g, spread: 1.5, g: 8, a: 0.8 }); const l = 0.6 - g * 0.6, x = a.x + (a.x - p.x) * l, z = a.z + (a.z - p.z) * l; R.show('hm.orca.0', x, -0.7 - 1.2 * abs(g - 0.4), z, 0, Math.atan2(p.x - a.x, p.z - a.z), 0, 1.15); }
       if (v > 0 && v < 1) { const c = orca(R, a.x, a.z, b.x, b.z, 0.6, v, 10.5, 1.2); if (dt) for (let i = 0; i < 3; i++) fx.puff(c.x, c.y - 0.6, c.z, { color: '#ffffff', size: 0.45, life: 0.9, vy: 0.5, spread: 2.4, g: 12, a: 0.9 }); } crown(R, fx, dt, a.x, 0.6, a.z, 1, (u - 0.3) / 0.12); crown(R, fx, dt, b.x, 0.6, b.z, 1.4, (u - 0.61) / 0.14); });
   },
@@ -132,6 +132,23 @@ export function seasky(R, { near, T }) {
   /* eagles turning over the water, one of them with a fish */
   { const C = [on(boats[0], 0.3), on(boats[0], 0.72), s('falls'), s('chief'), on(boats.at(-1), 0.5)].map((q, i) => { const p = T.point(T.wrap(q), 0); return [p.x, p.y + 15 + i * 2.5, p.z, 15 + i * 4, i]; }); for (const [x, , z] of C) R.calls.push({ n: 'eagle', x, z, r: 60, every: 7000, g: 0.4 }); R.go.push((t) => { for (const [x, y, z, r, i] of C) { if (!near(x, z, 260)) continue; const w = t * (7.5 / r) * (i % 2 ? 1 : -1) + i, X = x + sin(w) * r, Z = z + cos(w) * r, Y = y + sin(t * 0.7 + i) * 2.4, a = w + (i % 2 ? PI / 2 : -PI / 2), fl = sin(t * 5 + i) * 0.5 * Math.max(0, sin(t * 0.8 + i * 2)) + 0.12, bk = i % 2 ? -0.35 : 0.35, k = 1.9; R.show('hm.eagle.0', X, Y, Z, 0, a, bk, k); for (const e of [-1, 1]) R.show('hm.eagle.1', X, Y + 0.1, Z, 0, a, bk + e * fl, k, KS.model, 0, e); } }); }
   { const q = [150 * f, 30]; const g = R.life.y(...q); R.plot.one('sp.light.0', q[0], g - 0.5, q[1], 0, 1.3); R.go.push((t, dt, fx, nr, light) => { const n = R.life.night ?? 0; if (n > 0.1) { R.life.beam(q[0], g + 21, q[1], t * 0.6); light(q[0], g + 21, q[1], 40, 9 * n, 7.5 * n, 4 * n); } }); }
+}
+
+/* ---------- the highway and the shipping lanes: everything that drives or sails up and down all day */
+const LOOKS = { car: (j) => ['hm.car.' + (j % 4), 1.12], camper: (j) => ['hm.camper.' + (j % 2), 1.05], pickup: () => ['hm.truck.3', 1.05], bus: () => ['hm.truck.2', 1], logs: () => ['hm.truck.0', 1], hauler: () => ['hm.truck.1', 1], sail: () => ['hm.craft.0', 1.05], motor: () => ['hm.craft.1', 1.05], tug: () => ['hm.craft.2', 1], fishing: () => ['hm.craft.3', 1], kayak: () => ['hm.kayak.0', 1.2], raft: () => ['hm.kayak.2', 1.25] }, SEA = { sail: 1, motor: 1, tug: 1, fishing: 1, kayak: 1, raft: 1 };
+export function traffic(R, X, { near, go, show }) {
+  const T = R.T; go.push((t, dt, fx, nr, light) => {
+    const dusk = R.life.night ?? 0; for (const o of X.traffic) for (const q of X.rides(o, t)) {
+      if (q.e <= 0.01) continue; const p = T.point(q.s, q.lat); if (!near(p.x, p.z, 250)) continue; const wet = SEA[q.kind], [n, k] = LOOKS[q.kind](q.id), f = 5, a = T.point(T.wrap(q.s + f * q.dir), q.lat), b = T.point(T.wrap(q.s - f * q.dir), q.lat), turn = (1 - q.e) * 0.5 * Math.sign(q.lat) * (T.delta(o.s0, q.s) < (o.s1 - o.s0) / 2 ? -1 : 1), y1 = Math.atan2(a.x - b.x, a.z - b.z) + turn, lc = clamp(q.lat, -T.LIM(q.s), T.LIM(q.s));
+      if (wet) { const y = T.surface(T, q.s, lc, t), w = t * 1.5 + q.id, heel = q.kind === 'sail' ? 0.13 + 0.05 * sin(w * 0.7) : 0.05 * sin(w); show(n, p.x, y - (q.kind === 'kayak' || q.kind === 'raft' ? -0.02 : 0.1), p.z, 0.04 * sin(w * 1.1) - (q.kind === 'motor' ? 0.1 : 0), y1, heel, k); if (q.kind === 'kayak') { const g = t * 5 + q.id; show('hm.kayak.1', p.x + sin(y1) * 0.5, y + 1.1, p.z + cos(y1) * 0.5, cos(g) * 0.5, y1 + sin(g) * 0.35, sin(g) * 0.55, 1.2); }
+        if (dt && rnd() < dt * (q.kind === 'motor' ? 26 : o.v * 0.9)) { const m = q.kind === 'motor', e = rnd() < 0.5 ? -1 : 1; fx.puff(p.x - sin(y1) * q.h * 0.9 + cos(y1) * e * q.w * 0.6, y + 0.25, p.z - cos(y1) * q.h * 0.9 - sin(y1) * e * q.w * 0.6, { color: '#ffffff', size: m ? 0.8 : 0.45, life: m ? 1.1 : 0.8, vy: m ? 2.6 : 0.9, spread: m ? 1.8 : 0.8, g: 5, a: 0.7 }); } continue; }
+      const ya = T.height(T.wrap(q.s + f * q.dir), lc), yb = T.height(T.wrap(q.s - f * q.dir), lc), y = Math.max(p.y, (ya + yb) / 2), rx = -Math.atan2(ya - yb, 2 * f), rz = Math.atan((T.height(q.s, clamp(lc + 1, -T.LIM(q.s), T.LIM(q.s))) - T.height(q.s, clamp(lc - 1, -T.LIM(q.s), T.LIM(q.s)))) / 2) * q.dir; show(n, p.x, y + abs(sin(t * 12 + q.id)) * 0.02, p.z, rx, y1, rz, k);
+      if (light && dusk > 0.25 && nr && near(p.x, p.z, 90)) light(p.x + sin(y1) * (q.h + 3), y + 0.9, p.z + cos(y1) * (q.h + 3), 11, 4 * dusk, 3.4 * dusk, 2.2 * dusk); if (dt && q.h > 4 && rnd() < dt * 4) fx.puff(p.x + sin(y1) * 2, y + 3.4, p.z + cos(y1) * 2, { color: '#7a8086', size: 0.5, life: 1, vy: 1.4, spread: 0.4, grow: 1.5, a: 0.3 });
+    } });
+}
+/** Little islands in the middle of the way, with their firs. */
+export function isles(R, X) {
+  for (const [i, o] of X.isles.entries()) { const y = 0.2, k = o.r / 6.2; R.plot.one(`hm.islet.${o.look}`, o.x, y, o.z, i * 2.1, k, 1); const F = [[[0, 0.2, 0.62, 2], [2.4, 1.3, 0.5, 1.5], [-2, -1.6, 0.52, 1.5], [1.1, -2.2, 0.42, 1.6]], [], [[-2.9, 1.7, 0.5, 0.8], [3.2, -2.4, 0.46, 0.7]]][o.look], c = cos(i * 2.1), n = sin(i * 2.1); for (const [j, [x, z, s, h]] of F.entries()) R.plot.one(`coast.0.${(i + j) % 3}`, o.x + (x * c + z * n) * k, y + h * k - 0.3, o.z + (z * c - x * n) * k, j * 1.7, s, 1); if (o.look === 1) { R.lamps.push([o.x, 7.4, o.z, 18, 6, 4.6, 2, 0, 0.5]); } R.go.push((t) => { if (R.near(o.x, o.z, 140)) R.show('hm.seal.0', o.x + sin(i * 3) * (o.r + 0.4), 0.5 + 0.08 * sin(t * 1.4 + i), o.z + cos(i * 3) * (o.r + 0.4), -0.1 + 0.05 * sin(t * 2 + i), i * 3 + PI, 0, 1.2); }); }
 }
 
 /* ---------- rooms: the tunnel through the headland, and the ferry */

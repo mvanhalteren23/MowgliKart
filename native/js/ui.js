@@ -5,6 +5,9 @@ const AT = JSON.parse((() => { const b = N.read('icons.json'); return N.str(b, 0
 export const box = (x, y, w, h, r, c, a = 1, line = 0) => N.box(x, y, w, h, r, col(c, a), line);
 export const text = (s, x, y, z, { f = 0, c = INK, a = 1, al = 0, ol = 0, oc = INK, mx = 0 } = {}) => N.text(String(s), x, y, z, f, col(c, a), al, ol, col(oc), mx);
 export const icon = (n, x, y, s, rot = 0, a = 1) => { const q = AT[n]; if (q) N.icon(q[0], q[1], q[2], q[3], x, y, s, rot, col('#ffffff', a)); };
+/** A photo of a course, cropped to fill a space. False if there is none. */
+const SHOTS = (() => { try { const b = N.read('thumbs.json'); return JSON.parse(N.str(b, 0, b.byteLength)); } catch { return {}; } })(); export const pictured = (n) => !!SHOTS[n];
+export function photo(n, x, y, w, h, a = 1, tint = '#ffffff') { const q = SHOTS[n]; if (!q) return false; let [u, v, U, V] = q; const k = Math.min(U / w, V / h), cw = w * k, ch = h * k; N.icon(u + (U - cw) / 2, v + (V - ch) / 2, cw, ch, x, y, w, 0, col(tint, a), h); return true; }
 export const card = (x, y, w, h, r = 26, c = PAPER, drop = 7) => { box(x, y + drop, w, h, r, INK); box(x, y, w, h, r, c); };
 const BT = { A: '#3fa535', B: '#d8322c', X: '#2f7de0', Y: '#e8a81f' };
 /** A controller button; returns how wide it was. */

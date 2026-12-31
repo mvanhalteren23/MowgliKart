@@ -3,21 +3,21 @@
 // This file decides how high the needle stands, when he goes off and where every ball will land. native/js/book-volcano.js draws it and native/js/main.js shows the dial.
 import { clamp, lerp } from './track.js';
 /** Seconds from asleep to the eruption, how high it reads by then, and how many balls that makes, chapter by chapter: he sleeps less and less soundly. */
-export const TEMPER = [{ rest: 7, climb: 17, peak: [6.4, 7.6], balls: 8 }, { rest: 5, climb: 15, peak: [7.4, 8.6], balls: 11 }, { rest: 4, climb: 13, peak: [8.3, 9.4], balls: 14 }];
+export const TEMPER = [{ rest: 17, climb: 20, peak: [6.4, 7.6], balls: 4 }, { rest: 14, climb: 18, peak: [7.4, 8.6], balls: 6 }, { rest: 11, climb: 17, peak: [8.3, 9.4], balls: 8 }];
 /** What the needle points at. */
 export const MOODS = [[0, 'Asleep'], [1.6, 'Snoring'], [3.2, 'Grumbling'], [5, 'Shaking'], [6.4, 'Look out!']];
 export const FLIGHT = 2.7, WARN = 1.7, BLOW = 5.2; // seconds a ball is in the air, for how many of those its landing place is marked, and how long he goes on throwing
 export class Volcano {
   constructor(live, d) {
     const T = (this.T = live.T), L = T.length, m = T.flip; this.live = live; this.race = live.race; this.d = d; this.x = d.x * m; this.z = d.z; this.y = d.y; this.r = d.r;
-    this.s = Object.fromEntries(['climb', 'mouth', 'ear', 'in', 'low', 'chute', 'top'].map((k) => [k, d[k] * L])); this.level = 0.6; this.state = 'doze'; this.t = 0; this.wait = 5; this.bombs = []; this.uid = 0; this.count = 0; this.jolt = 0; this.told = 0; this.set();
+    this.s = Object.fromEntries(['climb', 'mouth', 'ear', 'in', 'low', 'chute', 'top'].map((k) => [k, d[k] * L])); this.level = 0.6; this.state = 'doze'; this.t = 0; this.wait = 9; this.bombs = []; this.uid = 0; this.count = 0; this.jolt = 0; this.told = 0; this.set();
   }
   get temper() { return TEMPER[Math.min(TEMPER.length - 1, this.T.chapter)]; }
   set() { const q = this.temper, r = this.live.rnd; this.peak = lerp(q.peak[0], q.peak[1], r()); this.climb = q.climb * (0.88 + 0.24 * r()); this.seed = r() * 9; }
   /** The word under the needle. */
   get mood() { if (this.state === 'blow') return 'ERUPTION!'; let w = MOODS[0][1]; for (const [n, q] of MOODS) if (this.level >= n) w = q; return w; }
   /** 0..1: how much the ground is trembling. */
-  get shake() { return this.state === 'blow' ? clamp(1 - this.t / BLOW, 0.25, 1) : clamp((this.level - 2.6) / 7, 0, 1) * (0.45 + 0.55 * this.jolt); }
+  get shake() { return this.state === 'blow' ? clamp(1 - this.t / BLOW, 0.25, 1) * 0.7 : clamp((this.level - 3.6) / 9, 0, 1) * (0.45 + 0.55 * this.jolt); }
   /** The last big one: straight to the very top. */
   roar() { if (this.state === 'blow') { this.again = true; return; } this.again = false; this.big = true; this.peak = 10; this.state = 'climb'; this.t = Math.max(this.t, this.climb * 0.86); this.from = Math.max(this.level, 6); }
   step(dt) {
@@ -35,8 +35,8 @@ export class Volcano {
     this.level = clamp(this.level, 0, 10); for (const b of this.bombs) { const was = b.t; b.t -= dt; if (was > 0 && b.t <= 0) this.land(b); } if (this.bombs.length && this.bombs[0].t < -1.4) this.bombs = this.bombs.filter((b) => b.t > -1.4);
   }
   blow() {
-    const { race, T } = this; this.state = 'blow'; this.t = 0; this.count++; this.all = this.left = this.temper.balls + (this.big ? 6 : 0); this.next = 0.15; this.jolt = 1; race.emit('erupt', null, { x: this.x, y: this.y, z: this.z, level: this.peak, big: !!this.big });
-    for (const k of race.karts) if (k.path === T && k.assist !== 'little' && !(k.fall > 0)) T.stunts?.toss(race, k, 3.2); // everybody on the ground is bounced off it
+    const { race, T } = this; this.state = 'blow'; this.t = 0; this.count++; this.all = this.left = this.temper.balls + (this.big ? 4 : 0); this.next = 0.15; this.jolt = 1; race.emit('erupt', null, { x: this.x, y: this.y, z: this.z, level: this.peak, big: !!this.big });
+    if (this.big) for (const k of race.karts) if (k.path === T && k.assist !== 'little' && !(k.fall > 0)) T.stunts?.toss(race, k, 3.2); // everybody on the ground is bounced off it
   }
   /** May one come down here? Under the open sky, on a proper road, clear of ramps and of whatever else is going on. */
   free(s) { const T = this.T, q = this.s; if (T.form(T, s) !== 'kart' || (s > q.mouth - 14 && s < q.in + 78) || s > q.low - 16 && s < q.top) return false; if (Math.abs(T.delta(0, s)) < 12) return false; return !T.ramps.some((r) => T.delta(r.s, s) > -16 && T.delta(r.s, s) < 34); }

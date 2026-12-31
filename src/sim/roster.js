@@ -79,7 +79,7 @@ export function combine(kart, driver, parts) { const p = points(kart, driver, pa
 export const randomParts = (rnd = Math.random) => Object.fromEntries(SLOTS.map((q) => [q, PARTS[q].list[Math.floor(rnd() * PARTS[q].list.length)].id]));
 export const CLASSES = [
   { id: 'chill', name: 'Chill', note: 'Gentle speed, easygoing rivals', speed: 24, ai: 0.885, band: [0.1, 0.02], ease: 700 },
-  { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 30, ai: 0.94, band: [0.13, 0.03], ease: 480 },
+  { id: 'zippy', name: 'Zippy', note: 'The normal race', speed: 27, ai: 0.94, band: [0.13, 0.03], ease: 480 },
   { id: 'wild', name: 'Wild', note: 'Very fast, rivals play to win', speed: 35.5, ai: 0.975, band: [0.08, 0.04], ease: 800 },
 ];
 export const ASSISTS = [
