@@ -198,7 +198,7 @@ run 0.05
 shot page17_burp
 # banked walls, roads that change between laps, and a drawing with hills on it in another world
 js T.view.eye=null;globalThis.warp=(s,l)=>{const r=T.G.race,K=r.track,k=r.karts[T.view.cams[0].id],S=K.wrap(s),p=K.point(S,l);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:30,air:false,path:K,ms:S,held:null,fall:0,drift:0,kx:0,kz:0,prog:S});k.loc.i=K.I(Math.round(S/K.ds));k.loc.s=S;k.loc.lat=l};globalThis.shift=(id,t)=>{T.view.eye=null;T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(5);const d=T.G.race.live.shift.list[0].d;d.t=0;warp(d.s0-46,0);T.skip(t);N.log("SHIFT "+id+" "+T.G.race.karts[T.view.cams[0].id].form)};globalThis.over=(id)=>{T.quick(id,{bot:1,time:"day",sky:"clear"});T.skip(5);const K=T.G.race.track,d=K.breaks[0];d.t=9;const p=K.point(d.s0-20,14),q=K.point((d.s0+d.s1)/2,0);T.view.eye=[p.x,p.y+13,p.z,q.x,q.y,q.z]}
-js T.quick("witch",{bot:1,time:"day",sky:"clear"});T.skip(5);{const b=T.G.race.track.bowls[0];warp(b.s0-2,7*b.side)};T.skip(1)
+js T.quick("moon",{bot:1,time:"day",sky:"clear"});T.skip(5);{const b=T.G.race.track.bowls[0];warp(b.s0-2,7*b.side)};T.skip(1)
 run 0.05
 shot shift1_wall
 js shift("surf",2.8)
@@ -301,7 +301,7 @@ shot fin3_podium
 js T.key("back");T.skip(0.6)
 run 0.1
 shot fin4_results
-js T.view.pod=null;T.view.film=false;T.view.eye=null
+js T.home();T.view.pod=null;T.view.film=false;T.view.eye=null
 js T.G.players=[T.mk(0)];T.G.mode='single';T.G.side=3;T.G.track=4;T.courses();T.skip(0.4)
 run 0.1
 shot six0_menu
@@ -327,6 +327,6 @@ shot six6_witch3
 js globalThis.cur=0;T.quick("witch3",{players:4,time:"day"});T.skip(20)
 run 0.1
 shot six7_four
-js T.G.players=[T.mk(0)];T.G.mode="single";for(let s=0;s<4;s++){T.G.side=s;T.G.track=0;T.courses();for(let i=0;i<2;i++){T.G.track=i;T.S().draw()}}T.G.mode="cup";for(let i=0;i<7;i++){T.G.cupN=i;T.courses();T.S().draw()}
+js T.home();T.G.players=[T.mk(0)];T.G.mode="single";for(let s=0;s<4;s++){T.G.side=s;T.G.track=0;T.courses();for(let i=0;i<2;i++){T.G.track=i;T.S().draw()}}T.G.mode="cup";for(let i=0;i<7;i++){T.G.cupN=i;T.courses();T.S().draw()}
 run 0.1
 shot six8_cups
