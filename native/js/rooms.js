@@ -37,13 +37,15 @@ const ROOM = {
   leg: { W: 1.6, H: 10, sh: 0.9, floor: ['#5b6675', '#526070', 'metal', '#3f4c60', '#394558', 'metal', '#ffe27a'], wall: [[0, '#d23a28', 'metal'], [4, '#f0f2f5', 'metal'], [6, '#d23a28', 'metal'], [8.6, '#b83020', 'metal']], hull: 'leg', ribs: [8, '#f5b81f', 0.4] },
   factory: { W: 4.6, H: 13, sh: 0.62, floor: ['#fff0dc', '#ffd9e6', 'tile', '#8a4a2c', '#7e4126', 'smooth', '#ffffff'], wall: [[0, '#ff8fbe', 'tile'], [2.4, '#fff3e2', 'tile'], [3, '#ffd3e6', 'plaster'], [10, '#fff3e2', 'smooth'], [10.8, '#c98a5a', 'smooth']], hull: 'factory', ribs: [14, '#ffffff', 0.35] },
   ...HOMEROOM,
+  wreck: { W: 1.4, H: 10.4, sh: 0.8, floor: ['#7a5334', '#6d492d', 'wood', '#96683e', '#8a5e37', 'wood', '#ffe08a'], wall: [[0, '#6b4a30', 'wood'], [3.2, '#80583a', 'wood'], [7.4, '#6b4a30', 'wood']], bow: true, hull: 'wreck', ribs: [8, '#5a3d26', 0.4] },
+  castle: { W: 2.4, H: 12.5, sh: 0.8, floor: ['#6a6580', '#5f5a76', 'block', '#7a2038', '#6e1c32', 'cloth', '#d8a030'], wall: [[0, '#6f6a86', 'block'], [3, '#837ea0', 'block'], [9.5, '#6f6a86', 'block']], hull: 'castle', ribs: [14, '#8d88a8', 0.6] },
   mine: { W: 1.6, H: 9, sh: 0.8, round: 1, floor: ['#8a5a36', '#7d5030', 'soil', '#6d4a30', '#634228', 'soil', '#d9a441'], wall: [[0, '#8f5a34', 'rock'], [3, '#a8683a', 'rock'], [6.5, '#7a4c2c', 'rock']], hull: 'canyon', rails: true },
 };
 const SKY = {
   star: { floor: null }, dragon: { floor: ['#d8922c', '#c67f22', 'tile', '#1a7f68', '#1f927a', 'tile', '#ffe08a'] }, rope: { floor: ['#6d4a2c', '#5f3f25', 'wood', '#9a6d40', '#8a5f36', 'wood', null] }, slide: { floor: ['#ffd23a', '#ffc21a', 'smooth', '#2f9be8', '#2388d6', 'smooth', '#ffffff'] },
   wafer: { floor: ['#e8b878', '#d9a560', 'smooth', '#f0c98c', '#dcae6c', 'smooth', '#ff6fb1'] }, trestle: { floor: ['#6d4a2c', '#5f3f25', 'wood', '#8f6238', '#7d5430', 'wood', null], rails: true },
 };
-const HULL = { ...HOMEHULL, house: ['#4b4468', 'wood', '#2c2346', 'tile'], snow: ['#e8f3fc', 'snow', '#ffffff', 'snow'], sand: ['#c9a878', 'rock', '#e2c898', 'sand'], temple: ['#767d6b', 'block', '#8f957f', 'block'], head: ['#b9c4d0', 'metal', '#d5dde6', 'metal'], leg: ['#c9321f', 'metal', '#e8503a', 'metal'], factory: ['#e8649c', 'block', '#fff3e2', 'smooth'], canyon: ['#b4562c', 'rock', '#d67f46', 'rock'], snake: ['#b98a4c', 'tile', '#e8c484', 'tile'], palace: ['#5fb0ea', 'ice', '#7a4fd0', 'ice'] };
+const HULL = { ...HOMEHULL, wreck: ['#7a5334', 'wood', '#b9885a', 'wood'], castle: ['#77728f', 'block', '#5a3f8f', 'tile'], house: ['#4b4468', 'wood', '#2c2346', 'tile'], snow: ['#e8f3fc', 'snow', '#ffffff', 'snow'], sand: ['#c9a878', 'rock', '#e2c898', 'sand'], temple: ['#767d6b', 'block', '#8f957f', 'block'], head: ['#b9c4d0', 'metal', '#d5dde6', 'metal'], leg: ['#c9321f', 'metal', '#e8503a', 'metal'], factory: ['#e8649c', 'block', '#fff3e2', 'smooth'], canyon: ['#b4562c', 'rock', '#d67f46', 'rock'], snake: ['#b98a4c', 'tile', '#e8c484', 'tile'], palace: ['#5fb0ea', 'ice', '#7a4fd0', 'ice'] };
 
 export class Rooms {
   Sheet = Sheet; HR = ROOM.ferry;
@@ -88,6 +90,8 @@ export class Rooms {
   shell(kind, s, W, H) {
     const T = this.T, [c, f, c2, f2] = HULL[kind], low = (T.flat ? T.sample(T.flat, s) : T.sample(T.y, s)) - T.sample(T.y, s) - 3.5, q = (l, y, a = c, b = f, x = {}) => ({ l, y, c: a, f: b, ...x });
     if (kind === 'house') return [q(-W, low), q(-W, 12.6, '#3a3052', 'wood'), q(-W - 2.6, 11.6, c2, f2), q(-W * 0.5, 20.5, c2, f2), q(0, 27, c2, f2), q(W * 0.5, 20.5, c2, f2), q(W + 2.6, 11.6, '#3a3052', 'wood'), q(W, 12.6), q(W, low)];
+    if (kind === 'wreck') { const k = 1 + 0.03 * sin(s * 0.5); return [q(-W + 1, low), q(-W - 1.6, 1.5), q(-W - 2.6 * k, 6, '#c9302c', 'paint'), q(-W - 2.5 * k, 7.6, c2, f2), q(-W - 1.6, H + 1.5), q(-W - 1.9, H + 3.6, '#c9992e', 'wood'), q(-W - 1.2, H + 3.6), q(-W - 1.2, H + 2, c2, f2), q(W + 1.2, H + 2, c2, f2), q(W + 1.2, H + 3.6), q(W + 1.9, H + 3.6, '#c9992e', 'wood'), q(W + 1.6, H + 1.5, '#b9885a', 'wood'), q(W + 2.5 * k, 7.6, '#c9302c', 'paint'), q(W + 2.6 * k, 6), q(W + 1.6, 1.5), q(W - 1, low)]; }
+    if (kind === 'castle') { const m = Math.floor(s / 2.4) % 2 ? 1.5 : 0; return [q(-W - 0.8, low), q(-W - 0.8, H + 1.6), q(-W - 1.4, H + 2.2), q(-W - 1.4, H + 4 + m), q(-W - 0.2, H + 4 + m), q(-W - 0.2, H + 2.8), q(-W * 0.6, H + 5, c2, f2), q(0, H + 11, c2, f2), q(W * 0.6, H + 5, c2, f2), q(W + 0.2, H + 2.8), q(W + 0.2, H + 4 + m), q(W + 1.4, H + 4 + m), q(W + 1.4, H + 2.2), q(W + 0.8, H + 1.6), q(W + 0.8, low)]; }
     if (kind === 'palace') return [q(-W - 1.5, low), q(-W - 1.5, 4, '#ffffff', 'snow'), q(-W, 5), q(-W, H + 2, '#ffffff', 'snow'), q(-W - 1, H + 3, c2, f2), q(-W * 0.45, H + 9, c2, f2), q(0, H + 15, c2, f2), q(W * 0.45, H + 9, c2, f2), q(W + 1, H + 3, '#ffffff', 'snow'), q(W, H + 2), q(W, 5, '#ffffff', 'snow'), q(W + 1.5, 4), q(W + 1.5, low)];
     if (kind === 'snake') { const n = 20, o = [], r = 1 + 0.05 * sin(s * 0.12); for (let i = 0; i <= n; i++) { const t = (i / n) * PI, l = -cos(t), u = Math.abs(((s / 17) % 1) * 2 - 1), w = Math.abs(i - n / 2) / (n / 2), dia = u + w * 1.7 < 0.86, rim = !dia && u + w * 1.7 < 1.12; o.push(q(Math.sign(l) * Math.abs(l) ** 0.8 * (W + 3.6) * r, i === 0 || i === n ? -4 : sin(t) ** 0.85 * (H + 4.6) * r - 1, w > 0.78 ? '#f0ddb0' : dia ? '#6b4522' : rim ? '#f4dca0' : i % 2 ? c : '#c4965a', f)); } return o; }
     if (kind === 'temple') { const o = []; for (let i = 0; i < 4; i++) { const w = W + 9 - i * 3.6; o.push(q(-w, i ? 3 + i * 4 : low), q(-w, 7 + i * 4, c2, f2)); } return [...o, ...o.slice().reverse().map((p, i) => ({ ...p, l: -p.l, c: i % 2 ? c2 : c }))]; }
@@ -125,6 +129,14 @@ export class Rooms {
     for (let s = s0 + 20; s < s1 - 8; s += 34) { const p = this.at(s, 0, H - 1.0); this.lamp(s, 0, H - 4.2, 24, [10, 5.6, 1.8], 0.3); this.go.push((t) => this.near(p.x, p.z, 160) && has('ws.chand.0') && this.show('ws.chand.0', p.x, p.y, p.z, sin(t * 1.1 + s) * 0.06, p.a, cos(t * 0.9 + s) * 0.06, 1.5)); }
     for (let s = s0 + 60; s < s1; s += 48) { const p = this.at(s, L0(this) + 0.7, 1.7); this.go.push((t, dt, fx) => { if (dt && Math.random() < 0.3 && this.near(p.x, p.z, 90)) fx.puff(p.x, p.y, p.z, { color: Math.random() < 0.6 ? '#8affa8' : '#c07aff', glow: 2.4, size: 0.4, life: 1.4, vy: 1.6, spread: 0.7, grow: 0.8, a: 0.8 }); }); }
     { const p = this.at(s1 + 2, 0, 5); this.lamps.push([p.x, p.y, p.z, 20, 2, 2.6, 6, 0, 0]); }
+  }
+  in_wreck(s0, s1, W, H) {
+    this.set('si.wreck.0', s0 - 0.6, 0, 0, { turn: PI, cell: 9999 }); this.set('si.wreck.2', s1 + 0.6, 0, 0, { turn: 0, cell: 9999 }); for (const [u, k] of [[0.3, 1.15], [0.68, 0.95]]) this.set('si.wreck.1', lerp(s0, s1, u), 0, H + 2, { turn: PI, k, cell: 9999 });
+    this.line('ws.lantern', [s0, s1], 14, W - 1.2, 4.2, { lamp: [0, 15, [8, 4.6, 1.5], 0.4] }); this.line('ws.chest', [s0, s1], 40, L0(this) + 0.9, 0, { off: 6, side: 1, k: 1.1 }); this.line('ws.kelp', [s0, s1], 13, L0(this) + 1, -0.2, { k: 0.8, dk: 0.4 }); void H;
+  }
+  in_castle(s0, s1, W, H) {
+    for (const [s, t] of [[s0 - 0.8, PI], [s1 + 0.8, 0]]) for (const e of [-1, 1]) this.set('si.tower.0', s, e * (W + 5), -2, { turn: t, k: 0.9, kx: 0.9 * e, cell: 9999 }); this.line('ws.torch', [s0, s1], 14, L0(this) + 0.9, 1.6, { k: 1.5, lamp: [2.4, 14, [8, 4, 1.2], 0.45], both: true }); this.line('ws.frame', [s0 + 4, s1 - 4], 15, W - 0.15, 5.6, { off: 7, vary: 3, k: 1.3, dk: 0.3 });
+    for (let s = s0 + 16; s < s1 - 8; s += 32) { const p = this.at(s, 0, H - 1); this.lamp(s, 0, H - 4.4, 25, [7, 5, 8], 0.25); this.go.push((t) => this.near(p.x, p.z, 160) && has('ws.chand.0') && this.show('ws.chand.0', p.x, p.y, p.z, sin(t * 1.1 + s) * 0.06, p.a, cos(t * 0.9 + s) * 0.06, 1.5)); }
   }
   in_ice(s0, s1, W, H) {
     for (let s = s0 + 5; s < s1 - 4; s += 5) { const l = (this.r() - 0.5) * W * 1.5; this.set(`ws.icicle.${Math.floor(this.r() * 2)}`, s, l, H * Math.sqrt(Math.max(0.1, 1 - (l / W) ** 2)) ** 0.8 - 0.2, { turn: this.r() * 6, k: 0.8 + this.r() * 0.8, cast: 0 }); }

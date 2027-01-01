@@ -25,7 +25,7 @@ struct Host {
     std::function<void(double& used, double& most)> memory = [](double& u, double& m) { u = m = 0; }; // megabytes in use, and the most this app may have
     std::function<long()> lost = [] { return 0L; };               // 0 while the graphics chip is with us, otherwise the system's reason for dropping us
     bool tight = false;                                           // pretend there is little memory (tests)
-    std::string version = "dev";
+    std::string version = "dev"; int64_t since = 0;               // when this version was installed, in seconds since 1970
     std::function<Diligent::ITextureView*()> target; std::function<void()> show; // used when drawing runs on its own processor core
 };
 namespace app {

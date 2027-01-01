@@ -4,6 +4,7 @@
 // Every one of them breathes between about 10 and 28 metres wide, has something huge that is seen early and driven through later, something to do every few
 // seconds, one thing to use against whoever is behind, and room to breathe after every hard part. The words used here are explained in stunts.js.
 import { make, row } from './tracks2.js';
+import { SIX } from './tracks-six.js';
 const coins = (...l) => l.map(([t, lat, n = 6]) => ({ t, lat, n }));
 /** Points for a road that runs beside the lap (or anywhere near it): from one place to another, `lat` metres to the right and `up` metres above. */
 const along = (at, a, b, lat, up, step = 20) => { const T = at.T, L = T.length, s0 = a * L, d = (((b - a) % 1) + 1) % 1 * L, n = Math.max(3, Math.round(d / step)), f = (v, u) => (typeof v === 'function' ? v(u) : v); return Array.from({ length: n + 1 }, (_, i) => { const u = i / n, p = T.point(T.wrap(s0 + u * d), f(lat, u)); return [p.x, p.z, T.sample(T.y, T.wrap(s0 + u * d)) + f(up, u)].map((v) => Math.round(v * 10) / 10); }); };
@@ -72,5 +73,5 @@ const SPECS = [
       coins: coins([at([0, -10]), 5], [at([14, 116]), 0, 6], [at([146, 212]), -9, 5], [at([312, 70]), 0, 5], [at([270, -46]), 5, 6], [at([190, -157]), 0, 5], [at([24, 140]), -6, 6], [at([300, 122]), 0, 5], [at([308, 10]), 0, 5], [at([244, -124]), 0, 6], [at([70, -165]), 0, 5], [at([0, -76]), 6, 5]) }) },
 ];
 /** The outlines are easier to draw small: `scale` makes a whole course that much bigger, everything on it included. */
-const grow = ({ scale: k = 1, loop, marks, plan, ...s }) => { const p2 = (p) => [p[0] * k, p[1] * k, ...p.slice(2)], pts = (l) => l?.map((o) => (o.points && o.look !== 'train' ? { ...o, points: o.points.map(p2) } : o)); return make({ ...s, loop: loop.map(p2), marks: Object.fromEntries(Object.entries(marks).map(([n, p]) => [n, p2(p)])), plan: (at) => { const f = (n, d) => at(Array.isArray(n) ? p2(n) : n, d); f.T = at.T; f.L = at.L; const o = plan(f); return { ...o, pits: o.pits?.map(([x, z, r, y]) => [x * k, z * k, r * k, y]), branches: pts(o.branches) ?? [], lofts: pts(o.lofts) }; } }); };
-export const TESTS = SPECS.map(grow);
+const grow = ({ scale: k = 1, loop, marks, plan, ...s }) => { const p2 = (p) => [p[0] * k, p[1] * k, ...p.slice(2)], pts = (l) => l?.map((o) => (o.points && o.look !== 'train' && !o.set /* already worked out from the finished lap */ ? { ...o, points: o.points.map(p2) } : o)); return make({ ...s, loop: loop.map(p2), marks: Object.fromEntries(Object.entries(marks).map(([n, p]) => [n, p2(p)])), plan: (at) => { const f = (n, d) => at(Array.isArray(n) ? p2(n) : n, d); f.T = at.T; f.L = at.L; const o = plan(f); return { ...o, pits: o.pits?.map(([x, z, r, y]) => [x * k, z * k, r * k, y]), branches: pts(o.branches) ?? [], lofts: pts(o.lofts) }; } }); };
+export const TESTS = [...SPECS, ...SIX].map(grow);

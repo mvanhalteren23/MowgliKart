@@ -84,11 +84,13 @@ Little Driver karts ignore slippery weather and spin rather than tumble. Time Tr
 5. The first start after an update takes longer, because the console turns the shaders into its own code; the result is kept in `graphics.cache` beside the saved game. The loading bar shows how far it is.
 6. If it does not start, the screen says why. For more, fetch `boot.log` from the app's LocalState folder in the same browser page.
 
+**New courses without installing**: put `mowgli.pack` in the `mods` folder of the app's LocalState and start the game again. `node native/tools/pack.mjs <commit>` makes one. How it works and what it can carry: [HANDOVER.md](HANDOVER.md), which is also the place to start for anybody new to this project.
+
 **Build it**: every push to `xbox-native` runs `.github/workflows/xbox.yml`, which makes the package (`MowgliKart-Xbox`), installs and starts it on Windows, and plays the script in `native/tools/ci.txt` on DirectX 12 (`shots`). The package is signed with a throwaway certificate made for each build.
 
 **Shaders**: the console needs minutes to digest one huge shader and seconds for several small ones, so `kart.hlsl` builds one surface shader per family of things (`FAMILY`, `CLEAR`; `familyOf` in `gfx.cpp` must agree). Keep loops real (`[loop]`) and watch the sizes in `boot.log`. `native/tools/shaders.ps1` compiles them all into the package.
 
-**Characters in the way**: `art/foes.py` models them in pieces, `native/js/foes.js` hangs the pieces together and moves them. Where they go is decided in `src/sim/track.js` (`drive`, a figure of eight across the road), so what you see is what you hit and computer drivers can predict it. Drivers and karts: `python3 art/build.py <names>` then `python3 art/build.py native`.
+**Characters in the way**: `art/foes.py` models them in pieces, `native/js/foes.js` hangs the pieces together and moves them. Where they go is decided in `src/sim/track.js` (`drive`, a figure of eight across the road), so what you see is what you hit and computer drivers can predict it. Drivers and karts: `python3 art/build.py <names>` then `python3 native/tools/dev/people.py <names>`.
 
 **Big moments**: `src/sim/moments.js` decides where and when each course has its one big event on the last lap, and what it does to karts (ramp, boosters, falling rocks, slow ground). `native/js/moments.js` shows it with the models from `art/moments.py`. The ramp you see and the ramp you drive on use the same formula (`prof` in the art, `hump` in `track.js`).
 

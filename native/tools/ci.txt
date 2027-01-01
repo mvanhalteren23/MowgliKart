@@ -301,3 +301,32 @@ shot fin3_podium
 js T.key("back");T.skip(0.6)
 run 0.1
 shot fin4_results
+js T.view.pod=null;T.view.film=false;T.view.eye=null
+js T.G.players=[T.mk(0)];T.G.mode='single';T.G.side=3;T.G.track=4;T.courses();T.skip(0.4)
+run 0.1
+shot six0_menu
+js globalThis.at=(id,u)=>{if(globalThis.cur!==id){T.quick(id,{sky:"clear",time:"day",bot:0});T.skip(4.5);globalThis.cur=id;}const r=T.G.race,k=r.karts.find(q=>q.human===0),T2=r.track,s=u*T2.length,p=T2.point(s,0);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:20,ms:s,prog:s,spin:0,air:false,path:T2,held:null,fall:0});k.loc.i=T2.I(Math.round(s/T2.ds));k.loc.s=s;k.loc.lat=0;const c=T.view.cams[0];c.a=p.a;c.y=null;T.skip(0.25);T.view.snapshot();}
+js at("robot3",0.2)
+run 0.1
+shot six1_robot3
+js at("candy3",0.62)
+run 0.1
+shot six2_candy3
+js at("canyon4",0.46)
+run 0.1
+shot six3_canyon4
+js at("dragon3",0.64)
+run 0.1
+shot six4_dragon3
+js at("surf3",0.44)
+run 0.1
+shot six5_surf3
+js at("witch3",0.5)
+run 0.1
+shot six6_witch3
+js globalThis.cur=0;T.quick("witch3",{players:4,time:"day"});T.skip(20)
+run 0.1
+shot six7_four
+js T.G.players=[T.mk(0)];T.G.mode="single";for(let s=0;s<4;s++){T.G.side=s;T.G.track=0;T.courses();for(let i=0;i<2;i++){T.G.track=i;T.S().draw()}}T.G.mode="cup";for(let i=0;i<7;i++){T.G.cupN=i;T.courses();T.S().draw()}
+run 0.1
+shot six8_cups

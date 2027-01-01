@@ -96,4 +96,6 @@ const SPECS = [
       coins: coins([at([0, 20]), 4], [at([130, 180]), -4], [at([376, 200]), 4], [at('mine', 60), 0, 8], [at('mine', 180), 0, 8], [at([-300, 90]), -4], [at('ledge', 50), 0, 8]) }) },
 ];
 /** The ten, in the order of the originals they belong to. */
-export const WILDSIDE = SPECS.map(make), twin = (id) => WILDSIDE.find((t) => t.of === id);
+/** One journey from start to finish, none of them twice round: where the finishing line stands. */
+const GOAL = { witch2: 0.9513, ember2: 0.974, moon2: 0.9633, surf2: 0.9053, dragon2: 0.9613, jungle2: 0.9535, robot2: 0.9658, candy2: 0.9597, canyon2: 0.9575 };
+export const WILDSIDE = SPECS.map(make).map((d) => (GOAL[d.id] ? { ...d, laps: 1, sprint: GOAL[d.id] } : d)), twin = (id) => WILDSIDE.find((t) => t.of === id);

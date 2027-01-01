@@ -49,7 +49,7 @@ return [cv.toDataURL('image/png').split(',')[1],at,Object.keys(ICON),btn('A'),Ob
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); pg = b.new_page(); pg.set_default_timeout(300000); pg.on('pageerror', lambda e: print('ERR', str(e)[:400])); pg.on('console', lambda m: print(m.text[:300]) if m.type in ('error', 'log') else None)
     pg.route('**/blank.html', lambda r: r.fulfill(body='<!doctype html><body></body>', content_type='text/html')); pg.goto('http://localhost:5190/blank.html'); want = sys.argv[1:]
-    for t in ('yeti', 'surf', 'jungle', 'dragon', 'robot', 'ember', 'candy', 'moon', 'witch', 'canyon', 'yeti2', 'surf2', 'jungle2', 'dragon2', 'robot2', 'ember2', 'candy2', 'moon2', 'witch2', 'canyon2', 'canyon3', 'jungle3', 'yeti3', 'moon3', 'whistler', 'seasky', 'arenaS', 'arenaB', 'arenaR'):
+    for t in ('yeti', 'surf', 'jungle', 'dragon', 'robot', 'ember', 'candy', 'moon', 'witch', 'canyon', 'yeti2', 'surf2', 'jungle2', 'dragon2', 'robot2', 'ember2', 'candy2', 'moon2', 'witch2', 'canyon2', 'canyon3', 'jungle3', 'yeti3', 'moon3', 'robot3', 'candy3', 'canyon4', 'dragon3', 'surf3', 'witch3', 'whistler', 'seasky', 'arenaS', 'arenaB', 'arenaR'):
         for m in (False, True):
             if m and t.startswith('arena'): continue
             n = t + ('_m' if m else '')
@@ -58,4 +58,4 @@ with sync_playwright() as p:
     if not want or 'art' in want:
         d, at, keys, a, s = pg.evaluate(ART); open(f'{OUT}/icons.png', 'wb').write(base64.b64decode(d)); json.dump(at, open(f'{OUT}/icons.json', 'w')); print('icons', keys, a, s)
     b.close()
-for f in ('models.bin', 'stand.bin'): open(f'{OUT}/{f}', 'wb').write(gzip.open(f'{R}/../src/assets/{f}').read())
+# the native game has its own models.bin and stand.bin with more drivers in them (art/build.py), so the browser's are not copied over any more

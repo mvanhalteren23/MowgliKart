@@ -93,7 +93,7 @@ export class Race {
     const hum = this.karts.filter((k) => k.human >= 0), all = this.karts.every((k) => k.done);
     if (all) return true;
     if (hum.length && hum.every((k) => k.done)) return this.time > Math.max(...hum.map((k) => k.finish)) + 3;
-    return this.finishers.length >= 1 && this.time > this.finishers[0].finish + (this.patience ?? 75); // nobody waits forever
+    return this.finishers.length >= 1 && this.time > this.finishers[0].finish + (this.patience ?? 75 * Math.max(1, this.laps / 2)); // nobody waits forever
   }
   /** Give everyone still driving a believable time in their current order. */
   closeOut() {
@@ -111,6 +111,7 @@ export class Race {
     if (k.held || k.fall > 0 || k.safe > 0 || k.comet > 0 || k.done || k.form === 'shot') return false;
     if (k.lid > 0 && by && by !== k && why !== 'comet') { rebound(this, k, by, why); return false; }
     if (k.bubble > 0) { k.bubble = 0; k.safe = 0.6; this.emit('pop', k); return false; }
+    if (!by && k.assist === 'little') { if (this.time < k.mercy) return false; k.mercy = this.time + 45; } // the course knocks the smallest drivers over now and then, never again and again
     const W = k.stat.w, aloft = k.air || k.form === 'plane';
     k.spin = k.assist === 'little' ? 0.7 : why === 'stone' || why === 'bee' ? 0.75 : 1.0; k.trail = false; k.spin *= clamp(1 - 0.6 * (k.stat.weight / W.shove - 1), 0.55, 1.5) * W.dizzy; k.safe = 2.6; k.drift = 0; k.driftT = 0; k.tier = 0; k.boost = 0; k.coins = Math.max(0, k.coins - 2);
     if (by && by !== k && !by.done) { by.coins = Math.min(10, by.coins + 2); if (why !== 'banana' && !by.spin) this.boost(by, 0.7, 1.27); } // landing a hit pays: two coins and a nudge forward

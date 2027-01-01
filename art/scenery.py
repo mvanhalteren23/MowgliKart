@@ -439,6 +439,7 @@ exec(compile(open(HERE + '/pages2.py').read(), HERE + '/pages2.py', 'exec')) # t
 exec(compile(open(HERE + '/pages3.py').read(), HERE + '/pages3.py', 'exec')) # the volcano
 exec(compile(open(HERE + '/home.py').read(), HERE + '/home.py', 'exec')) # Whistler and Howe Sound
 exec(compile(open(HERE + '/party.py').read(), HERE + '/party.py', 'exec')) # the podium, the pies and the knockout line
+exec(compile(open(HERE + '/six.py').read(), HERE + '/six.py', 'exec')) # six more rebuilt courses
 def job(n):
     global FAR; fn, k = J[n]; o = {}
     for v in range(k):

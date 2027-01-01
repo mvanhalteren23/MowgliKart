@@ -19,7 +19,7 @@ test('Little Driver gets round every one with no buttons at all', () => {
   for (const def of WILDSIDE) { const r = new Race({ def, cls: CLASSES[0], seed: 3, entries: grid({ human: 0, assist: 'little' }) }), me = r.karts[9]; let off = 0; while (!me.done && r.time < 420) { r.step([blank()]); if (me.fall > 0) off++; r.events.length = 0; } assert.ok(me.done, `${def.id} not finished`); assert.equal(off, 0, `${def.id} fell off`); }
 });
 test('the summit sprint is one run: it starts high, ends at the bottom and never comes round again', () => {
-  const def = WILDSIDE.find((t) => t.sprint), r = new Race({ def, cls: CLASSES[1], seed: 2, entries: grid() }), y0 = r.karts[0].y; finish(r); const k = r.finishers[0]; assert.equal(def.id, 'yeti2'); assert.ok(y0 - k.y > 90, `dropped ${y0 - k.y}`); assert.ok(k.finish > 35 && k.finish < 90, `took ${k.finish}`);
+  const def = WILDSIDE.find((t) => t.id === 'yeti2'), r = new Race({ def, cls: CLASSES[1], seed: 2, entries: grid() }), y0 = r.karts[0].y; finish(r); const k = r.finishers[0]; assert.ok(def.sprint); assert.ok(y0 - k.y > 90, `dropped ${y0 - k.y}`); assert.ok(k.finish > 35 && k.finish < 90, `took ${k.finish}`);
 });
 test('karts are a good quarter smaller than they first were, and the slingshot ball bounces instead of chasing', () => {
   assert.equal(SIZE, 0.72); const seen = {}; for (const seed of [1, 2, 3, 4]) finish(new Race({ def: WILDSIDE[4], cls: CLASSES[1], seed, entries: grid() }), 420, (r) => { for (const e of r.events) seen[e.type] = (seen[e.type] ?? 0) + 1; }); assert.ok(seen.boing > 5, `only ${seen.boing} bounces`);

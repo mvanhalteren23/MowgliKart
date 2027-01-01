@@ -1,4 +1,5 @@
 // Banked walls, roads that change between laps, and drawings with hills, jumps and a world of their own.
+import { WILDSIDE } from '../src/sim/tracks2.js'; import { TESTS } from '../src/sim/tracks-test.js'; import { HOME } from '../src/sim/tracks-home.js'; import { BOWLS } from '../src/sim/remix.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { TRACKS } from '../src/sim/tracks.js'; import { PAGES } from '../src/sim/pages.js'; import { Track } from '../src/sim/track.js'; import { Race, blank } from '../src/sim/race.js'; import { Live } from '../src/sim/live.js'; import { KARTS, DRIVERS, CLASSES } from '../src/sim/roster.js'; import { faults } from '../src/sim/sketch.js'; import { wrong } from '../native/tools/pages.mjs';
 import { course, doodle, dress, undress, rename, WORLDS } from '../src/sim/draw.js';
@@ -6,12 +7,13 @@ const make = (def, o = {}) => { const r = new Race({ def, cls: CLASSES[o.cls ?? 
 const run = (r, until, inputs = [blank()], on = () => {}) => { while (!until() && r.time < 420) { r.step(inputs); for (const e of r.events) on(e); r.events.length = 0; } };
 const put = (r, k, s, lat, v = 30) => { const T = r.track, p = T.point(T.wrap(s), lat); Object.assign(k, { x: p.x, y: p.y, z: p.z, a: p.a, ga: p.a, v, vy: 0, dy: 0, air: false, path: T, ms: T.wrap(s), held: null, fall: 0, safe: 0, kx: 0, kz: 0, drift: 0, st: 0, wallT: 0, spin: 0, boost: 0 }); k.loc.i = T.I(Math.round(T.wrap(s) / T.ds)); T.locate(k.x, k.z, k.loc.i, k.loc); };
 
-test('every course and page has a wall on the outside of a bend, clear of everything else', () => {
-  for (const def of [...TRACKS, ...PAGES]) for (const m of [false, true]) { const T = new Track(def, m); assert.ok(T.bowls.length, def.id);
+test('three courses have walls to ride on, clear of everything else; every other bend that had one has something of its own', () => {
+  assert.deepEqual([...TRACKS, ...WILDSIDE, ...PAGES, ...TESTS, ...HOME].filter((d) => new Track(d).bowls.length).map((d) => d.id), ['moon', 'bath', 'whistler']);
+  for (const def of [...TRACKS, ...PAGES]) for (const m of [false, true]) { const T = new Track(def, m); if (!T.bowls.length) for (const [a, b] of BOWLS[def.id]) { const on = (t) => t > a - 0.012 && t < b + 0.012; assert.ok([...(def.wide ?? []), ...(def.waves ?? []), ...def.pads, ...def.coins].some((q) => on(q.t)), `${def.id}: nothing at ${a}`); }
     for (const q of T.bowls) { const mid = (q.s0 + q.s1) / 2; assert.ok(T.sample(T.k, mid) * q.side < 0, `${def.id} the outside`); assert.ok(T.height(mid, q.side * T.LIM(mid)) - T.height(mid, 0) > 4, def.id); assert.equal(T.steep(mid, -q.side * 9), 0); for (let s = q.s0 - 8; s < q.s1 + 8; s += 4) { assert.ok(!T.near[T.I(Math.round(T.wrap(s) / T.ds))].length, `${def.id} no turning on the wall`); assert.ok(!T.odd(s), `${def.id} ${s}`); } } assert.deepEqual((def.chapters ? wrong(T) : faults(T)).filter((f) => f.why !== 'tight'), [], def.id); }
 });
 test('up on the wall you are carried round without steering, and it pays when you come down', () => {
-  const r = make(TRACKS.find((d) => d.id === 'witch'), { n: 1, help: 'off' }), k = r.karts[0], T = r.track, q = T.bowls[0]; run(r, () => r.state === 'race'); put(r, k, q.s0 - 4, q.side * T.LIM(q.s0) * 0.5); const seen = {}; const go = Object.assign(blank(), { gas: 1 });
+  const r = make(TRACKS.find((d) => d.id === 'moon'), { n: 1, help: 'off' }), k = r.karts[0], T = r.track, q = T.bowls[0]; run(r, () => r.state === 'race'); put(r, k, q.s0 - 4, q.side * T.LIM(q.s0) * 0.5); const seen = {}; const go = Object.assign(blank(), { gas: 1 });
   run(r, () => T.delta(q.s1 + 12, k.loc.s) > 0, [go], (e) => (seen[e.type] = 1)); assert.ok(seen.wallride && seen.wallboost, Object.keys(seen).join()); assert.ok(!seen.wall && !k.off, 'never into the barrier');
 });
 test('the road changes from the second lap on, and everybody still finishes, both ways round', () => {

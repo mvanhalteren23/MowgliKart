@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
 #endif
     if (!dev) { puts("no device"); return 1; }
     printf("device: %s\n", dev->GetAdapterInfo().Description);
-    Host h; h.assets = argv[1]; h.save = argv[2]; h.log = [](const char* s) { printf("%s\n", s); fflush(stdout); };
+    Host h; h.assets = argv[1]; h.save = argv[2]; if (const char* s = getenv("KART_SINCE")) h.since = atoll(s); h.log = [](const char* s) { printf("%s\n", s); fflush(stdout); };
 #if !defined(_WIN32)
     h.memory = [](double& u, double& m) { long a = 0, r = 0; if (FILE* q = fopen("/proc/self/statm", "r")) { if (fscanf(q, "%ld %ld", &a, &r) != 2) r = 0; fclose(q); } u = r * 4096. / 1048576; m = 0; };
 #endif
