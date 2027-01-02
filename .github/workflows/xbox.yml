@@ -86,6 +86,14 @@ jobs:
           out\karttest.exe native\assets\ shots\ native\tools\ci.txt > shots\log.txt || (type shots\log.txt & exit /b 1)
           type shots\log.txt
           findstr /c:"SCRIPT" shots\log.txt && exit /b 1
+          set KART_X=1
+          set KART_PARTS=10
+          mkdir shots\x
+          out\karttest.exe native\assets\ shots\x\ native\tools\series.txt > shots\x\log.txt || (type shots\x\log.txt & exit /b 1)
+          findstr /c:"graphics chip" shots\x\log.txt
+          findstr /c:"SCRIPT" shots\x\log.txt && exit /b 1
+          set KART_X=
+          set KART_PARTS=
           mkdir checkup
           out\karttest.exe native\assets\ checkup\ native\tools\checkup.txt || exit /b 1
           if not exist checkup\done.txt (echo the check-up did not finish & exit /b 1)

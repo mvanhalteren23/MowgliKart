@@ -1,0 +1,22 @@
+# The Series X drawing path (kept and mended shadows, everything at its best) on DirectX 12. Run with KART_X=1.
+size 960 540
+pad 0
+pad 1
+pad 2
+pad 3
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.quick("yeti",{players:1,time:"day",sky:"clear",bot:1})
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.skip(9)
+run 0.3
+shot series_yeti1
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.quick("dragon3",{players:2,time:"day",sky:"clear",bot:1})
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.skip(9)
+run 0.3
+shot series_dragon32
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.quick("jungle",{players:4,time:"day",sky:"clear",bot:1})
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.skip(9)
+run 0.3
+shot series_jungle4
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.quick("castle",{players:2,time:"day",sky:"clear",bot:1})
+js {let s=777;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}};T.skip(9)
+run 0.3
+shot series_castle2

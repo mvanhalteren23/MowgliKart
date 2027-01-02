@@ -287,6 +287,10 @@ shot ko1_four
 js T.quick("whistler",{mode:"knock",sky:"clear",time:"day",bot:0});T.skip(18)
 run 0.1
 shot ko2_pies
+js T.quick("canyon3",{sky:"clear",time:"day",bot:0,show:1,players:2});T.skip(14);{const r=T.G.race,L=[...r.karts].sort((a,b)=>(a.human>=0)-(b.human>=0));L.forEach((k,i)=>{const h=k.human>=0,s=r.goal-30-(h?(k.human?0.6:0.1):2.2+i*0.25),lat=h?(k.human?2:-2):-6+i*1.6,p=r.track.point(s,lat);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:26,ms:s,prog:s,spin:0,air:false});k.loc.i=r.track.I(Math.round(s/r.track.ds));k.loc.s=s;})};T.skip(1.2)
+js T.skip(1)
+run 0.1
+shot fin0_crowd
 js T.quick("canyon3",{sky:"clear",time:"day",bot:0,show:1,players:4});T.skip(14);{const r=T.G.race;[[0,2],[1,0.3],[2,3.5],[3,-3]].forEach(([h,lat],i)=>{const k=r.karts.find(q=>q.human===h),s=r.goal-30-i*0.5,p=r.track.point(s,lat);Object.assign(k,{x:p.x,y:p.y,z:p.z,a:p.a,ga:p.a,v:26,ms:s,prog:s,spin:0,air:false});k.loc.i=r.track.I(Math.round(s/r.track.ds));k.loc.s=s;})};T.skip(2.5)
 run 0.1
 shot fin1_photo

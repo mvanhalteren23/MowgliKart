@@ -11,7 +11,7 @@ cbuffer View {
     float4 gScreen;    // target w, h, 1/w, 1/h
     float4 gRect;      // this view inside the target: x, y, w, h in pixels
     float4 gProj;      // proj00, proj11, near, boost amount
-    float4 gShP;       // 1/shadow size, texel scale, cascades, softness
+    float4 gShP;       // 1/shadow size, this player's first sheet, cascades, softness
     float4 gSplit;     // cascade radii
     float4 gFx;        // sun screen uv, shafts strength, fade
     float4 gWx;        // rain, snow lying about, lightning, cloud cover
@@ -168,6 +168,10 @@ cbuffer Cascade { float4 gCas; };
 struct SOut { float4 pos : SV_POSITION; float cut : CUT; };
 SOut vsShadow(VIn v) { VOut q = place(v, true); SOut o; float4x4 m = gSh[int(gCas.x)]; o.pos = mul(m, float4(q.wp, 1)); o.pos.z = max(o.pos.z, 0); o.cut = v.cut; return o; }
 void psShadow(SOut i) { clip(i.cut); }
+/** Wipes moving things' old shadows off a kept sheet: only the patches they were in are put back, instead of copying 64 MB. */
+Texture2DArray gKept; cbuffer Mend { float4 gMend[128]; }; struct MOut { float4 pos : SV_POSITION; };
+MOut vsMend(uint v : SV_VertexID, uint k : SV_InstanceID) { float4 q = gMend[k]; MOut o; o.pos = float4(v == 1 || v == 3 || v == 4 ? q.z : q.x, v == 2 || v == 4 || v == 5 ? q.w : q.y, .5, 1); return o; }
+float psMend(MOut i) : SV_DEPTH { return gKept.Load(int4(int2(i.pos.xy), int(gCas.y), 0)).r; }
 void psDepth(VOut i) { int k = int(i.misc.x + .5); if (k <= K_VERGE || k == K_BELT || k == K_PROAD || k == K_SCENE) clip(i.uv.z); }
 int ring(float3 wp) { float d = distance(wp, gCam.xyz); return d < gSplit.x ? 0 : d < gSplit.y ? 1 : d < gSplit.z ? 2 : 3; }
 float ign(float2 p) { return frac(52.9829189 * frac(dot(p, float2(.06711056, .00583715)))); }
@@ -178,9 +182,9 @@ float shadow(float3 wp, float3 n, float2 px, out float thick) {
     thick = 0; float d = distance(wp, gCam.xyz); int c = ring(wp); if (c >= int(gShP.z)) return 1;
     float half_ = gSplit[c] * (c == 0 ? .82 : .8), dr2 = 2 * (half_ + 90); if (gFog2.z > .5) { half_ = 3.2; dr2 = 186.4; } float a = ign(px) * 6.283, s = 0;
     float bias = (.03 + .05 * (1 - saturate(dot(n, gSun.xyz)))) * (c + 1.); float4 q = mul(gSh[c], float4(wp + n * bias, 1)); float2 uv = q.xy * float2(.5, -.5) + .5; float texel = gShP.x, z = q.z - .0006; int nb = gMir.w > 2.4 ? 14 : gMir.w > 1.4 ? 10 : 5, ns = gMir.w > 2.4 ? 26 : gMir.w > 1.4 ? 16 : 9;
-    float search = clamp(gShP.w * 14. / (2 * half_), texel * 2, .03), zb = 0, m = 0; [loop] for (int i = 0; i < nb; i++) { float zz = gShadowD.SampleLevel(gShadowD_sampler, float3(uv + spiral(i, nb, a) * search, c), 0).r; if (zz < z) { zb += zz; m++; } }
+    float search = clamp(gShP.w * 14. / (2 * half_), texel * 2, .03), zb = 0, m = 0; [loop] for (int i = 0; i < nb; i++) { float zz = gShadowD.SampleLevel(gShadowD_sampler, float3(uv + spiral(i, nb, a) * search, c + gShP.y), 0).r; if (zz < z) { zb += zz; m++; } }
     if (m < .5) return 1; float gap = max(0, z - zb / m) * dr2; thick = gap + .02; float rad = clamp(gap * gShP.w * 1.15 / (2 * half_), texel * (c == 0 ? 1.7 : 1.2), .03);
-    [loop] for (int j = 0; j < ns; j++) s += gShadow.SampleCmpLevelZero(gShadow_sampler, float3(uv + spiral(j, ns, a) * rad, c), z); s /= ns;
+    [loop] for (int j = 0; j < ns; j++) s += gShadow.SampleCmpLevelZero(gShadow_sampler, float3(uv + spiral(j, ns, a) * rad, c + gShP.y), z); s /= ns;
     if (c == int(gShP.z) - 1) { float e = gSplit[c]; s = lerp(s, 1, saturate((d / e - .85) / .15)); } return s;
 }
 /** The last hand's width, which the big shadow maps are too coarse for: walk from the surface towards the sun and see whether something in the picture stands in the way.
@@ -191,7 +195,7 @@ float contact(float3 wp, float3 n, float2 px) {
         float zb = gDepth.SampleLevel(gDepth_sampler, s * gScreen.zw, 0).r, gap = q.w - gProj.z / max(zb, 1e-6); if (gap > .006 + d * .0016 && gap < .10 + len * .7) { hit = 1 - f * f; break; } }
     return 1 - hit * .85 * saturate((38 - d) / 10);
 }
-float shadow1(float3 wp) { int c = ring(wp); if (c >= int(gShP.z)) return 1; float4 q = mul(gSh[c], float4(wp, 1)); return gShadow.SampleCmpLevelZero(gShadow_sampler, float3(q.xy * float2(.5, -.5) + .5, c), q.z - .0008); }
+float shadow1(float3 wp) { int c = ring(wp); if (c >= int(gShP.z)) return 1; float4 q = mul(gSh[c], float4(wp, 1)); return gShadow.SampleCmpLevelZero(gShadow_sampler, float3(q.xy * float2(.5, -.5) + .5, c + gShP.y), q.z - .0008); }
 /** The dancing net of light under shallow water: bright where two drifting noises agree. */
 float caustic(float2 p, float t) { float2 w = float2(vnoise(p * .7 + t * .3), vnoise(p * .7 + 9 - t * .27)) * 1.4; float a = 1 - abs(vnoise(p * 1.3 + w + t * .35) - vnoise(p * 1.45 - w - t * .3 + 5)) * 3.1, b = 1 - abs(vnoise(p * 2.3 - w + t * .5 + 11) - vnoise(p * 2.1 + w - t * .42 + 3)) * 3.4; return pow(saturate(a), 7) + .55 * pow(saturate(b), 6); }
 
@@ -502,7 +506,7 @@ float4 psFinal(FOut i) : SV_TARGET {
 
 // ---------------------------------------------------------------- fog you can see light in: walk out from the eye, asking at every step what the sun and the lamps are doing there
 float4 psVol(FOut i) : SV_TARGET {
-    float2 px = i.pos.xy * 2; float z = gDepth.SampleLevel(gDepth_sampler, px * gScreen.zw, 0).r; float3 d = dirOf(px); float cz = -dot(float3(gView[2][0], gView[2][1], gView[2][2]), d); float L = min(z <= 1e-6 ? 1e4 : gProj.z / z / max(cz, .1), 150.); const int N = gMir.w > 2.9 ? 44 : gMir.w > 1.9 ? 26 : 14; float jt = frac(ign(i.pos.xy)), T = 1, prev = 0; float3 c = 0; float cs = dot(d, gSun.xyz);
+    float2 px = i.pos.xy * 2; float z = gDepth.SampleLevel(gDepth_sampler, px * gScreen.zw, 0).r; float3 d = dirOf(px); float cz = -dot(float3(gView[2][0], gView[2][1], gView[2][2]), d); float L = min(z <= 1e-6 ? 1e4 : gProj.z / z / max(cz, .1), 150.); const int N = gMir.w > 2.9 ? 30 : gMir.w > 1.9 ? 22 : 12; float jt = frac(ign(i.pos.xy)), T = 1, prev = 0; float3 c = 0; float cs = dot(d, gSun.xyz);
     float g = .62, ph = (1 - g * g) / pow(abs(1 + g * g - 2 * g * cs), 1.5) * .30 + .22; float3 sun = gSunCol.rgb * gSun.w * ph * (gSkyB.w > .5 ? 1.3 : 1.), amb = lerp(gFog.rgb, gSkyB.rgb, .35) * (gSkyB.w > .5 ? .6 : 1); float mist = gFog2.y * (gSkyB.w > .5 ? .013 : .022) + gWx.x * .0016;
     [loop] for (int k = 0; k < N; k++) { float f = (k + jt) / N; float t = L * f * f, dt = max(t - prev, .001); prev = t; float3 p = gCam.xyz + d * t; float hgt = exp(-max(0, p.y - gFx.w) * .075); float3 q = p * .055 + float3(gCam.w * .12 + gWx2.x * gCam.w * .02, 0, gCam.w * .05); float no = vnoise(q.xz + q.y * .7) * .65 + vnoise(q.xz * 2.7 - q.y * 1.9) * .35; float s = mist * (.12 + hgt) * lerp(1, .25 + 1.5 * no * no * 1.9, saturate(1.2 - t / 120.)); if (gMir.z > -1e3 && p.y < gMir.z) s = 0;
         float3 li = sun * shadow1(p) + amb; [loop] for (int j = 0; j < min(int(gFog2.w), 10); j++) { float3 l = gL[j].pos.xyz - p; float d2 = dot(l, l), R = gL[j].pos.w; if (d2 < R * R) { float at = 1 - d2 / (R * R); li += gL[j].col.rgb * at * at / (1 + d2 * .06) * .2; } } if (t < 90) { float3 gd; li += lamplight(p, gd) * .20; }

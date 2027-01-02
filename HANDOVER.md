@@ -70,3 +70,8 @@ Then, in the Xbox's browser page (Dev Home > Remote Access): **File explorer > L
 - The Performance log (Settings) turns into QR codes; `node native/tools/report.mjs photo.jpg` reads them.
 - Best times belong to the road they were driven on. If a road changes, raise `save.roads` in `src/save.js` so old times go.
 - A course's id is used in saved games. Never reuse one for a different road.
+
+## What a real Series X log showed (2 Jan 2027, version 1.0.51)
+- The jitter was the picture size changing: every change rebuilt all buffers and cost 45-55 ms. Since 1.0.54 a change of size costs nothing.
+- The processor is not the limit (script about 9-12 ms, on its own core); the graphics chip is. Shadows cost about 3 ms per player whatever was on screen, because three 4096 x 4096 sheets were copied for every player in every picture. Now each player has their own sheets and only the patches moving things covered are put back (`Sheet`, `spot`, `vsMend` / `psMend`). `KART_COPY=1` brings the copying back, to compare.
+- boot.log now times nine steps (`graphics chip ... shadows, mirror, depth, shade, fog, surfaces, clear, finishing, other players`) averaged over 30 seconds, with the worst picture. Look there first.
