@@ -86,6 +86,8 @@ export class Path {
 
 /** Metres along the road that each kind swings out while it turns round. */
 const LOOP = { rover: 4, cart: 3.6, tug: 4.5, crate: 1.2, boulder: 2.6, drum: 2, gear: 1.9, spring: 2, ghost: 3.4 }, P0 = {}, P1 = {}, P2 = {};
+/** The characters in the road are drawn at this much of the size they were made, and take up that much less room (the drawing side: native/js/act.js). Metres before the line and after it where none of them may be. */
+export const SMALL = 0.85, GRID = 64, CLEAR = 46;
 /**
  * The lap, plus `branches`: side roads that leave it and rejoin it later. Where a side road and the lap overlap (the "mouths") both share one
  * surface, and a kart may be anywhere inside either corridor. Every side-road position maps back to a lap position, so places and laps still add up.
@@ -98,7 +100,8 @@ export class Track extends Path {
     const at = (t) => t * this.length; this.ramps = (def.ramps ?? []).map((r) => ({ s: at(r.t), len: r.len, h: r.h }));
     this.pads = (def.pads ?? []).map((p) => ({ path: this, s: at(p.t), lat: p.lat * m })); this.rows = def.boxes.map((t) => this.row(this, at(t), 4));
     this.coins = def.coins.flatMap((c) => Array.from({ length: c.n }, (_, i) => ({ path: this, s: (at(c.t) + i * 4) % this.length, lat: c.lat * m, off: 0 })));
-    this.hazards = (def.hazards ?? []).map((h, i) => ({ ...h, s: at(h.t), s0: at(h.t), phase: i * 1.7, lat: 0, v: 0, yaw: 0, turn: 0, push: 0, dist: 0 }));
+    /* nobody stands about where the karts line up, or runs into them as the light goes green */ const off = (s) => this.offGrid(s);
+    this.hazards = (def.hazards ?? []).map((h, i) => ({ ...h, r: h.kind === 'pend' ? h.r : h.r * SMALL, s: off(at(h.t)), s0: off(at(h.t)), phase: i * 1.7, lat: 0, v: 0, yaw: 0, turn: 0, push: 0, dist: 0 }));
     // course features, one kind per course: see tracks-wild.js
     this.grav = def.grav; // low gravity (Moon Base)
     this.jets = (def.jets ?? []).map((j) => ({ s: at(j.t), period: j.period ?? 2.6, r: 1.9, vents: j.lats.map((l, i) => ({ lat: l * m, phase: (j.phase ?? 0) + i * (j.step ?? 0.34) })) })); // rows of lava vents that go off in turn
@@ -181,6 +184,8 @@ export class Track extends Path {
   jetOn(j, v, time) { return (((time / j.period + v.phase) % 1) + 1) % 1 < 0.36; }
   /** The stretch of road the train covers right now, as [low, high] metres right of the centre line, and how far its nose is from the middle. */
   trainAt(q, time) { const f = ((time * q.speed + q.off) % q.gap) - q.reach, a = f * q.dir, b = (f - q.len) * q.dir; return { lo: Math.min(a, b), hi: Math.max(a, b), nose: f, on: f - q.len < q.reach }; }
+  /** The nearest place that is not among the karts waiting to start, nor right in front of them. */
+  offGrid(s, room = GRID, after = CLEAR) { s = this.wrap(s); return s > this.length - room ? this.length - room : s < after ? after : s; }
   hazardLat(h, time) { return Math.sin(time * h.speed + h.phase) * h.amp; }
   /** Where something that crosses the road is: it drives a figure of eight, quick over the middle, braking into a proper turn at each side and pulling away again. No two crossings are quite alike. */
   drive(h, time, o) { const u = time * h.speed + h.phase, w = u + 0.11 * Math.sin(2 * u), q = Math.sin(u * 0.37); o.lat = h.amp * (1 - 0.14 * q * q) * Math.sin(w); o.ds = (LOOP[h.kind] ?? 2.2) * (1 + 0.18 * Math.sin(u * 0.5)) * Math.sin(2 * w); return o; }

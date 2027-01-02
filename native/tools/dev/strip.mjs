@@ -1,0 +1,13 @@
+// Film strips of whoever is in the road, to judge how they move:  node native/tools/dev/strip.mjs <karttest> <outdir> [kinds...]
+// Every kind in turn stands on the first straight of Surf Town; eight calm frames in the upper row, eight with a racer right in front in the middle, eight after knocking somebody over in the lower.
+import { execFileSync } from 'child_process'; import { mkdirSync, writeFileSync } from 'fs';
+const [, , exe, out, ...want] = process.argv, ROOT = new URL('../../../', import.meta.url).pathname; mkdirSync(out, { recursive: true });
+const SIZE = { yeti: 1.5, golem: 1.4, drum: 1.5, boulder: 1.7, gear: 1.7, spring: 1.4, cart: 1.2, rover: 1.2, camper: 1.4, raft: 1.2, jelly: 1.3, ufo: 1.2 };
+const ALL = 'yeti golem crab boulder drum spring gear gummy rover ghost cart cat bat toucan vulture ufo sled jelly rocket mouse ginger skier shopper bear boarder camper goat kayak raft'.split(' '), L = want.length ? want : ALL, DT = +(process.env.DT ?? 0.09);
+const s = ['size 1120 560', 'pad 0', 'js globalThis.FOLLOW=(near)=>{const h=T.view.race.track.hazards[0],o=T.view.world.haz[0],q=T.view.race.track.point(h.s,h.lat,{}),L=o.userData.own&&o.children[1].position,p=L&&L.x?{x:L.x,y:q.y,z:L.z,a:q.a}:q;const a=p.a+h.yaw+0.75,k=globalThis.SZ;T.view.eye=[p.x+Math.sin(a)*6.6*k,p.y+2.5*k,p.z+Math.cos(a)*6.6*k,p.x,p.y+1.55*k,p.z];const W=T.view.world;W.near0=near;if(!W.nt){W.nt=1;const f=W.notice;W.notice=function(h,p,t){f.call(this,h,p,t);h.near=this.near0?9:99;h.look=0.55;};}if(near===2&&!h.fake){h.fake=1;h.got=-5;}}'];
+for (const k of L) {
+  s.push(`js {const d=T.TRACKS.find((t)=>t.id==="surf");d.hazards=[{kind:"${k}",t:0.1581,amp:6.5,speed:0.85,r:1.6}];globalThis.SZ=${SIZE[k] ?? 1};T.G.bare=1;T.quick("surf",{bot:1});T.skip(7);T.view.film=true;FOLLOW(0);T.skip(0.5);FOLLOW(0)}`, 'run 0.02');
+  for (const near of [0, 1, 2]) { if (near === 1) s.push('js for(let i=0;i<70;i++){FOLLOW(1);T.skip(1/60)}'); for (let i = 0; i < 8; i++) s.push(`js for(let i=0;i<${Math.round(DT * 60)};i++){FOLLOW(${near});T.skip(1/60)};FOLLOW(${near})`, 'run 0.005', `shot ${k}_${near}${i}`); }
+}
+writeFileSync(out + '/strip.txt', s.join('\n') + '\n'); const r = execFileSync(exe, [ROOT + 'native/assets/', out + '/', out + '/strip.txt'], { maxBuffer: 1e8 }).toString(); console.log(r.split('\n').filter((l) => /SCRIPT|^\s+at /.test(l)).slice(0, 12).join('\n'));
+writeFileSync(out + '/sheet.py', `import sys\nfrom PIL import Image\nfor k in ${JSON.stringify(L)}:\n  S=Image.new('RGB',(8*240,3*300))\n  for n in range(3):\n    for i in range(8): S.paste(Image.open(f'${out}/{k}_{n}{i}.png').convert('RGB').crop((336,0,784,560)).resize((240,300)),(i*240,n*300))\n  S.save(f'${out}/{k}.jpg',quality=88)\n`); execFileSync('python3', [out + '/sheet.py']);

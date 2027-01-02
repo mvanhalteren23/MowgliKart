@@ -42,6 +42,7 @@ def stand(n):
     for g, *q in P['body'].l:
         c = g.v.mean(0); z1 = g.v[:, 2].max(); x = abs(c[0]) > .09
         if x and (c[1] < .14 and c[2] > .06 and z1 > .1 or c[1] < .26 and c[2] > .235 and n in ('matt', 'nick', 'mowgli', 'mads')): continue
+        if n == 'dave' and c[0] > .25 and c[1] < .45 and abs(c[2] + .03) < .15: continue  # the mug is in his hand
         if n == 'matt' and c[2] < -.3: continue  # the board is under his feet instead
         b.l.append((g, *q))
     if hip: b.join(hip)

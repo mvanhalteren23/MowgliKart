@@ -26,10 +26,9 @@ export const SIXES = {
   canyon4(R, { show, near, T }) {
     const s = R.def.over.wheel * T.length, w = T.LIM(s), p = R.at(s, 0); R.set('si.head.0', s, 0, 0, { turn: PI, kx: Math.max(1, (w + 4) / 21), cell: 9999 }); for (const e of [-1, 1]) R.lamp(s - 8, e * 8, 14, 26, [9, 5, 1.6], 0.2); R.go.push((t) => { if (near(p.x, p.z, 480)) show('si.head.1', p.x, p.y + 40.2, p.z, 0, p.a, sin(t * 0.23) * 9, 0.92); });
   },
-  /** Five coils of one dragon over the road, and its head at the start with the mouth open. */
-  dragon3(R, { near, T }) {
-    const L = T.length, { coils, maw } = R.def.over; for (const [i, u] of coils.entries()) { const s = u * L, w = T.LIM(s); R.set('si.coil.0', s, 0, 0, { turn: PI + (i % 2 ? 0.12 : -0.12), kx: clamp((w + 2.5) / 19, 0.72, 1.1), ky: 0.95 + 0.08 * (i % 3), cell: 9999 }); for (const e of [-1, 1]) R.lamp(s - 5, e * w * 0.7, 9, 20, [2, 8, 4.4], 0.15); }
-    const s = maw * L, w = T.LIM(s), p = R.at(s, 0, 4); R.set('ws.dhead.0', s, 0, 4.6, { turn: PI, k: (w + 3) / 17, cell: 9999 }); R.lamp(s, 0, 7, 30, [10, 4, 1], 0.4); R.go.push((t, dt, fx) => { if (dt && near(p.x, p.z, 220) && Math.random() < 0.35) for (const e of [-1, 1]) fx.puff(p.x - cos(p.a) * e * 6, p.y + 15, p.z + sin(p.a) * e * 6, { color: '#ffd8a0', size: 1.2, life: 1.4, vy: 3, spread: 1, grow: 1.6, a: 0.4 }); });
+  /** One dragon longer than the wall: you drive in at its mouth and out at its tail (rooms.js, in_belly), and the rest of its coils cross over the road. */
+  dragon3(R, { T }) {
+    const L = T.length, { coils } = R.def.over; for (const [i, u] of coils.entries()) { const s = u * L, w = T.LIM(s); R.set('si.coil.0', s, 0, 0, { turn: PI + (i % 2 ? 0.12 : -0.12), kx: clamp((w + 2.5) / 19, 0.72, 1.1), ky: 0.95 + 0.08 * (i % 3), cell: 9999 }); for (const e of [-1, 1]) R.lamp(s - 5, e * w * 0.7, 9, 20, [2, 8, 4.4], 0.15); }
   },
   /** The light turns all day. The wreck is a room: see rooms.js. */
   surf3(R, { show, near, T }) {

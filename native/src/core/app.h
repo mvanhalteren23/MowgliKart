@@ -34,6 +34,7 @@ bool load();                                                      // one slice o
 void frame(double dt, const Pad* pads, Diligent::ITextureView* rtv);
 void size(int w, int h, int hz);                                 // the TV changed its picture size or speed
 void idle();                                                      // wait until nothing is being drawn
+double script(); // ms the script took for the last picture
 void suspend(bool on);
 void note(const char* problem);                                    // something went wrong: kept for the problem log, from any thread
 void eval(const char* js);                                        // test hook

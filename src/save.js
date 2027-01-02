@@ -6,4 +6,6 @@ if (save.rev !== 3) { save.rev = 3; save.best = {}; save.ghosts = {}; save.last 
 if (!save.roads) { save.roads = 1; for (const l of [save.best, save.ghosts]) for (const k of Object.keys(l)) if (/zippym?$/.test(k) || /^(surf|dragon|ember|witch|whistler|seasky|volcano)(chill|wild)m?$/.test(k)) delete l[k]; }
 // rev 5: every race is now three laps or one run from start to finish, and most bends have changed, so only the roads that stayed as they were keep their records
 if (save.roads !== 2) { save.roads = 2; for (const l of [save.best, save.ghosts]) for (const k of Object.keys(l)) if (!/^(bath|yeti2|whistler|canyon3|jungle3|yeti3|moon3)(chill|zippy|wild)m?$/.test(k)) delete l[k]; }
+// rev 6: four pages of the book have a high road they did not have before
+if (save.roads < 3) { save.roads = 3; for (const l of [save.best, save.ghosts]) for (const k of Object.keys(l)) if (/^(castle|dino|circus|garden)(chill|zippy|wild)m?$/.test(k)) delete l[k]; }
 export const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window: play on without saving */ } };

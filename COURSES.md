@@ -6,16 +6,16 @@
 ## Originals
 | Course | What happens to it |
 |---|---|
-| Yeti Peak | Keep. Its two banked bends are now rolling bumps and one wide bend with a choice of line |
+| Yeti Peak | Rework. Under the arm of an enormous yeti fast asleep, icicles off his sleeve, and his snowballs rolling down the road. Nobody in the start line-up any more |
 | Surf Town | Rework, done earlier (waves, pier in the air). Banked bends gone: boosts from side to side, and bumps |
-| Tangle Temple | Keep. A coin slalom and a wide bend in place of the banks |
+| Tangle Temple | Rework. Through the inside of a hollow tree, and past flytraps that snap at the road |
 | Lantern Wall | Rework, done earlier (fireworks, rooftops). Wide bend and bumps in place of the banks |
-| Robot Works | Keep. Boosts from side to side, and bumps in place of the banks |
+| Robot Works | Rework. Through the kart wash (strips, brushes, bubbles), then the presses |
 | Ember Island | Rework, done earlier (dragon ribs, stone heads). Bumps in place of the bank |
-| Sugar Rush | Keep. Bumps in place of the bank |
-| Moon Base | Keep, banked crater rims and all: with hardly any gravity they belong here |
+| Sugar Rush | Rework. Through the hole of a doughnut as high as a house, fizzing bottles and bouncing gumballs |
+| Moon Base | Rework. Through a parked flying saucer, and a shower of meteors. The banked crater rims stay: with hardly any gravity they belong here |
 | Witching Wood | Rework, done earlier (pendulum, treetops). Coin slalom and bumps in place of the banks |
-| Rattler Canyon | Keep. Bumps in place of the bank |
+| Rattler Canyon | Rework. In through the swing doors of the saloon and out of the back, and tumbleweed on the road |
 
 ## Wild Side: all of these are now one run
 | Course | What happens to it |
@@ -41,7 +41,7 @@
 | **The Big Machine** (new) | Timing: presses, a cog to drive through, a moving belt, all to one beat |
 | **Lollipop Swirl** (new) | A spiral that gets tighter, up a cake, home over the top of it |
 | **Lucky Strike** (new) | Hairpins down the terraces, a mine back up inside the hill |
-| **Dragon's Back** (new) | Wide and fast, over and under a dragon's coils |
+| **Dragon's Back** (new) | Wide and fast: in at the dragon's mouth, past its beating heart and out again, then over and under its coils |
 | **Shipwreck Bay** (new) | Narrow headlands and wide sand, waves that push you, a wreck to drive through |
 | **Crooked Towers** (new) | Square corners round a castle, down through the crypt |
 
@@ -56,6 +56,10 @@ The roads all stay. Every banked bend is replaced, apart from those in Bathtub R
 
 | Course | What happens to it |
 |---|---|
-| Origami Harbour, Dinosaur Dips, Octopus Reef, Ladybird Garden, The Hungry Whale, Shadow Theatre, Birthday Table, Cuckoo Clockwork, Big Top Twister, Rocket Scribble, Mount Grumble | Keep, three laps |
-| Crooked Castle and Snowflake Switchback | Keep both. They felt alike because of the hairpins and the banks: the castle now has boosts and bumps, the snow has a slalom |
+| Origami Harbour, Octopus Reef, The Hungry Whale, Shadow Theatre, Birthday Table, Cuckoo Clockwork, Rocket Scribble, Mount Grumble | Keep, three laps |
+| Dinosaur Dips | Rework. Giant feet come down on the road, and a bounce puts you up on a long green back |
+| Ladybird Garden | Rework. Watering cans tip over the road, and a bounce puts you up on a caterpillar |
+| Big Top Twister | Rework. Somebody juggles over the road, party poppers, and a high wire |
+| Crooked Castle | Rework. Two paper dragons by the road, cannonballs, and a run along the top of the wall |
+| Snowflake Switchback | Rework. Snowballs drop from above and roll the same way round the hairpins |
 | Kite Festival, Beanstalk Climb, Treasure Map, Bathtub Rapids | Keep, one run each |

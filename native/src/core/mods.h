@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 namespace mods {
-constexpr int ENGINE = 1;                                          // goes up whenever the scripts are given something new to call, so that a pack is never run by a game too old for it
+constexpr int ENGINE = 2;                                          // goes up whenever the scripts are given something new to call, so that a pack is never run by a game too old for it
 void init(const std::string& save, const std::string& assets, int64_t since, std::function<void(const char*)> log); // files older than `since` (when the game was installed) are left out
 std::vector<uint8_t> read(const std::string& name);                // from the folder if there, otherwise as installed
 std::string sound(const std::string& name, std::vector<uint8_t>& bytes); // where a sound comes from, and its contents if out of the pack

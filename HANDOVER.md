@@ -49,7 +49,8 @@ Then, in the Xbox's browser page (Dev Home > Remote Access): **File explorer > L
 1. Copy a course in `src/sim/tracks-six.js`: `loop` is the road seen from above with heights, `marks` are places by name, `plan` puts things at them.
 2. Give it a landmark or two (`art/six.py` for the model, `native/js/six.js` to stand it there) and its own dressing row in `native/js/dress.js`.
 3. Add its id to `native/tools/bake.py` and bake it. It joins the "Reworked" collection by itself.
-4. It has to pass `tests/tests.test.mjs`, `rework.test.mjs` and `air.test.mjs`: ten computer drivers, three speeds, both ways round, Little Driver and Helper with nobody steering, no long empty stretch, nothing hanging in the air.
+4. To give a course that is already there something new, add it to `src/sim/more.js` (what and where) and `native/js/more.js` (how it looks); pages of the storybook are drawn in `native/js/book-stunts.js`. `python3 native/tools/dev/look.py` takes pictures from any spot, `node native/tools/dev/strip.mjs` shows how a character moves.
+5. It has to pass `tests/tests.test.mjs`, `rework.test.mjs` and `air.test.mjs`: ten computer drivers, three speeds, both ways round, Little Driver and Helper with nobody steering, no long empty stretch, nothing hanging in the air.
 
 ## What the owner wants, always
 - **Every course and mode works with Little Driver** (goes by itself, for the smallest) **and Helper**.

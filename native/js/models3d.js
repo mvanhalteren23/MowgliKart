@@ -15,3 +15,5 @@ export const BALLOONS = ['#f5b81f', '#3fd0ff', '#ff6fb1', '#8be04e', '#e8432e', 
 export function warm(tints) { for (const t of BALLOONS) part('props.balloon', t); for (const n of Object.keys(head)) { if (n.endsWith('.far')) continue; if (n.startsWith('wheel.')) for (const t of tints) part(n, t); else part(n); } }
 export const MODEL = new THREE.MeshStandardMaterial(), GHOST = new THREE.MeshStandardMaterial();
 export const mesh = (name, tint, shadow = true) => { const m = new THREE.Mesh(part(name, tint), MODEL); m.castShadow = shadow; return m; };
+/** How far a piece reaches from where it is hung, along x, y and z. */
+export const reach = (n) => { const h = head[n]; return [0, 1, 2].map((i) => Math.max(0.05, Math.abs(h[4][i]), Math.abs(h[4][i] + h[5][i]))); };

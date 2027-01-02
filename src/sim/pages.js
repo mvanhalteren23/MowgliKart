@@ -1,6 +1,7 @@
 // The courses of version 3. Each is a page of the book with a story in three chapters; the page turns when the leader starts a new lap.
 //   loop      rough outline [x, z, height], smoothed in sketch.js      m      metres round the lap or along a side road
 //   folds     stretches where every kart is a 'boat' or a 'plane'       in     only in these chapters (0, 1, 2)
+import { moreWork } from './more.js';
 import { Track } from './track.js';
 import { smooth, r4 } from './sketch.js';
 import { MORE } from './pages-more.js';
@@ -36,7 +37,7 @@ const harbour = bind(HARBOUR, (m) => ({
     { kind: 'split', id: 'sky', in: [2], over: true, want: 0.62, hw: 6, rough: false, sign: 'sky', points: [[238, 145, 4], [262, 167, 5], [286, 191, 7.4], [316, 211, 10.6], [352, 221, 14], [392, 224, 15.6], [432, 221, 15.4], [470, 212, 14.6], [506, 196, 11.6], [540, 174, 7.6], [570, 150, 5.6]], folds: [{ a: 0.29, b: 0.8, form: 'plane' }], pads: [{ t: 0.16, lat: 0 }], hoops: [{ t: 0.36, lat: 0, up: 6 }, { t: 0.45, lat: -3, up: 8 }, { t: 0.54, lat: 3, up: 6 }, { t: 0.63, lat: 0, up: 8 }, { t: 0.72, lat: 0, up: 4 }] },
   ],
 }));
-export const PAGES = [harbour, ...MORE].map(banked);
+export const PAGES = [harbour, ...MORE].map(banked).map(moreWork);
 /** Grand Prix. page = which course, order = which chapter each lap tells. */
 const race = (id, o = {}) => ({ page: PAGES.findIndex((t) => t.id === id), name: PAGES.find((t) => t.id === id).name, ...o });
 export const CUPS = [
